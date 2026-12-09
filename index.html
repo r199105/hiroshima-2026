@@ -25,6 +25,8 @@
       --teal-soft: #E9F6F3;
       --amber: #B45309;
       --amber-soft: #FEF5E7;
+      --purple: #6D28D9;
+      --purple-soft: #F3EEFE;
       --shadow: 0 2px 10px rgba(27, 54, 93, 0.06);
       --radius: 16px;
     }
@@ -44,6 +46,8 @@
       --teal-soft: #17302D;
       --amber: #FBBF24;
       --amber-soft: #332714;
+      --purple: #C4B5FD;
+      --purple-soft: #271E3E;
       --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     }
 
@@ -73,39 +77,39 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       min-width: 0;
     }
 
     .brand-icon {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 10px;
       background: var(--accent);
       display: grid;
       place-items: center;
       flex-shrink: 0;
       color: #FAF7F2;
-      font-size: 18px;
-      box-shadow: 0 2px 6px rgba(200, 62, 43, 0.3);
+      font-size: 17px;
+      box-shadow: 0 2px 6px rgba(200, 62, 43, 0.28);
     }
 
     .brand-title {
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 800;
       letter-spacing: 0.02em;
       white-space: nowrap;
@@ -114,21 +118,36 @@
     }
 
     .brand-sub {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--muted);
     }
 
     .topbar-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
-    .countdown-pill {
-      font-size: 12px;
+    .hotel-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11.5px;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--navy-soft);
+      color: var(--navy);
+      text-decoration: none;
+      white-space: nowrap;
+      border: 1px solid color-mix(in srgb, var(--navy) 18%, transparent);
+    }
+
+    .countdown-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 8px;
       border-radius: 999px;
       background: var(--accent-soft);
       color: var(--accent);
@@ -136,8 +155,8 @@
     }
 
     .icon-btn {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -145,13 +164,13 @@
       display: grid;
       place-items: center;
       cursor: pointer;
-      font-size: 16px;
+      font-size: 15px;
     }
 
-    /* Main Content */
+    /* Main Views */
     .view {
       display: none;
-      padding: 14px 16px 20px;
+      padding: 14px 15px 20px;
       animation: fadeIn 0.18s ease;
     }
     .view.active { display: block; }
@@ -234,12 +253,6 @@
       background: linear-gradient(135deg, #24385A 0%, #1B2942 100%);
     }
 
-    .hero-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
     .hero-day-label {
       font-size: 12px;
       opacity: 0.85;
@@ -265,12 +278,15 @@
       font-weight: 600;
       padding: 3px 9px;
       border-radius: 999px;
+      text-decoration: none;
     }
     .badge-glass { background: rgba(255,255,255,0.18); color: #FFFFFF; }
+    .badge-glass-link { background: rgba(255,255,255,0.26); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); }
     .badge-red { background: var(--accent-soft); color: var(--accent); }
     .badge-amber { background: var(--amber-soft); color: var(--amber); }
     .badge-teal { background: var(--teal-soft); color: var(--teal); }
     .badge-navy { background: var(--navy-soft); color: var(--navy); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple); }
 
     .alert-box {
       margin-top: 10px;
@@ -280,6 +296,122 @@
       font-size: 12.5px;
       line-height: 1.45;
     }
+
+    /* Photo Gallery Strip */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .photo-card {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 16 / 10;
+      background: linear-gradient(135deg, var(--navy-soft), var(--surface-soft));
+      border: 1px solid var(--border);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    .photo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.25s ease;
+    }
+    .photo-card:hover img { transform: scale(1.04); }
+    .photo-caption {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      padding: 18px 9px 6px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.78), transparent);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .photo-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px;
+      text-align: center;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.86);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 78vh;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .lightbox-cap {
+      color: #FFFFFF;
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Flight tracker inline banner */
+    .flight-banner {
+      background: var(--navy-soft);
+      border: 1px solid color-mix(in srgb, var(--navy) 22%, transparent);
+      border-radius: 14px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+    }
+    .flight-banner-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .tracker-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tracker-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--navy);
+      border: 1px solid color-mix(in srgb, var(--navy) 25%, transparent);
+      text-decoration: none;
+    }
+    .tracker-btn:active { transform: scale(0.97); }
 
     /* Timeline blocks */
     .slot-card {
@@ -365,12 +497,17 @@
       text-decoration: none;
       border: 1px solid color-mix(in srgb, var(--navy) 15%, transparent);
     }
+    .map-chip.hotel-chip {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+    }
     .map-chip:active { transform: scale(0.97); }
 
     /* Personal day note */
     .note-box textarea {
       width: 100%;
-      min-height: 64px;
+      min-height: 60px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--surface-soft);
@@ -382,17 +519,16 @@
       margin-top: 6px;
     }
 
-    /* Section headers */
     .sec-title {
       font-size: 15px;
       font-weight: 800;
-      margin: 16px 2px 10px;
+      margin: 14px 2px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .sec-title:first-child { margin-top: 2px; }
+    .sec-title:first-child { margin-top: 0; }
 
     /* JR Train Cards */
     .jr-summary {
@@ -479,6 +615,179 @@
       font-weight: 700;
     }
 
+    /* Expense Tracker */
+    .exp-hero {
+      background: linear-gradient(135deg, #1D6F63 0%, #155E75 100%);
+      color: #FFFFFF;
+      border: none;
+    }
+    body.dark .exp-hero {
+      background: linear-gradient(135deg, #164E46 0%, #164E63 100%);
+    }
+    .exp-total-main {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin: 2px 0 4px;
+    }
+    .exp-sub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .exp-sub-box {
+      background: rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .exp-sub-box b {
+      display: block;
+      font-size: 15px;
+      margin-top: 2px;
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 8px 0;
+    }
+    .cat-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 7px 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      font-family: inherit;
+    }
+    .cat-btn.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+    body.dark .cat-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .form-row-amt {
+      display: grid;
+      grid-template-columns: 1.4fr 0.85fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .primary-btn {
+      width: 100%;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 4px;
+    }
+    .primary-btn:active { transform: scale(0.99); }
+
+    .cat-bar-row {
+      margin-bottom: 8px;
+    }
+    .cat-bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-bottom: 3px;
+    }
+    .cat-bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+    .cat-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--teal);
+    }
+
+    .exp-filter-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .exp-filter-bar::-webkit-scrollbar { display: none; }
+    .filter-pill {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .filter-pill.active {
+      background: var(--navy);
+      color: #FFFFFF;
+      border-color: var(--navy);
+    }
+    body.dark .filter-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .exp-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 2px;
+      border-bottom: 1px solid var(--border);
+    }
+    .exp-item:last-child { border-bottom: none; }
+    .exp-left { min-width: 0; flex: 1; }
+    .exp-title { font-size: 14px; font-weight: 700; }
+    .exp-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .exp-right { text-align: right; flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+    .exp-amt { font-size: 14.5px; font-weight: 800; }
+    .exp-twd { font-size: 11px; color: var(--muted); }
+
+    .exp-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .ghost-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
     /* Info & Converter */
     .converter-row {
       display: grid;
@@ -514,7 +823,6 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .preset-btn:active { background: var(--navy-soft); }
 
     .info-list {
       margin: 0;
@@ -535,7 +843,7 @@
       padding: 10px 12px;
     }
     .kv-k { font-size: 11.5px; color: var(--muted); font-weight: 600; }
-    .kv-v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .kv-v { font-size: 13.5px; font-weight: 700; margin-top: 2px; }
 
     /* Checklist */
     .check-item {
@@ -587,7 +895,7 @@
     }
     body.dark .add-btn { background: var(--accent); }
 
-    /* Bottom Nav */
+    /* Bottom Nav (5 tabs) */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -595,13 +903,13 @@
       transform: translateX(-50%);
       width: 100%;
       max-width: 540px;
-      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      background: color-mix(in srgb, var(--surface) 95%, transparent);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
       z-index: 40;
     }
 
@@ -613,14 +921,14 @@
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      padding: 6px 4px;
+      padding: 6px 2px;
       border-radius: 12px;
       cursor: pointer;
       font-family: inherit;
       font-size: 11px;
       font-weight: 700;
     }
-    .nav-btn .nav-ic { font-size: 19px; line-height: 1.1; }
+    .nav-btn .nav-ic { font-size: 18px; line-height: 1.1; }
     .nav-btn.active {
       color: var(--accent);
       background: var(--accent-soft);
@@ -640,6 +948,23 @@
     details[open] summary::after { content: "▴"; }
 
     .small-muted { font-size: 12px; color: var(--muted); }
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #FFFFFF;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
@@ -650,10 +975,11 @@
         <div class="brand-icon" aria-hidden="true">⛩️</div>
         <div style="min-width:0">
           <div class="brand-title">2026 廣島冬旅</div>
-          <div class="brand-sub">12/19 (六) – 12/26 (六) ・ 8 天 7 夜</div>
+          <div class="brand-sub">12/19–12/26 ・ 8 天 7 夜</div>
         </div>
       </div>
       <div class="topbar-right">
+        <a class="hotel-pill" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8" title="開啟 Google Maps 導航回飯店">🏨 飯店</a>
         <span id="countdownPill" class="countdown-pill">即將出發</span>
         <button id="themeBtn" class="icon-btn" title="切換深淺色" aria-label="切換深淺色">🌙</button>
       </div>
@@ -703,8 +1029,138 @@
       </div>
     </main>
 
-    <!-- View 3: Travel Info & Tools -->
+    <!-- View 3: Expense Tracker -->
+    <main id="view-expenses" class="view">
+      <div class="card exp-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12.5px;opacity:0.9;font-weight:700;">旅費總計（依匯率 <span id="expRateLabel">0.215</span> 換算）</span>
+          <span id="expCountBadge" class="badge badge-glass">0 筆</span>
+        </div>
+        <div id="expTotalTwd" class="exp-total-main">NT$ 0</div>
+        <div class="exp-sub-grid">
+          <div class="exp-sub-box">日幣支出合計<b id="expTotalJpy">¥ 0</b></div>
+          <div class="exp-sub-box">台幣支出合計<b id="expOnlyTwd">NT$ 0</b></div>
+        </div>
+      </div>
+
+      <!-- Quick Add Expense Form -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">➕ 快速記一筆</div>
+        <div class="form-row-2">
+          <select id="expDay" class="jr-select">
+            <option value="行前">行前預付</option>
+            <option value="12/19" selected>12/19 (六) D1</option>
+            <option value="12/20">12/20 (日) D2</option>
+            <option value="12/21">12/21 (一) D3</option>
+            <option value="12/22">12/22 (二) D4</option>
+            <option value="12/23">12/23 (三) D5</option>
+            <option value="12/24">12/24 (四) D6</option>
+            <option value="12/25">12/25 (五) D7</option>
+            <option value="12/26">12/26 (六) D8</option>
+          </select>
+          <select id="expPay" class="jr-select">
+            <option value="💳 信用卡">💳 信用卡</option>
+            <option value="💴 現金">💴 現金</option>
+            <option value="🐧 IC卡">🐧 交通 IC 卡</option>
+          </select>
+        </div>
+        <div style="margin-bottom:8px;">
+          <input id="expTitle" class="jr-input" type="text" placeholder="項目名稱（例：廣島燒、利木津巴士、藥妝）" />
+        </div>
+        <div class="form-row-amt">
+          <input id="expAmount" class="jr-input" type="number" inputmode="decimal" placeholder="輸入金額" />
+          <select id="expCurrency" class="jr-select">
+            <option value="JPY">JPY ¥</option>
+            <option value="TWD">TWD NT$</option>
+          </select>
+        </div>
+        <div id="catSelector" class="cat-grid">
+          <button type="button" class="cat-btn active" data-cat="餐飲">🍜 餐飲</button>
+          <button type="button" class="cat-btn" data-cat="交通">🚆 交通</button>
+          <button type="button" class="cat-btn" data-cat="購物">🛍️ 購物</button>
+          <button type="button" class="cat-btn" data-cat="門票">🎟️ 門票</button>
+          <button type="button" class="cat-btn" data-cat="住宿">🏨 住宿</button>
+          <button type="button" class="cat-btn" data-cat="其他">📦 其他</button>
+        </div>
+        <button id="expAddBtn" class="primary-btn">記錄這筆花費</button>
+      </div>
+
+      <!-- Category Breakdown -->
+      <div id="expBreakdownCard" class="card" style="display:none;">
+        <div class="sec-title" style="margin:0 0 8px;">📊 分類花費統計</div>
+        <div id="expBreakdown"></div>
+      </div>
+
+      <!-- Expense History List -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">🧾 支出明細</div>
+        <div id="expFilterBar" class="exp-filter-bar"></div>
+        <div id="expList"></div>
+        <div class="exp-actions">
+          <button id="expCopyBtn" class="ghost-btn">📋 複製摘要</button>
+          <button id="expCsvBtn" class="ghost-btn">📥 匯出 CSV</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- View 4: Travel Info & Tools -->
     <main id="view-info" class="view">
+      <!-- Hotel Navigation Card -->
+      <div class="card" style="border-left:4px solid var(--accent);">
+        <div class="sec-title" style="margin:0 0 6px;">🏨 廣島住宿位置（連住 7 晚）</div>
+        <div class="small-muted" style="margin-bottom:10px;">
+          12/19 (六) 入住 ～ 12/26 (六) 退房｜晚上逛累了直接一鍵開啟導航回飯店！
+        </div>
+        <div class="tracker-links">
+          <a class="map-chip hotel-chip" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8">📍 開啟 Google Maps 回飯店</a>
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=廣島站新幹線口">🚉 廣島站新幹線口</a>
+        </div>
+      </div>
+
+      <!-- Flight Tracker & Limousine Bus -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">✈️ 華航航班即時追蹤＆利木津巴士</div>
+
+        <div class="flight-banner">
+          <div class="flight-banner-head">
+            <span>🛫 去程 CI112（12/19 六）</span>
+            <span class="small-muted">07:10 TPE T2 → 10:25 HIJ</span>
+          </div>
+          <div class="tracker-links">
+            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightradar24.com/data/flights/ci112">📡 Flightradar24</a>
+            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightaware.com/live/flight/CAL112">✈️ FlightAware</a>
+            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=CI112+flight+status">🔍 Google 動態</a>
+          </div>
+        </div>
+
+        <div class="flight-banner" style="margin-bottom:10px;">
+          <div class="flight-banner-head">
+            <span>🛬 回程 CI113（12/26 六）</span>
+            <span class="small-muted">11:25 HIJ → 13:25 TPE T2</span>
+          </div>
+          <div class="tracker-links">
+            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightradar24.com/data/flights/ci113">📡 Flightradar24</a>
+            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightaware.com/live/flight/CAL113">✈️ FlightAware</a>
+            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=CI113+flight+status">🔍 Google 動態</a>
+          </div>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv-item">
+            <div class="kv-k">機場 → 廣島站</div>
+            <div class="kv-v">2 號乘車處・免預約</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-k">廣島站 → 機場</div>
+            <div class="kv-v">新幹線口 5 號乘車處</div>
+          </div>
+        </div>
+        <div class="small-muted" style="margin-top:9px;line-height:1.55;">
+          • 利木津巴士單程 <b>¥1,500</b>（約 45–50 分），全車自由席免訂票，可刷 Suica / ICOCA 或感應信用卡。<br/>
+          • 12/26 早上班次：<b>08:00、08:15、08:30、08:40、08:50</b>；因適逢年末連假首個週六，建議 <b>08:15 前</b>排隊。
+        </div>
+      </div>
+
       <!-- Currency Converter -->
       <div class="card">
         <div class="sec-title" style="margin:0 0 6px;">
@@ -735,33 +1191,6 @@
         </div>
       </div>
 
-      <!-- Flight & Limousine Bus -->
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">✈️ 航班＆機場利木津巴士</div>
-        <div class="kv-grid">
-          <div class="kv-item">
-            <div class="kv-k">去程 12/19 (六)</div>
-            <div class="kv-v">07:10 TPE T2 → 10:25 HIJ</div>
-          </div>
-          <div class="kv-item">
-            <div class="kv-k">回程 12/26 (六)</div>
-            <div class="kv-v">11:25 HIJ → 13:25 TPE T2</div>
-          </div>
-          <div class="kv-item">
-            <div class="kv-k">機場 → 廣島站</div>
-            <div class="kv-v">2 號乘車處・免預約</div>
-          </div>
-          <div class="kv-item">
-            <div class="kv-k">廣島站 → 機場</div>
-            <div class="kv-v">新幹線口 5 號乘車處</div>
-          </div>
-        </div>
-        <div class="small-muted" style="margin-top:10px;line-height:1.55;">
-          • 單程 <b>¥1,500</b>（約 45–50 分），全車自由席免訂票，可直接刷 Suica / ICOCA 或感應信用卡。<br/>
-          • 12/26 早上班次：<b>08:00、08:15、08:30、08:40、08:50</b>；因適逢年末連假首個週六，建議 <b>08:15 前</b>到 5 號乘車處排隊。
-        </div>
-      </div>
-
       <!-- Miyajima Tide -->
       <div class="card">
         <div class="sec-title" style="margin:0 0 8px;">🌊 12/25 (五) 宮島潮汐重點</div>
@@ -776,8 +1205,7 @@
           </div>
         </div>
         <div class="small-muted" style="margin-top:8px;">
-          • 09:30 前登島最美！渡輪可直接刷交通 IC 卡（票價 ¥200＋宮島訪問稅 ¥100）。<br/>
-          • 12 月宮島纜車無定期檢修，但強風時可能臨時停駛，出發前可確認運轉狀況。
+          • 09:30 前登島最美！渡輪可直接刷交通 IC 卡（票價 ¥200＋宮島訪問稅 ¥100）。
         </div>
       </div>
 
@@ -800,14 +1228,14 @@
         <ul class="info-list">
           <li><b>12/19 廣島和平紀念資料館</b>：冬季 <b>16:30–17:30 為完全預約制</b>，白天排隊人潮多，強烈建議先買 WEB 票。</li>
           <li><b>12/20 尾道千光寺纜車</b>：12/7–25 運休，出尾道站直接搭計程車上山頂（約 10 分）一路走下山最輕鬆。</li>
-          <li><b>12/21 秋芳洞</b>：12 月入洞時間至 16:30；洞內恆溫 17°C 很舒服，往山口市可搭中國 JR 巴士「秋吉線」直達（1–2 小時 1 班，留意時刻）。</li>
+          <li><b>12/21 秋芳洞</b>：12 月入洞時間至 16:30；洞內恆溫 17°C 很舒服，往山口市可搭中國 JR 巴士「秋吉線」直達（1–2 小時 1 班）。</li>
           <li><b>12/22 廣島城＆縮景園</b>：廣島城天守閣已閉館，僅外觀與<b>二之丸（最後入館 16:00）</b>開放；<b>縮景園最後入園 16:30</b>。</li>
           <li><b>12/24 倉敷＋平安夜</b>：大原美術館冬季 <b>14:30 最終入館</b>；倉敷川遊船當日券 09:00 開賣建議先預約；<b>12/24 平安夜晚餐務必提早訂位</b>！</li>
         </ul>
       </div>
     </main>
 
-    <!-- View 4: Checklists -->
+    <!-- View 5: Checklists -->
     <main id="view-checklist" class="view">
       <div class="card">
         <div class="sec-title" style="margin:0 0 6px;">
@@ -834,20 +1262,32 @@
       </div>
 
       <div style="text-align:center;margin-top:8px;">
-        <button id="resetBtn" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有清單與劃位紀錄</button>
+        <button id="resetBtn" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有清單、記帳與劃位紀錄</button>
       </div>
     </main>
 
-    <!-- Bottom Navigation -->
+    <!-- Bottom Navigation (5 Tabs) -->
     <nav class="bottom-nav" aria-label="主導覽列">
       <button class="nav-btn active" data-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
       <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR訂票</button>
+      <button class="nav-btn" data-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
       <button class="nav-btn" data-tab="info"><span class="nav-ic">ℹ️</span>攻略</button>
       <button class="nav-btn" data-tab="checklist"><span class="nav-ic">✅</span>清單</button>
     </nav>
   </div>
 
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
+    <img id="lightboxImg" src="" alt="" />
+    <div id="lightboxCap" class="lightbox-cap"></div>
+    <div class="small-muted" style="color:rgba(255,255,255,0.65);margin-top:6px;">點擊任意處關閉</div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
   <script>
+    const HOTEL_MAP_URL = "https://maps.app.goo.gl/rV92MtWXmrtdjSRH8";
+
     const DAYS = [
       {
         id: "2026-12-19",
@@ -857,9 +1297,21 @@
         passTag: "不用Pass",
         isPass: false,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "抵達廣島・和平公園＆聖誕市集",
+        flight: {
+          code: "CI112",
+          label: "🛫 去程華航 CI112（07:10 TPE T2 → 10:25 HIJ）",
+          fr24: "https://www.flightradar24.com/data/flights/ci112",
+          fa: "https://www.flightaware.com/live/flight/CAL112",
+          google: "https://www.google.com/search?q=CI112+flight+status"
+        },
+        photos: [
+          { url: "https://www.japan-guide.com/g21/3400_03.jpg", caption: "原爆圓頂屋・廣島和平公園", emoji: "🕊️" },
+          { url: "https://joyinhiroshima.com/uploads/2021/04/image6-10-1100x825.jpg", caption: "お好み村 廣島燒一條街", emoji: "🥞" }
+        ],
         tip: "💡 廣島和平紀念資料館冬季 16:30-17:30 為完全預約制，建議提前買好 WEB 票；廣島站換 JR Pass 記得帶護照（官網購票須帶原實體信用卡）。",
-        morningTransit: "07:10 TPE T2 → 10:25 HIJ；廣島機場 2 號乘車處搭利木津巴士往廣島站新幹線口（約 45-50 分，¥1,500，免預約）",
+        morningTransit: "CI112 07:10 TPE T2 → 10:25 HIJ；廣島機場 2 號乘車處搭利木津巴士往廣島站新幹線口（約 45-50 分，¥1,500，免預約）",
         morningPlan: "廣島站兌換 5 日 JR Pass 並預約新幹線指定席，前往飯店寄放行李",
         lunch: "廣島站周邊（ekie / minamoa）",
         afternoonTransit: "廣島站 2F 搭廣島電鐵路面電車至「原爆ドーム前」",
@@ -877,7 +1329,12 @@
         passTag: "Pass D1",
         isPass: true,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "尾道山城 ＋ 福山鞆之浦夕陽",
+        photos: [
+          { url: "https://cdn.jeepe.jp/uploads/public_image/image/6371/normal_6e0d866a-7ab2-4041-b592-543333e25ffc.jpg", caption: "尾道・千光寺山城海景", emoji: "⛰️" },
+          { url: "https://images.selfguidejapan.com/hero/se/SE003", caption: "鞆之浦・常夜燈夕陽", emoji: "🌅" }
+        ],
         tip: "💡 12/7-25 尾道千光寺纜車運休，直接於尾道站搭計程車上山頂（約10分）一路下坡最省力；週日太田家住宅與多數尾道拉麵店皆有營業！",
         morningTransit: "廣島站搭山陽新幹線至福山（約 23-25 分）→ 轉 JR 山陽本線至尾道（約 20 分）；尾道站搭計程車上千光寺山頂（約 10 分）",
         morningPlan: "千光寺公園頂上展望台 PEAK → 步行下山經文學小路、千光寺、貓之細道、尾道本通商店街",
@@ -897,7 +1354,12 @@
         passTag: "Pass D2",
         isPass: true,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "秋芳洞 ＋ 山口市深度一日遊",
+        photos: [
+          { url: "https://discover-chushi-japan.com/wp-content/uploads/2024/05/%E7%A7%8B%E8%8A%B3%E6%B4%9E%E5%A4%A7-1400x720.jpg", caption: "秋芳洞・日本最大鐘乳洞", emoji: "🪨" },
+          { url: "https://www.visit-jy.com/media/cache/original/tourism_information/spot_images/35203aa0000003833_550448a81f22cafb100dbbb27646d448c49fa7cc.jpeg", caption: "國寶 瑠璃光寺五重塔", emoji: "🏯" }
+        ],
         tip: "💡 秋芳洞洞內全年恆溫 17°C 很舒服！秋芳洞往縣廳前／湯田溫泉的中國 JR 巴士「秋吉線」約 1-2 小時一班，出發前先查好接駁時間。",
         morningTransit: "廣島站搭山陽新幹線至新山口站（約 31-35 分）→ 北口 2 號乘車處搭防長巴士至秋芳洞（約 35-40 分，¥1,170）",
         morningPlan: "秋芳洞（全年無休，12 月 08:30-16:30 入洞，洞內恆溫 17°C）＆搭電梯上秋吉台展望台",
@@ -917,7 +1379,12 @@
         passTag: "Pass D3",
         isPass: true,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "岩國錦帶橋 ＋ 縮景園＆廣島市區",
+        photos: [
+          { url: "https://www.japan-guide.com/g17/6177_01.jpg", caption: "岩國・日本三大名橋 錦帶橋", emoji: "🌉" },
+          { url: "https://www.japan-guide.com/g21/3403_02.jpg", caption: "廣島・縮景園庭園", emoji: "🌿" }
+        ],
         tip: "💡 新岩國站僅停靠こだま（約 1 小時 1 班），搭 14:20 前班次返廣島即可從容參觀廣島城二之丸（16:00 最後入館）與縮景園（16:30 最後入園）。",
         morningTransit: "廣島站搭山陽新幹線こだま至新岩國（約 13-14 分）→ 轉岩國巴士至錦帶橋（約 15 分）",
         morningPlan: "錦帶橋（建議買入橋＋纜車＋天守套票）、吉香公園、搭纜車登岩國城天守（週二正常開放）",
@@ -937,7 +1404,12 @@
         passTag: "Pass D4",
         isPass: true,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "吳市軍港 ＋ AEON MALL 廣島府中",
+        photos: [
+          { url: "https://static.gltjp.com/glt/data/directory/13000/12506/20220109_114250_94b09204_w1920.webp", caption: "吳市・鐵鯨館退役潛艦", emoji: "🚢" },
+          { url: "https://www.princehotels.com/hiroshima/wp-content/uploads/sites/19/2019/07/tetsu-no-kujira-kan-grand-prince-hotel-hiroshima.jpg", caption: "海上自衛隊吳史料館", emoji: "⚓" }
+        ],
         tip: "💡 大和博物館已於 2026/4 重新開幕（可預買 Webket 線上票省排隊）；吳灣艦船巡遊白天班次免預約。AEON 必逛 3COINS 全國最大旗艦店、Workman、Standard Products！",
         morningTransit: "廣島站搭 JR 吳線快速「安芸路ライナー」至吳站（約 32 分，Pass 免費）",
         morningPlan: "大和博物館（2026/4 全新重新開幕，09:00-18:00）、海上自衛隊吳史料館（免費進退役潛艦，10:00-18:00）、吳灣艦船巡遊（約 35 分）",
@@ -957,7 +1429,12 @@
         passTag: "Pass D5",
         isPass: true,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "倉敷美觀地區 ＋ 三井 Outlet・平安夜",
+        photos: [
+          { url: "https://www.japan-guide.com/g19/5751_01.jpg", caption: "倉敷美觀地區・白壁運河", emoji: "🛶" },
+          { url: "https://place.matcha-jp.com/resize/1280x2000/2024/02/19-18-01-37-1001917491399653a9fe66550faa7442c7a7.webp?w=656", caption: "倉敷川夜間點燈氛圍", emoji: "✨" }
+        ],
         tip: "💡 大原美術館冬季 14:30 最後入館；倉敷川遊船當日券 09:00 開賣建議先預約。今晚是日本平安夜，餐廳非常搶手務必提早訂位！",
         morningTransit: "廣島站搭山陽新幹線至岡山（約 35-40 分）→ 轉 JR 山陽本線至倉敷站（約 17 分）步行 10 分",
         morningPlan: "倉敷美觀地區（白壁運河、倉敷川遊船、牛仔布小店）、大原美術館（冬季 09:00-15:00，務必 14:30 前入館）",
@@ -977,7 +1454,12 @@
         passTag: "不用Pass",
         isPass: false,
         stay: "廣島",
+        hasHotelLink: true,
         theme: "宮島超高大潮 ＋ 彌山夕陽一日遊",
+        photos: [
+          { url: "https://www.japan-guide.com/g23/3450_01.jpg", caption: "嚴島神社・大潮海上鳥居", emoji: "⛩️" },
+          { url: "https://images.squarespace-cdn.com/content/v1/64203d9600825f68e2488772/c4324aec-cd86-4c8f-9676-213506f63c76/Miyajima-island-japan-bronwyn-townsend-cover-8.jpg", caption: "宮島夕陽・退潮大鳥居", emoji: "🌇" }
+        ],
         tip: "🌊 今日潮汐：10:46 超高大潮（366cm）拍海上大鳥居 → 16:46 退潮夕陽大鳥居！搭 JR 與渡輪直接刷交通 IC 卡即可。",
         morningTransit: "廣島站搭 JR 山陽本線至宮島口（約 28 分，¥420）→ 步行 3 分轉 JR 西日本宮島渡輪（約 10 分，¥200＋訪問稅 ¥100）",
         morningPlan: "09:30 前登島，趁 10:46 超高大潮（366cm）參拜海上嚴島神社、拍海上大鳥居",
@@ -997,9 +1479,21 @@
         passTag: "返台",
         isPass: false,
         stay: "溫暖的家",
-        theme: "搭機返台（HIJ → TPE）",
+        hasHotelLink: false,
+        theme: "搭機返台（CI113 HIJ → TPE）",
+        flight: {
+          code: "CI113",
+          label: "🛬 回程華航 CI113（11:25 HIJ → 13:25 TPE T2）",
+          fr24: "https://www.flightradar24.com/data/flights/ci113",
+          fa: "https://www.flightaware.com/live/flight/CAL113",
+          google: "https://www.google.com/search?q=CI113+flight+status"
+        },
+        photos: [
+          { url: "https://joyinhiroshima.com/uploads/2021/10/IMG_9522_02.jpg", caption: "廣島市區美景回顧", emoji: "🏙️" },
+          { url: "https://gethiroshima.com/wp-content/uploads/2025/10/okonomiyaki.webp", caption: "難忘的廣島美食記憶", emoji: "✈️" }
+        ],
         tip: "⚠️ 12/26 為日本年末年始連假首個週六，往機場利木津巴士（新幹線口 5 號乘車處）建議 08:15 前排隊候車，預留客滿等下一班與國際線報到緩衝。",
-        morningTransit: "08:15-08:30 退房，廣島站新幹線口 5 號乘車處搭利木津巴士往廣島機場（約 45-50 分，¥1,500）；11:25 HIJ → 13:25 TPE T2",
+        morningTransit: "08:15-08:30 退房，廣島站新幹線口 5 號乘車處搭利木津巴士往廣島機場（約 45-50 分，¥1,500）；CI113 11:25 HIJ → 13:25 TPE T2",
         morningPlan: "約 09:20 抵達廣島機場辦理登機、免稅店採買，搭機返台",
         lunch: "機上餐",
         afternoonTransit: "",
@@ -1078,6 +1572,15 @@
       { date: "12/25 (五) 不用Pass", line: "JR 山陽本線＋宮島渡輪", seg: "廣島 ↔ 宮島口 ↔ 宮島", note: "直接刷 Suica/ICOCA（含訪問稅 ¥100）" }
     ];
 
+    const CAT_ICONS = {
+      "餐飲": "🍜",
+      "交通": "🚆",
+      "購物": "🛍️",
+      "門票": "🎟️",
+      "住宿": "🏨",
+      "其他": "📦"
+    };
+
     const DEFAULT_PRE = [
       { id: "p1", text: "購買 JR 西日本「岡山＆廣島＆山口地區鐵路周遊券 (5日)」", done: false },
       { id: "p2", text: "預約 6 段重點新幹線指定席（官網直購可提前 1 個月預約）", done: false },
@@ -1097,27 +1600,50 @@
       { id: "k7", text: "折疊傘、保濕護唇膏／護手霜（日本冬季室內暖氣很乾）", done: false }
     ];
 
-    const STORAGE_KEY = "hiroshima_2026_v1";
+    const STORAGE_KEY = "hiroshima_2026_v2";
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
+    function defaultState() {
       return {
         theme: "light",
         selectedDay: 0,
         jr: {},
         dayNotes: {},
-        pre: DEFAULT_PRE,
-        pack: DEFAULT_PACK,
+        expenses: [],
+        expFilter: "全部",
+        pre: JSON.parse(JSON.stringify(DEFAULT_PRE)),
+        pack: JSON.parse(JSON.stringify(DEFAULT_PACK)),
         rate: 0.215
       };
     }
 
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("hiroshima_2026_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return Object.assign(defaultState(), parsed);
+        }
+      } catch (e) {}
+      return defaultState();
+    }
+
     let state = loadState();
+    let selectedCat = "餐飲";
+
     function saveState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
 
     // Theme
@@ -1145,7 +1671,7 @@
         pill.textContent = `倒數 ${diff} 天`;
       } else if (now <= end) {
         const dayNum = Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1;
-        pill.textContent = `旅途中 Day ${dayNum}`;
+        pill.textContent = `Day ${dayNum}`;
       } else {
         pill.textContent = "美好回憶 ✨";
       }
@@ -1161,7 +1687,20 @@
       });
     });
 
-    // Render Itinerary
+    // Lightbox
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const lightboxCap = document.getElementById("lightboxCap");
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+
+    function openLightbox(url, cap) {
+      lightboxImg.src = url;
+      lightboxImg.alt = cap;
+      lightboxCap.textContent = cap;
+      lightbox.classList.add("open");
+    }
+
+    // Itinerary
     function renderDayStrip() {
       const strip = document.getElementById("dayStrip");
       strip.innerHTML = DAYS.map((d, idx) => `
@@ -1186,31 +1725,55 @@
       return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
     }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-
     function renderDayContent() {
       const d = DAYS[state.selectedDay];
       const container = document.getElementById("dayContent");
       const savedNote = state.dayNotes[d.id] || "";
 
+      const stayBadge = d.hasHotelLink
+        ? `<a class="badge badge-glass-link" target="_blank" rel="noopener" href="${HOTEL_MAP_URL}">🏨 住宿導航 ↗</a>`
+        : `<span class="badge badge-glass">🏠 ${escapeHtml(d.stay)}</span>`;
+
       let html = `
         <div class="card hero-card">
-          <div class="hero-top">
-            <div>
-              <div class="hero-day-label">DAY ${state.selectedDay + 1} ・ ${d.fullDate}</div>
-              <div class="hero-title">${escapeHtml(d.theme)}</div>
-            </div>
-          </div>
+          <div class="hero-day-label">DAY ${state.selectedDay + 1} ・ ${d.fullDate}</div>
+          <div class="hero-title">${escapeHtml(d.theme)}</div>
           <div class="hero-badges">
             <span class="badge badge-glass">🎫 ${escapeHtml(d.passTag)}</span>
-            <span class="badge badge-glass">🏨 住宿：${escapeHtml(d.stay)}</span>
+            ${stayBadge}
             <span class="badge badge-glass">🌇 12月日落約 17:05</span>
           </div>
           ${d.tip ? `<div class="alert-box">${escapeHtml(d.tip)}</div>` : ""}
         </div>
       `;
+
+      // Scenic Photos
+      if (d.photos && d.photos.length) {
+        html += `<div class="photo-grid">`;
+        d.photos.forEach((p, i) => {
+          html += `
+            <div class="photo-card" data-photo-idx="${i}">
+              <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.caption)}" loading="lazy" referrerpolicy="no-referrer" />
+              <div class="photo-caption">${escapeHtml(p.caption)}</div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      // Flight tracker bar on Day 1 & Day 8
+      if (d.flight) {
+        html += `
+          <div class="flight-banner">
+            <div class="flight-banner-head"><span>${escapeHtml(d.flight.label)}</span></div>
+            <div class="tracker-links">
+              <a class="tracker-btn" target="_blank" rel="noopener" href="${d.flight.fr24}">📡 Flightradar24</a>
+              <a class="tracker-btn" target="_blank" rel="noopener" href="${d.flight.fa}">✈️ FlightAware</a>
+              <a class="tracker-btn" target="_blank" rel="noopener" href="${d.flight.google}">🔍 Google 即時動態</a>
+            </div>
+          </div>
+        `;
+      }
 
       // Morning
       html += `
@@ -1269,17 +1832,16 @@
         `;
       }
 
-      // Quick Maps
-      if (d.maps && d.maps.length) {
-        html += `
-          <div class="card">
-            <div style="font-size:13px;font-weight:800;margin-bottom:4px;">📍 本日景點一鍵開啟 Google Maps</div>
-            <div class="map-chips">
-              ${d.maps.map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
-            </div>
+      // Quick Maps (including Hotel link)
+      html += `
+        <div class="card">
+          <div style="font-size:13px;font-weight:800;margin-bottom:4px;">📍 本日景點＆飯店一鍵導航</div>
+          <div class="map-chips">
+            <a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${HOTEL_MAP_URL}">🏨 回飯店 (Maps)</a>
+            ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
           </div>
-        `;
-      }
+        </div>
+      `;
 
       // Personal note
       html += `
@@ -1290,6 +1852,20 @@
       `;
 
       container.innerHTML = html;
+
+      // Bind photo lightbox + graceful fallback
+      container.querySelectorAll(".photo-card").forEach(card => {
+        const idx = Number(card.dataset.photoIdx);
+        const p = d.photos[idx];
+        const img = card.querySelector("img");
+        img.addEventListener("error", () => {
+          card.innerHTML = `<div class="photo-fallback"><span style="font-size:26px;">${p.emoji || "📷"}</span><span>${escapeHtml(p.caption)}</span></div>`;
+        });
+        card.addEventListener("click", () => {
+          if (card.querySelector("img")) openLightbox(p.url, p.caption);
+        });
+      });
+
       const noteEl = document.getElementById("dayNoteInput");
       if (noteEl) {
         noteEl.addEventListener("input", () => {
@@ -1299,7 +1875,7 @@
       }
     }
 
-    // Render JR Trains
+    // JR Trains
     function updateJrProgress() {
       const targetIds = JR_TRAINS.filter(t => t.priority !== "flex").map(t => t.id);
       const bookedCount = targetIds.filter(id => {
@@ -1371,6 +1947,181 @@
       updateJrProgress();
     }
 
+    // Expense Tracker Logic
+    document.querySelectorAll("#catSelector .cat-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedCat = btn.dataset.cat;
+        document.querySelectorAll("#catSelector .cat-btn").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    function toTwd(exp) {
+      const rate = parseFloat(state.rate) || 0.215;
+      return exp.currency === "JPY" ? exp.amount * rate : exp.amount;
+    }
+
+    function fmtNum(n) {
+      return Math.round(n).toLocaleString("zh-TW");
+    }
+
+    function renderExpenses() {
+      const rate = parseFloat(state.rate) || 0.215;
+      document.getElementById("expRateLabel").textContent = rate;
+      const all = state.expenses || [];
+
+      let sumJpy = 0;
+      let sumOnlyTwd = 0;
+      let grandTwd = 0;
+      const catSums = {};
+
+      all.forEach(e => {
+        const twd = toTwd(e);
+        grandTwd += twd;
+        if (e.currency === "JPY") sumJpy += e.amount;
+        else sumOnlyTwd += e.amount;
+        catSums[e.cat] = (catSums[e.cat] || 0) + twd;
+      });
+
+      document.getElementById("expCountBadge").textContent = `${all.length} 筆`;
+      document.getElementById("expTotalTwd").textContent = `NT$ ${fmtNum(grandTwd)}`;
+      document.getElementById("expTotalJpy").textContent = `¥ ${fmtNum(sumJpy)}`;
+      document.getElementById("expOnlyTwd").textContent = `NT$ ${fmtNum(sumOnlyTwd)}`;
+
+      // Category breakdown
+      const bdCard = document.getElementById("expBreakdownCard");
+      const bdEl = document.getElementById("expBreakdown");
+      const entries = Object.entries(catSums).sort((a, b) => b[1] - a[1]);
+      if (entries.length) {
+        bdCard.style.display = "block";
+        bdEl.innerHTML = entries.map(([cat, val]) => {
+          const pct = grandTwd > 0 ? Math.round((val / grandTwd) * 100) : 0;
+          return `
+            <div class="cat-bar-row">
+              <div class="cat-bar-head">
+                <span><b>${CAT_ICONS[cat] || "📦"} ${cat}</b> (${pct}%)</span>
+                <span><b>NT$ ${fmtNum(val)}</b></span>
+              </div>
+              <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        bdCard.style.display = "none";
+      }
+
+      // Filter pills
+      const dayFilters = ["全部", "行前", "12/19", "12/20", "12/21", "12/22", "12/23", "12/24", "12/25", "12/26"];
+      const filterBar = document.getElementById("expFilterBar");
+      filterBar.innerHTML = dayFilters.map(f => `
+        <button class="filter-pill ${state.expFilter === f ? "active" : ""}" data-ef="${f}">${f}</button>
+      `).join("");
+      filterBar.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.expFilter = btn.dataset.ef;
+          saveState();
+          renderExpenses();
+        });
+      });
+
+      // List
+      const filtered = state.expFilter === "全部" ? all : all.filter(e => e.day === state.expFilter);
+      const listEl = document.getElementById("expList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px 0;">尚無支出紀錄，上方填入金額就能開始記帳！</div>`;
+      } else {
+        listEl.innerHTML = filtered.slice().reverse().map(e => {
+          const origStr = e.currency === "JPY" ? `¥ ${fmtNum(e.amount)}` : `NT$ ${fmtNum(e.amount)}`;
+          const subStr = e.currency === "JPY" ? `≈ NT$ ${fmtNum(toTwd(e))}` : "台幣";
+          return `
+            <div class="exp-item">
+              <div class="exp-left">
+                <div class="exp-title">${CAT_ICONS[e.cat] || "📦"} ${escapeHtml(e.title)}</div>
+                <div class="exp-meta">${escapeHtml(e.day)}・${escapeHtml(e.cat)}・${escapeHtml(e.pay)}</div>
+              </div>
+              <div class="exp-right">
+                <div>
+                  <div class="exp-amt">${origStr}</div>
+                  <div class="exp-twd">${subStr}</div>
+                </div>
+                <button class="del-btn" data-exp-del="${e.id}" title="刪除" aria-label="刪除">✕</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll("[data-exp-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.expenses = state.expenses.filter(x => x.id !== btn.dataset.expDel);
+            saveState();
+            renderExpenses();
+            showToast("已刪除該筆花費");
+          });
+        });
+      }
+    }
+
+    document.getElementById("expAddBtn").addEventListener("click", () => {
+      const titleEl = document.getElementById("expTitle");
+      const amtEl = document.getElementById("expAmount");
+      const title = titleEl.value.trim();
+      const amount = parseFloat(amtEl.value);
+      if (!title || isNaN(amount) || amount <= 0) {
+        showToast("請輸入項目名稱與正確金額");
+        return;
+      }
+      state.expenses.push({
+        id: "e_" + Date.now(),
+        day: document.getElementById("expDay").value,
+        pay: document.getElementById("expPay").value,
+        cat: selectedCat,
+        title,
+        amount,
+        currency: document.getElementById("expCurrency").value
+      });
+      titleEl.value = "";
+      amtEl.value = "";
+      saveState();
+      renderExpenses();
+      showToast("已新增花費紀錄 ✓");
+    });
+
+    document.getElementById("expCopyBtn").addEventListener("click", () => {
+      if (!state.expenses.length) { showToast("目前還沒有記帳資料"); return; }
+      const rate = parseFloat(state.rate) || 0.215;
+      let totalTwd = 0;
+      const lines = ["【2026 廣島冬旅 支出明細】"];
+      state.expenses.forEach(e => {
+        const twd = Math.round(toTwd(e));
+        totalTwd += twd;
+        const orig = e.currency === "JPY" ? `¥${fmtNum(e.amount)} (約NT$${fmtNum(twd)})` : `NT$${fmtNum(e.amount)}`;
+        lines.push(`• [${e.day}] ${e.cat}｜${e.title}：${orig}（${e.pay}）`);
+      });
+      lines.push(`——————`);
+      lines.push(`總計約：NT$ ${fmtNum(totalTwd)}（匯率 ${rate}）`);
+      const text = lines.join("\n");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("已複製花費摘要！")).catch(() => showToast("複製失敗，請改用匯出 CSV"));
+      } else {
+        showToast("瀏覽器不支援自動複製，請使用匯出 CSV");
+      }
+    });
+
+    document.getElementById("expCsvBtn").addEventListener("click", () => {
+      if (!state.expenses.length) { showToast("目前還沒有記帳資料"); return; }
+      const header = ["日期", "分類", "項目", "金額", "幣別", "約略台幣", "付款方式"];
+      const rows = state.expenses.map(e => [
+        e.day, e.cat, `"${String(e.title).replace(/"/g, '""')}"`, e.amount, e.currency, Math.round(toTwd(e)), e.pay
+      ].join(","));
+      const csv = "\uFEFF" + [header.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "hiroshima_2026_expenses.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("已匯出 CSV 檔案 ✓");
+    });
+
     // Currency Converter
     const rateInput = document.getElementById("rateInput");
     const jpyInput = document.getElementById("jpyInput");
@@ -1393,6 +2144,7 @@
       state.rate = parseFloat(rateInput.value) || 0.215;
       saveState();
       if (jpyInput.value) syncFromJpy();
+      renderExpenses();
     });
     document.querySelectorAll("[data-jpy]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1452,22 +2204,18 @@
     bindAdd("packInput", "packAddBtn", "pack", "packList", "packCount");
 
     document.getElementById("resetBtn").addEventListener("click", () => {
-      if (!confirm("確定要重置所有劃位紀錄、筆記與清單勾選狀態嗎？")) return;
-      state = {
-        theme: state.theme,
-        selectedDay: 0,
-        jr: {},
-        dayNotes: {},
-        pre: JSON.parse(JSON.stringify(DEFAULT_PRE)),
-        pack: JSON.parse(JSON.stringify(DEFAULT_PACK)),
-        rate: 0.215
-      };
+      if (!confirm("確定要重置所有記帳、劃位紀錄、筆記與清單勾選狀態嗎？")) return;
+      const keepTheme = state.theme;
+      state = defaultState();
+      state.theme = keepTheme;
       saveState();
       renderDayStrip();
       renderDayContent();
       renderJrList();
+      renderExpenses();
       renderChecklist("pre", "preList", "preCount");
       renderChecklist("pack", "packList", "packCount");
+      showToast("已全部重置");
     });
 
     // Init
@@ -1476,6 +2224,7 @@
     renderDayStrip();
     renderDayContent();
     renderJrList();
+    renderExpenses();
     renderChecklist("pre", "preList", "preCount");
     renderChecklist("pack", "packList", "packCount");
   </script>
