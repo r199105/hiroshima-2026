@@ -483,7 +483,62 @@
     }
     .tracker-btn:active { transform: scale(0.97); }
 
-    /* Timeline blocks */
+    .jr-ref-card {
+      background: var(--navy-soft);
+      border: 1px solid color-mix(in srgb, var(--navy) 22%, transparent);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .jr-ref-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .jr-ref-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .jr-ref-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      font-size: 12.5px;
+    }
+    .jr-ref-row:last-child { margin-bottom: 0; }
+    .jr-ref-row.confirmed {
+      border-left: 3px solid var(--teal);
+    }
+    .jr-ref-time {
+      font-weight: 800;
+      color: var(--navy);
+      white-space: nowrap;
+    }
+    .jr-ref-row.confirmed .jr-ref-time {
+      color: var(--teal);
+    }
+    .jr-ref-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .local-jr-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+    .local-jr-card:last-child { margin-bottom: 0; }
     .slot-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1016,7 +1071,7 @@
     }
     body.dark .add-btn { background: var(--accent); }
 
-    /* Bottom Nav (5 tabs) */
+    /* Bottom Nav (6 tabs) */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -1029,8 +1084,8 @@
       -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(6, 1fr);
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
       z-index: 40;
     }
 
@@ -1042,14 +1097,54 @@
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      padding: 6px 2px;
-      border-radius: 12px;
+      padding: 6px 1px;
+      border-radius: 10px;
       cursor: pointer;
       font-family: inherit;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
+      white-space: nowrap;
     }
-    .nav-btn .nav-ic { font-size: 18px; line-height: 1.1; }
+    .nav-btn .nav-ic { font-size: 17px; line-height: 1.1; }
+    .rest-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    .rest-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .rest-name {
+      font-size: 15.5px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .rest-inline-list {
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px dashed color-mix(in srgb, var(--amber) 30%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rest-inline-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+    }
     .nav-btn.active {
       color: var(--accent);
       background: var(--accent-soft);
@@ -1113,27 +1208,28 @@
       <div id="dayContent"></div>
     </main>
 
-    <!-- View 2: JR Shinkansen Bookings -->
+    <!-- View 2: JR Timetable & Bookings -->
     <main id="view-jr" class="view">
       <div class="jr-summary">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
-            <div style="font-size:14px;font-weight:800;color:var(--navy);">岡山＆廣島＆山口 5 日 Pass</div>
-            <div class="small-muted">使用期間：12/20 (日) – 12/24 (四)｜共 8 段新幹線</div>
+            <div style="font-size:14px;font-weight:800;color:var(--navy);">🚅 JR 時刻表＆劃位管理（5 日 Pass）</div>
+            <div class="small-muted">使用期間：12/20 (日) – 12/24 (四)｜新幹線 8 段 ＋ 在來線／渡輪</div>
           </div>
           <span id="jrProgressBadge" class="badge badge-teal">0 / 6 已劃位</span>
         </div>
         <div class="jr-progress-bar"><div id="jrProgressFill" class="jr-progress-fill" style="width:0%"></div></div>
         <div class="small-muted" style="margin-top:8px;">
-          💡 建議預訂剛好 <b>6 段</b>，符合官網／售票機免費上限！其餘 2 段新岩國こだま僅 14 分鐘可直接搭自由席。狀態與座位會自動儲存在手機。
+          💡 在這裡填好的<b>班次、時間與座位</b>會自動同步顯示到<b>「📅 行程」對應日期的上方</b>做參照！建議優先預訂剛好 <b>6 段</b>新幹線。
         </div>
       </div>
 
+      <div class="sec-title"><span>🚄 山陽新幹線（8 段）</span><span class="small-muted">點「✏️ 改班次」填確切時間</span></div>
       <div id="jrList"></div>
 
       <div class="card">
-        <details>
-          <summary>🚃 免預訂之 JR 在來線／渡輪（全自由席）</summary>
+        <details open>
+          <summary>🚃 免預訂之 JR 在來線／渡輪（全自由席・可填時刻）</summary>
           <div id="localJrList" style="margin-top:10px;"></div>
         </details>
       </div>
@@ -1151,7 +1247,64 @@
       </div>
     </main>
 
-    <!-- View 3: Expense Tracker -->
+    <!-- View 3: Restaurants -->
+    <main id="view-restaurants" class="view">
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">
+          <span>🍽️ 新增想吃的餐廳</span>
+          <span id="restCountBadge" class="badge badge-amber">0 間</span>
+        </div>
+        <div class="form-row-2">
+          <select id="restDay" class="jr-select">
+            <option value="12/19">12/19 (六) 廣島市區</option>
+            <option value="12/20">12/20 (日) 尾道・鞆之浦</option>
+            <option value="12/21">12/21 (一) 秋芳洞・山口</option>
+            <option value="12/22">12/22 (二) 岩國・廣島市區</option>
+            <option value="12/23">12/23 (三) 吳市・AEON</option>
+            <option value="12/24">12/24 (四) 倉敷・平安夜</option>
+            <option value="12/25">12/25 (五) 宮島・廣島站</option>
+            <option value="12/26">12/26 (六) 返台</option>
+            <option value="備用">備用口袋名單</option>
+          </select>
+          <select id="restMeal" class="jr-select">
+            <option value="午餐">🍜 午餐</option>
+            <option value="晚餐">🍻 晚餐</option>
+            <option value="下午茶">☕ 下午茶／咖啡</option>
+            <option value="早餐">🥐 早餐</option>
+            <option value="宵夜">🍢 宵夜</option>
+          </select>
+        </div>
+        <div style="margin-bottom:8px;">
+          <input id="restName" class="jr-input" type="text" placeholder="餐廳名稱（例：お好み村 八昌、電光石火、尾道拉麵）" />
+        </div>
+        <div class="form-row-2">
+          <select id="restStatus" class="jr-select">
+            <option value="現場排隊">🚶 現場排隊</option>
+            <option value="尚未訂位">📝 尚未訂位</option>
+            <option value="已訂位">✅ 已訂位</option>
+          </select>
+          <input id="restTime" class="jr-input" type="text" placeholder="預定時間（選填 例：18:30）" />
+        </div>
+        <div style="margin-bottom:8px;">
+          <input id="restUrl" class="jr-input" type="url" placeholder="Google Maps／Tabelog／訂位連結（選填，留空自動查地圖）" />
+        </div>
+        <div style="margin-bottom:8px;">
+          <input id="restNote" class="jr-input" type="text" placeholder="必點菜色、公休日或備註（選填）" />
+        </div>
+        <button id="restAddBtn" class="primary-btn">➕ 加入餐廳清單</button>
+        <div class="small-muted" style="margin-top:8px;">
+          💡 選好日期與午餐／晚餐後，該餐廳會<b>自動顯示在「📅 行程」對應日期的午／晚餐卡片裡</b>方便現場導航！
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">📋 餐廳口袋名單</div>
+        <div id="restFilterBar" class="exp-filter-bar"></div>
+        <div id="restList"></div>
+      </div>
+    </main>
+
+    <!-- View 4: Expense Tracker -->
     <main id="view-expenses" class="view">
       <div class="card exp-hero">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -1391,10 +1544,11 @@
       </div>
     </main>
 
-    <!-- Bottom Navigation (5 Tabs) -->
+    <!-- Bottom Navigation (6 Tabs) -->
     <nav class="bottom-nav" aria-label="主導覽列">
       <button class="nav-btn active" data-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
-      <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR訂票</button>
+      <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR時刻</button>
+      <button class="nav-btn" data-tab="restaurants"><span class="nav-ic">🍽️</span>餐廳</button>
       <button class="nav-btn" data-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
       <button class="nav-btn" data-tab="info"><span class="nav-ic">ℹ️</span>攻略</button>
       <button class="nav-btn" data-tab="checklist"><span class="nav-ic">✅</span>清單</button>
@@ -1703,56 +1857,56 @@
 
     const JR_TRAINS = [
       {
-        id: "jr1", date: "12/20 (日)", day: "Day 1", dir: "去程",
+        id: "jr1", dayId: "2026-12-20", date: "12/20 (日)", day: "Day 1", dir: "去程",
         route: "廣島 → 福山", type: "のぞみ / さくら / ひかり",
         window: "08:00–08:30", duration: "約23–25分", priority: "medium",
         priorityLabel: "建議預訂",
         note: "週日早上往尾道；優先選「さくら (2+2寬座)」，抵福山轉 JR 山陽本線至尾道 (20分)。"
       },
       {
-        id: "jr2", date: "12/20 (日)", day: "Day 1", dir: "回程",
+        id: "jr2", dayId: "2026-12-20", date: "12/20 (日)", day: "Day 1", dir: "回程",
         route: "福山 → 廣島", type: "のぞみ / さくら / ひかり",
-        window: "17:40–18:30", duration: "約23–25分", priority: "high",
+        window: "17:40–18:50", duration: "約23–25分", priority: "high",
         priorityLabel: "★ 強烈建議預訂",
-        note: "配合 17:00 由鞆之浦搭巴士返福山；週日傍晚尖峰人潮多建議先劃位。"
+        note: "配合 16:48 或 17:43 由鞆港搭巴士返福山；週日傍晚尖峰人潮多建議先劃位。"
       },
       {
-        id: "jr3", date: "12/21 (一)", day: "Day 2", dir: "去程",
+        id: "jr3", dayId: "2026-12-21", date: "12/21 (一)", day: "Day 2", dir: "去程",
         route: "廣島 → 新山口", type: "のぞみ / さくら / ひかり",
         window: "08:00–08:30", duration: "約31–35分", priority: "high",
         priorityLabel: "★ 強烈建議預訂",
         note: "週一早班商務人潮多建議先劃位；抵新山口北口 2 號乘車處轉防長巴士至秋芳洞。"
       },
       {
-        id: "jr4", date: "12/21 (一)", day: "Day 2", dir: "回程",
+        id: "jr4", dayId: "2026-12-21", date: "12/21 (一)", day: "Day 2", dir: "回程",
         route: "新山口 → 廣島", type: "のぞみ / さくら / ひかり / こだま",
         window: "19:30–21:00", duration: "約31–35分", priority: "medium",
         priorityLabel: "建議預訂",
         note: "湯田溫泉晚餐後返廣島；平日晚間通勤潮，優先選さくら (2+2寬座) 或のぞみ。"
       },
       {
-        id: "jr5", date: "12/22 (二)", day: "Day 3", dir: "去程",
+        id: "jr5", dayId: "2026-12-22", date: "12/22 (二)", day: "Day 3", dir: "去程",
         route: "廣島 → 新岩國", type: "こだま（僅こだま停靠）",
         window: "08:00–09:00", duration: "約13–14分", priority: "flex",
         priorityLabel: "可搭自由席（短程）",
         note: "車程僅 14 分可省劃位額度；班次約 1 小時 1 班，務必查好時刻避免錯過。"
       },
       {
-        id: "jr6", date: "12/22 (二)", day: "Day 3", dir: "回程",
+        id: "jr6", dayId: "2026-12-22", date: "12/22 (二)", day: "Day 3", dir: "回程",
         route: "新岩國 → 廣島", type: "こだま（僅こだま停靠）",
         window: "13:20–14:30", duration: "約13–14分", priority: "flex",
         priorityLabel: "可搭自由席（短程）",
         note: "直接搭自由席保留午餐彈性；搭 14:20 前班次可從容接廣島城二之丸與縮景園。"
       },
       {
-        id: "jr7", date: "12/24 (四)", day: "Day 5", dir: "去程",
+        id: "jr7", dayId: "2026-12-24", date: "12/24 (四)", day: "Day 5", dir: "去程",
         route: "廣島 → 岡山", type: "のぞみ / みずほ / さくら",
         window: "08:00–09:00", duration: "約35–40分", priority: "high",
         priorityLabel: "★ 強烈建議預訂",
         note: "配合大原美術館 14:30 最後入館＆倉敷川遊船；優先選みずほ/さくら享 2+2 大座位。"
       },
       {
-        id: "jr8", date: "12/24 (四)", day: "Day 5", dir: "回程",
+        id: "jr8", dayId: "2026-12-24", date: "12/24 (四)", day: "Day 5", dir: "回程",
         route: "岡山 → 廣島", type: "のぞみ / みずほ / さくら",
         window: "18:00–20:30", duration: "約35–40分", priority: "high",
         priorityLabel: "★ 強烈建議預訂",
@@ -1761,11 +1915,15 @@
     ];
 
     const LOCAL_JR = [
-      { date: "12/20 (日) D1", line: "JR 山陽本線", seg: "福山 ↔ 尾道", note: "約 20 分，Pass 涵蓋（福山↔鞆之浦巴士自費）" },
-      { date: "12/21 (一) D2", line: "JR 山口線", seg: "新山口 ↔ 山口／湯田溫泉", note: "Pass 免費（秋芳洞↔縣廳前有中國JR巴士直達）" },
-      { date: "12/23 (三) D4", line: "JR 吳線快速 / 山陽本線", seg: "廣島 ↔ 吳、廣島 ↔ 天神川", note: "全自由席，Pass 免費" },
-      { date: "12/24 (四) D5", line: "JR 山陽本線", seg: "岡山 ↔ 倉敷", note: "約 17 分，Pass 涵蓋" },
-      { date: "12/25 (五) 不用Pass", line: "JR 山陽本線＋宮島渡輪", seg: "廣島 ↔ 宮島口 ↔ 宮島", note: "直接刷 Suica/ICOCA（含訪問稅 ¥100）" }
+      { id: "lj1", dayId: "2026-12-20", date: "12/20 (日) D1", dir: "去程", line: "JR 山陽本線", seg: "福山 → 尾道", window: "待填（例 09:48–10:07）", duration: "約20分", note: "Pass 涵蓋，全自由席免預訂" },
+      { id: "lj2", dayId: "2026-12-20", date: "12/20 (日) D1", dir: "回程", line: "JR 山陽本線", seg: "尾道 → 福山", window: "待填（例 13:00–13:20）", duration: "約20分", note: "抵福山後轉南口 5 號鞆鐵巴士往鞆之浦" },
+      { id: "lj3", dayId: "2026-12-21", date: "12/21 (一) D2", dir: "回程", line: "JR 山口線", seg: "湯田溫泉／山口 → 新山口", window: "待填（晚餐後）", duration: "約20分", note: "Pass 免費（秋芳洞→山口有中國JR巴士直達）" },
+      { id: "lj4", dayId: "2026-12-23", date: "12/23 (三) D4", dir: "去程", line: "JR 吳線快速 安芸路ライナー", seg: "廣島 → 吳", window: "待填（早上）", duration: "約32分", note: "全自由席，Pass 免費" },
+      { id: "lj5", dayId: "2026-12-23", date: "12/23 (三) D4", dir: "回程", line: "JR 吳線 ＋ 山陽本線", seg: "吳 → 廣島 → 天神川", window: "待填（約15:00）", duration: "約35分", note: "天神川站步行 5 分即達 AEON MALL 廣島府中" },
+      { id: "lj6", dayId: "2026-12-24", date: "12/24 (四) D5", dir: "去程", line: "JR 山陽本線", seg: "岡山 → 倉敷", window: "待填（轉乘）", duration: "約17分", note: "Pass 涵蓋，出站步行 10 分至美觀地區" },
+      { id: "lj7", dayId: "2026-12-24", date: "12/24 (四) D5", dir: "回程", line: "JR 山陽本線", seg: "倉敷 → 岡山", window: "待填（傍晚）", duration: "約17分", note: "Pass 涵蓋，抵岡山轉新幹線回廣島" },
+      { id: "lj8", dayId: "2026-12-25", date: "12/25 (五) 不用Pass", dir: "去程", line: "JR 山陽本線 ＋ 宮島渡輪", seg: "廣島 → 宮島口 → 宮島", window: "待填（09:30前登島）", duration: "約40分", note: "直接刷 Suica/ICOCA（含渡輪與訪問稅 ¥100）" },
+      { id: "lj9", dayId: "2026-12-25", date: "12/25 (五) 不用Pass", dir: "回程", line: "宮島渡輪 ＋ JR 山陽本線", seg: "宮島 → 宮島口 → 廣島", window: "待填（17:15後）", duration: "約40分", note: "賞完 16:46 退潮夕陽大鳥居後返廣島站" }
     ];
 
     const CAT_ICONS = {
@@ -1810,6 +1968,7 @@
     let lastSyncTs = 0;
     let syncTimer = null;
     const openJrPanels = new Set();
+    const openLocalPanels = new Set();
 
     function saveSyncCfg() {
       try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); } catch (e) {}
@@ -1862,6 +2021,8 @@
       if (!data) return;
       if (Array.isArray(data.expenses)) state.expenses = data.expenses;
       if (data.jr && typeof data.jr === "object" && !isTypingInside("jrList")) state.jr = data.jr;
+      if (data.localJr && typeof data.localJr === "object" && !isTypingInside("localJrList")) state.localJr = data.localJr;
+      if (Array.isArray(data.restaurants)) state.restaurants = data.restaurants;
       if (data.dayNotes && typeof data.dayNotes === "object" && !isTypingInside("dayContent")) state.dayNotes = data.dayNotes;
       if (data.dayLinks && typeof data.dayLinks === "object" && !isTypingInside("dayContent")) state.dayLinks = data.dayLinks;
       if (Array.isArray(data.pre)) state.pre = data.pre;
@@ -1872,7 +2033,8 @@
       }
       saveState();
       if (!isTypingInside("dayContent")) renderDayContent();
-      if (!isTypingInside("jrList")) renderJrList();
+      if (!isTypingInside("jrList") && !isTypingInside("localJrList")) renderJrList();
+      renderRestaurants();
       renderExpenses();
       renderChecklist("pre", "preList", "preCount");
       renderChecklist("pack", "packList", "packCount");
@@ -1955,6 +2117,8 @@
       cloudPost({
         action: "save_state",
         jr: state.jr,
+        localJr: state.localJr,
+        restaurants: state.restaurants,
         dayNotes: state.dayNotes,
         dayLinks: state.dayLinks,
         pre: state.pre,
@@ -1993,6 +2157,9 @@
         theme: "light",
         selectedDay: 0,
         jr: {},
+        localJr: {},
+        restaurants: [],
+        restFilter: "全部",
         dayNotes: {},
         dayLinks: {},
         expenses: [],
@@ -2065,16 +2232,17 @@
     }
 
     // Tabs
+    function switchTab(target) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + target));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (target === "itinerary") renderDayContent();
+      if ((target === "expenses" || target === "jr" || target === "restaurants") && isSyncConfigured() && Date.now() - lastSyncTs > 15000) {
+        cloudPull(true);
+      }
+    }
     document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.tab;
-        document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b === btn));
-        document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + target));
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        if ((target === "expenses" || target === "jr") && isSyncConfigured() && Date.now() - lastSyncTs > 15000) {
-          cloudPull(true);
-        }
-      });
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
     // Cloud Sync Modal Controls
@@ -2122,6 +2290,8 @@
         action: "push_all",
         expenses: state.expenses,
         jr: state.jr,
+        localJr: state.localJr,
+        restaurants: state.restaurants,
         dayNotes: state.dayNotes,
         dayLinks: state.dayLinks,
         pre: state.pre,
@@ -2249,6 +2419,66 @@
         `;
       }
 
+      // Daily JR Timetable Reference Card (shows confirmed/booked Shinkansen & Local JR times)
+      const dayShinkansen = JR_TRAINS.filter(t => t.dayId === d.id);
+      const dayLocals = LOCAL_JR.filter(l => l.dayId === d.id);
+      const refRows = [];
+      dayShinkansen.forEach(t => {
+        const rec = state.jr[t.id] || {};
+        const isConfirmed = !!(
+          (rec.window && rec.window.trim()) ||
+          (rec.type && rec.type.trim()) ||
+          (rec.seat && rec.seat.trim()) ||
+          rec.status === "已網路預訂" ||
+          rec.status === "已領取實體票"
+        );
+        const timeStr = (rec.window && rec.window.trim()) ? rec.window.trim() : t.window;
+        const trainStr = (rec.type && rec.type.trim()) ? rec.type.trim() : t.type;
+        const seatStr = (rec.seat && rec.seat.trim()) ? `・${rec.seat.trim()}` : "";
+        const statusTag = rec.status && rec.status !== "未預訂" ? rec.status : (isConfirmed ? "已填時刻" : "參考時段");
+        refRows.push({
+          confirmed: isConfirmed,
+          title: `🚄 ${t.dir}｜${t.route}`,
+          sub: `${trainStr}${seatStr}（${statusTag}）`,
+          time: timeStr
+        });
+      });
+      dayLocals.forEach(l => {
+        const rec = (state.localJr && state.localJr[l.id]) || {};
+        const hasCustom = !!((rec.window && rec.window.trim()) || (rec.line && rec.line.trim()));
+        if (!hasCustom && dayShinkansen.length > 0) return; // keep card concise unless user filled local time or day is local-only
+        const timeStr = (rec.window && rec.window.trim()) ? rec.window.trim() : l.window;
+        const lineStr = (rec.line && rec.line.trim()) ? rec.line.trim() : l.line;
+        const noteStr = (rec.note && rec.note.trim()) ? `・${rec.note.trim()}` : "";
+        refRows.push({
+          confirmed: hasCustom,
+          title: `🚃 ${l.dir}｜${l.seg}`,
+          sub: `${lineStr}${noteStr}${hasCustom ? "（已填時刻）" : "（自由席）"}`,
+          time: timeStr
+        });
+      });
+
+      if (refRows.length) {
+        const confirmedCnt = refRows.filter(r => r.confirmed).length;
+        html += `
+          <div class="jr-ref-card">
+            <div class="jr-ref-head">
+              <span class="jr-ref-title">🚅 今日 JR 時刻參照 ${confirmedCnt ? `（已確認 ${confirmedCnt} 段）` : ""}</span>
+              <button type="button" id="goJrTabBtn" class="jr-edit-toggle">編輯時刻 ↗</button>
+            </div>
+            ${refRows.map(r => `
+              <div class="jr-ref-row ${r.confirmed ? "confirmed" : ""}">
+                <div style="min-width:0;">
+                  <div style="font-weight:700;">${escapeHtml(r.title)}</div>
+                  <div class="jr-ref-sub">${escapeHtml(r.sub)}</div>
+                </div>
+                <div class="jr-ref-time">${r.confirmed ? "✅ " : "🕒 "}${escapeHtml(r.time)}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+
       // Morning
       html += `
         <div class="slot-card">
@@ -2258,14 +2488,43 @@
         </div>
       `;
 
+      // Helper for inline restaurants matched to this day & meal
+      const allDayRests = (state.restaurants || []).filter(r => r.day === d.date);
+      function renderMealRestsHtml(meals) {
+        const matched = allDayRests.filter(r => meals.includes(r.meal));
+        if (!matched.length) return "";
+        return `
+          <div class="rest-inline-list">
+            ${matched.map(r => {
+              const href = (r.url && r.url.trim()) ? r.url.trim() : mapUrl(r.name + " 日本");
+              const timeTag = r.time ? ` ${r.time}` : "";
+              const stTag = r.status === "已訂位" ? "✅已訂位" : r.status === "尚未訂位" ? "📝待訂位" : "🚶現場";
+              return `
+                <div class="rest-inline-item">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;">🍽️ ${escapeHtml(r.name)}<span class="small-muted">${escapeHtml(timeTag)}</span></div>
+                    ${r.note ? `<div class="small-muted">${escapeHtml(r.note)}</div>` : ""}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <span class="badge ${r.status === "已訂位" ? "badge-teal" : "badge-amber"}" style="font-size:10.5px;padding:2px 6px;">${stTag}</span>
+                    <a class="map-chip" style="padding:3px 8px;font-size:11px;" target="_blank" rel="noopener" href="${escapeHtml(href)}">導航 ↗</a>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
       // Lunch
-      if (d.lunch) {
+      if (d.lunch || allDayRests.some(r => r.meal === "午餐" || r.meal === "早餐")) {
         html += `
           <div class="meal-card">
             <div class="meal-icon">🍜</div>
-            <div>
+            <div style="flex:1;min-width:0;">
               <div class="meal-title">午餐</div>
-              <div class="meal-text">${escapeHtml(d.lunch)}</div>
+              <div class="meal-text">${escapeHtml(d.lunch || "尚未安排")}</div>
+              ${renderMealRestsHtml(["早餐", "午餐"])}
             </div>
           </div>
         `;
@@ -2278,18 +2537,20 @@
             <div class="slot-head"><span class="slot-label">☀️ 下午</span></div>
             ${d.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.afternoonTransit)}</div>` : ""}
             <p class="slot-body">${escapeHtml(d.afternoonPlan)}</p>
+            ${renderMealRestsHtml(["下午茶"])}
           </div>
         `;
       }
 
       // Dinner
-      if (d.dinner) {
+      if (d.dinner || allDayRests.some(r => r.meal === "晚餐" || r.meal === "宵夜")) {
         html += `
           <div class="meal-card">
             <div class="meal-icon">🍻</div>
-            <div>
+            <div style="flex:1;min-width:0;">
               <div class="meal-title">晚餐</div>
-              <div class="meal-text">${escapeHtml(d.dinner)}</div>
+              <div class="meal-text">${escapeHtml(d.dinner || "尚未安排")}</div>
+              ${renderMealRestsHtml(["晚餐", "宵夜"])}
             </div>
           </div>
         `;
@@ -2355,6 +2616,12 @@
       `;
 
       container.innerHTML = html;
+
+      // Bind go to JR Timetable tab button
+      const goJrBtn = document.getElementById("goJrTabBtn");
+      if (goJrBtn) {
+        goJrBtn.addEventListener("click", () => switchTab("jr"));
+      }
 
       // Bind photo lightbox + graceful fallback
       container.querySelectorAll(".photo-card").forEach(card => {
@@ -2552,15 +2819,212 @@
         });
       });
 
-      document.getElementById("localJrList").innerHTML = LOCAL_JR.map(item => `
-        <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;">
-          <div style="font-weight:700;">${item.date}｜${item.line}（${item.seg}）</div>
-          <div class="small-muted" style="margin-top:2px;">${item.note}</div>
-        </div>
-      `).join("");
+      const localBox = document.getElementById("localJrList");
+      localBox.innerHTML = LOCAL_JR.map(item => {
+        const rec = (state.localJr && state.localJr[item.id]) || {};
+        const dispLine = (rec.line && rec.line.trim()) ? rec.line : item.line;
+        const dispWin = (rec.window && rec.window.trim()) ? rec.window : item.window;
+        const dispDur = (rec.duration && rec.duration.trim()) ? rec.duration : item.duration;
+        const dispNote = (rec.note && rec.note.trim()) ? rec.note : item.note;
+        const isEdited = !!(rec.line || rec.window || rec.duration || rec.note);
+        const isOpen = openLocalPanels.has(item.id);
+        return `
+          <div class="local-jr-card">
+            <div class="jr-top" style="margin-bottom:4px;">
+              <span class="badge badge-teal">${item.date}・${item.dir}</span>
+              <button type="button" class="jr-edit-toggle" data-lj-edit-btn="${item.id}">${isOpen ? "完成" : "✏️ 填時刻"}</button>
+            </div>
+            <div style="font-size:15px;font-weight:800;margin-bottom:4px;">${escapeHtml(item.seg)}</div>
+            <div class="jr-meta" style="margin-bottom:4px;">
+              <span data-lj-disp-line="${item.id}">🚃 ${escapeHtml(dispLine)}</span>
+              <span data-lj-disp-window="${item.id}">🕒 ${escapeHtml(dispWin)}</span>
+              <span data-lj-disp-duration="${item.id}">⏱️ ${escapeHtml(dispDur)}</span>
+            </div>
+            <div class="small-muted" data-lj-disp-note="${item.id}">${escapeHtml(dispNote)}</div>
+            <div class="jr-edit-panel ${isOpen ? "open" : ""}" data-lj-panel="${item.id}">
+              <div style="margin-bottom:7px;">
+                <label class="jr-field-lbl">🚃 班次／路線名稱</label>
+                <input class="jr-input" type="text" data-lj-field="line" data-lj-id="${item.id}" placeholder="${escapeHtml(item.line)}" value="${escapeHtml(rec.line || "")}" />
+              </div>
+              <div class="jr-edit-grid">
+                <div>
+                  <label class="jr-field-lbl">🕒 出發–抵達時間</label>
+                  <input class="jr-input" type="text" data-lj-field="window" data-lj-id="${item.id}" placeholder="例：09:48–10:07" value="${escapeHtml(rec.window || "")}" />
+                </div>
+                <div>
+                  <label class="jr-field-lbl">⏱️ 車程</label>
+                  <input class="jr-input" type="text" data-lj-field="duration" data-lj-id="${item.id}" placeholder="${escapeHtml(item.duration)}" value="${escapeHtml(rec.duration || "")}" />
+                </div>
+              </div>
+              <div style="margin-bottom:7px;">
+                <label class="jr-field-lbl">📝 備註（月台／轉乘提醒）</label>
+                <input class="jr-input" type="text" data-lj-field="note" data-lj-id="${item.id}" placeholder="${escapeHtml(item.note)}" value="${escapeHtml(rec.note || "")}" />
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="small-muted">${isEdited ? "✓ 已填寫（自動顯示在每日行程）" : "填好時間後會自動顯示在對應日期行程！"}</span>
+                <button type="button" class="preset-btn" data-lj-reset="${item.id}">↺ 恢復預設</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      localBox.querySelectorAll("[data-lj-edit-btn]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.ljEditBtn;
+          const panel = localBox.querySelector(`[data-lj-panel="${id}"]`);
+          const open = panel.classList.toggle("open");
+          if (open) openLocalPanels.add(id);
+          else {
+            openLocalPanels.delete(id);
+            flushStateSync();
+          }
+          btn.textContent = open ? "完成" : "✏️ 填時刻";
+        });
+      });
+
+      localBox.querySelectorAll("[data-lj-field]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const id = inp.dataset.ljId;
+          const field = inp.dataset.ljField;
+          const def = LOCAL_JR.find(x => x.id === id);
+          if (!state.localJr) state.localJr = {};
+          if (!state.localJr[id]) state.localJr[id] = {};
+          state.localJr[id][field] = inp.value;
+          saveState();
+          scheduleStateSync();
+          const val = inp.value.trim() || def[field];
+          const prefix = field === "line" ? "🚃 " : field === "window" ? "🕒 " : field === "duration" ? "⏱️ " : "";
+          const dispEl = localBox.querySelector(`[data-lj-disp-${field}="${id}"]`);
+          if (dispEl) dispEl.textContent = prefix + val;
+        });
+      });
+
+      localBox.querySelectorAll("[data-lj-reset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.ljReset;
+          if (state.localJr && state.localJr[id]) {
+            delete state.localJr[id];
+            saveState();
+            flushStateSync();
+          }
+          renderJrList();
+          showToast("已恢復該段預設資訊");
+        });
+      });
 
       updateJrProgress();
     }
+
+    // Restaurants Tab Logic
+    const MEAL_ICONS = { "早餐": "🥐", "午餐": "🍜", "下午茶": "☕", "晚餐": "🍻", "宵夜": "🍢" };
+    const DAY_ORDER = { "12/19": 1, "12/20": 2, "12/21": 3, "12/22": 4, "12/23": 5, "12/24": 6, "12/25": 7, "12/26": 8, "備用": 9 };
+    const MEAL_ORDER = { "早餐": 1, "午餐": 2, "下午茶": 3, "晚餐": 4, "宵夜": 5 };
+
+    function renderRestaurants() {
+      const all = state.restaurants || [];
+      document.getElementById("restCountBadge").textContent = `${all.length} 間`;
+
+      const filters = ["全部", "12/19", "12/20", "12/21", "12/22", "12/23", "12/24", "12/25", "12/26", "備用"];
+      const bar = document.getElementById("restFilterBar");
+      bar.innerHTML = filters.map(f => `
+        <button class="filter-pill ${state.restFilter === f ? "active" : ""}" data-rf="${f}">${f}</button>
+      `).join("");
+      bar.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.restFilter = btn.dataset.rf;
+          saveState();
+          renderRestaurants();
+        });
+      });
+
+      const listEl = document.getElementById("restList");
+      const filtered = (state.restFilter === "全部" ? all : all.filter(r => r.day === state.restFilter))
+        .slice()
+        .sort((a, b) => (DAY_ORDER[a.day] || 99) - (DAY_ORDER[b.day] || 99) || (MEAL_ORDER[a.meal] || 9) - (MEAL_ORDER[b.meal] || 9));
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px 0;">還沒有加入餐廳，上方選擇日期與午／晚餐就能開始建立美食清單！</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(r => {
+        const href = (r.url && r.url.trim()) ? r.url.trim() : mapUrl(r.name + " 日本");
+        const mealCls = r.meal === "午餐" ? "badge-amber" : r.meal === "晚餐" ? "badge-navy" : r.meal === "下午茶" ? "badge-purple" : "badge-teal";
+        const selCls = r.status === "已訂位" ? "status-done" : r.status === "尚未訂位" ? "status-booked" : "";
+        return `
+          <div class="rest-card">
+            <div class="rest-top">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="badge badge-navy">${escapeHtml(r.day)}</span>
+                <span class="badge ${mealCls}">${MEAL_ICONS[r.meal] || "🍽️"} ${escapeHtml(r.meal)}${r.time ? " " + escapeHtml(r.time) : ""}</span>
+              </div>
+              <button class="del-btn" data-rest-del="${r.id}" title="刪除" aria-label="刪除">✕</button>
+            </div>
+            <div class="rest-name">${escapeHtml(r.name)}</div>
+            ${r.note ? `<div class="small-muted" style="margin-bottom:8px;">📝 ${escapeHtml(r.note)}</div>` : ""}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+              <select class="jr-select ${selCls}" style="width:auto;min-width:120px;padding:6px 10px;" data-rest-status="${r.id}">
+                ${["現場排隊", "尚未訂位", "已訂位"].map(st => `<option value="${st}" ${r.status === st ? "selected" : ""}>${st === "已訂位" ? "✅ 已訂位" : st === "尚未訂位" ? "📝 尚未訂位" : "🚶 現場排隊"}</option>`).join("")}
+              </select>
+              <a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(href)}">${r.url ? "🔗 開啟連結 ↗" : "🗺️ Google Maps ↗"}</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("[data-rest-status]").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const item = state.restaurants.find(x => x.id === sel.dataset.restStatus);
+          if (item) {
+            item.status = sel.value;
+            saveState();
+            flushStateSync();
+            renderRestaurants();
+          }
+        });
+      });
+
+      listEl.querySelectorAll("[data-rest-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.restaurants = state.restaurants.filter(x => x.id !== btn.dataset.restDel);
+          saveState();
+          flushStateSync();
+          renderRestaurants();
+          showToast("已刪除該餐廳");
+        });
+      });
+    }
+
+    document.getElementById("restAddBtn").addEventListener("click", () => {
+      const nameEl = document.getElementById("restName");
+      const timeEl = document.getElementById("restTime");
+      const urlEl = document.getElementById("restUrl");
+      const noteEl = document.getElementById("restNote");
+      const name = nameEl.value.trim();
+      if (!name) { showToast("請輸入餐廳名稱"); return; }
+      let url = urlEl.value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      if (!state.restaurants) state.restaurants = [];
+      state.restaurants.push({
+        id: "r_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        day: document.getElementById("restDay").value,
+        meal: document.getElementById("restMeal").value,
+        status: document.getElementById("restStatus").value,
+        time: timeEl.value.trim(),
+        name,
+        url,
+        note: noteEl.value.trim()
+      });
+      nameEl.value = "";
+      timeEl.value = "";
+      urlEl.value = "";
+      noteEl.value = "";
+      saveState();
+      flushStateSync();
+      renderRestaurants();
+      showToast("已加入餐廳清單 ✓");
+    });
 
     // Expense Tracker Logic
     document.querySelectorAll("#catSelector .cat-btn").forEach(btn => {
@@ -2835,6 +3299,7 @@
       renderDayStrip();
       renderDayContent();
       renderJrList();
+      renderRestaurants();
       renderExpenses();
       renderChecklist("pre", "preList", "preCount");
       renderChecklist("pack", "packList", "packCount");
@@ -2847,6 +3312,7 @@
     renderDayStrip();
     renderDayContent();
     renderJrList();
+    renderRestaurants();
     renderExpenses();
     renderChecklist("pre", "preList", "preCount");
     renderChecklist("pack", "packList", "packCount");
