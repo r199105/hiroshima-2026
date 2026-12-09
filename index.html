@@ -161,29 +161,25 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Day selector strip */
+    /* Day selector 4x2 grid (all 8 days visible at once) */
     .day-strip {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 2px 2px 12px;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      padding: 2px 0 12px;
     }
-    .day-strip::-webkit-scrollbar { display: none; }
 
     .day-pill {
-      flex: 0 0 auto;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--ink);
-      border-radius: 14px;
-      padding: 8px 12px;
-      min-width: 72px;
+      border-radius: 12px;
+      padding: 7px 4px;
       text-align: center;
       cursor: pointer;
       transition: all 0.15s ease;
       position: relative;
+      min-width: 0;
     }
 
     .day-pill .dp-date { font-size: 13px; font-weight: 700; display: block; }
