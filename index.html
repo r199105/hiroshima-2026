@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>2026 廣島冬旅｜8 天 7 夜行程手冊</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="2026廣島冬旅" />
+  <meta name="theme-color" content="#FAF7F2" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23C83E2B'/><path d='M18 32 Q50 24 82 32 L80 40 Q50 34 20 40 Z M26 48 H74 V54 H26 Z M34 40 H41 V80 H34 Z M59 40 H66 V80 H59 Z M47 40 H53 V50 H47 Z' fill='%23FAF7F2'/></svg>" />
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F3EFE8;
+      --border: #E6DFD5;
+      --ink: #1F2937;
+      --muted: #6B7280;
+      --accent: #C83E2B;
+      --accent-soft: #FDF0EE;
+      --navy: #1B365D;
+      --navy-soft: #EDF2FA;
+      --teal: #1D6F63;
+      --teal-soft: #E9F6F3;
+      --amber: #B45309;
+      --amber-soft: #FEF5E7;
+      --shadow: 0 2px 10px rgba(27, 54, 93, 0.06);
+      --radius: 16px;
+    }
+
+    body.dark {
+      --bg: #12151C;
+      --surface: #1B202B;
+      --surface-soft: #242B39;
+      --border: #2E3748;
+      --ink: #F3F4F6;
+      --muted: #9CA3AF;
+      --accent: #E8624F;
+      --accent-soft: #362022;
+      --navy: #93B4E8;
+      --navy-soft: #1E293B;
+      --teal: #5EEAD4;
+      --teal-soft: #17302D;
+      --amber: #FBBF24;
+      --amber-soft: #332714;
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      position: relative;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: #FAF7F2;
+      font-size: 18px;
+      box-shadow: 0 2px 6px rgba(200, 62, 43, 0.3);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .countdown-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    /* Main Content */
+    .view {
+      display: none;
+      padding: 14px 16px 20px;
+      animation: fadeIn 0.18s ease;
+    }
+    .view.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Day selector strip */
+    .day-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 12px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .day-strip::-webkit-scrollbar { display: none; }
+
+    .day-pill {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 8px 12px;
+      min-width: 72px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .day-pill .dp-date { font-size: 13px; font-weight: 700; display: block; }
+    .day-pill .dp-dow { font-size: 11px; color: var(--muted); display: block; margin-top: 1px; }
+    .day-pill .dp-tag {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--navy-soft);
+      color: var(--navy);
+    }
+    .day-pill .dp-tag.nopass {
+      background: var(--surface-soft);
+      color: var(--muted);
+    }
+
+    .day-pill.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(27, 54, 93, 0.24);
+    }
+    body.dark .day-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .day-pill.active .dp-dow { color: rgba(255,255,255,0.82); }
+    .day-pill.active .dp-tag { background: rgba(255,255,255,0.2); color: #FFFFFF; }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #1B365D 0%, #2B4C7E 100%);
+      color: #FFFFFF;
+      border: none;
+      position: relative;
+      overflow: hidden;
+    }
+    body.dark .hero-card {
+      background: linear-gradient(135deg, #24385A 0%, #1B2942 100%);
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .hero-day-label {
+      font-size: 12px;
+      opacity: 0.85;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .hero-title {
+      font-size: 19px;
+      font-weight: 800;
+      margin: 4px 0 8px;
+      line-height: 1.3;
+    }
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .badge-glass { background: rgba(255,255,255,0.18); color: #FFFFFF; }
+    .badge-red { background: var(--accent-soft); color: var(--accent); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); }
+    .badge-navy { background: var(--navy-soft); color: var(--navy); }
+
+    .alert-box {
+      margin-top: 10px;
+      background: rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    /* Timeline blocks */
+    .slot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .slot-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    body.dark .slot-label { color: #93B4E8; }
+
+    .transit-bar {
+      background: var(--surface-soft);
+      border-left: 3px solid var(--navy);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      margin-bottom: 9px;
+      color: var(--ink);
+    }
+    body.dark .transit-bar { border-left-color: #93B4E8; }
+
+    .transit-bar strong {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .slot-body {
+      font-size: 14.5px;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .meal-card {
+      background: var(--amber-soft);
+      border: 1px solid color-mix(in srgb, var(--amber) 25%, transparent);
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .meal-icon { font-size: 18px; line-height: 1.3; }
+    .meal-title { font-size: 12px; font-weight: 800; color: var(--amber); }
+    .meal-text { font-size: 14px; color: var(--ink); margin-top: 2px; }
+
+    .map-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .map-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--navy-soft);
+      color: var(--navy);
+      text-decoration: none;
+      border: 1px solid color-mix(in srgb, var(--navy) 15%, transparent);
+    }
+    .map-chip:active { transform: scale(0.97); }
+
+    /* Personal day note */
+    .note-box textarea {
+      width: 100%;
+      min-height: 64px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+      color: var(--ink);
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 13.5px;
+      resize: vertical;
+      margin-top: 6px;
+    }
+
+    /* Section headers */
+    .sec-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 16px 2px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sec-title:first-child { margin-top: 2px; }
+
+    /* JR Train Cards */
+    .jr-summary {
+      background: var(--navy-soft);
+      border: 1px solid color-mix(in srgb, var(--navy) 20%, transparent);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+      margin-bottom: 14px;
+    }
+    .jr-progress-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .jr-progress-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .jr-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    .jr-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .jr-route {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 2px 0 6px;
+    }
+    .jr-meta {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin-bottom: 8px;
+    }
+    .jr-note {
+      font-size: 13px;
+      background: var(--surface-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .jr-controls {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 8px;
+    }
+    .jr-select, .jr-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .jr-select.status-done {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-color: color-mix(in srgb, var(--teal) 35%, transparent);
+      font-weight: 700;
+    }
+    .jr-select.status-booked {
+      background: var(--navy-soft);
+      color: var(--navy);
+      border-color: color-mix(in srgb, var(--navy) 35%, transparent);
+      font-weight: 700;
+    }
+
+    /* Info & Converter */
+    .converter-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .conv-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 700;
+      font-family: inherit;
+    }
+    .conv-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .preset-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:active { background: var(--navy-soft); }
+
+    .info-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+    }
+    .info-list li { margin-bottom: 6px; }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .kv-item {
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .kv-k { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .kv-v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+    /* Checklist */
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 4px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .check-item:last-child { border-bottom: none; }
+    .check-item input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      accent-color: var(--teal);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .check-text { font-size: 14px; flex: 1; }
+    .check-item.checked .check-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .del-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 6px;
+    }
+
+    .add-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .add-btn {
+      border: none;
+      background: var(--navy);
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    body.dark .add-btn { background: var(--accent); }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 540px;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+      z-index: 40;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .nav-btn .nav-ic { font-size: 19px; line-height: 1.1; }
+    .nav-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: "▾"; color: var(--muted); font-size: 14px; }
+    details[open] summary::after { content: "▴"; }
+
+    .small-muted { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⛩️</div>
+        <div style="min-width:0">
+          <div class="brand-title">2026 廣島冬旅</div>
+          <div class="brand-sub">12/19 (六) – 12/26 (六) ・ 8 天 7 夜</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="countdownPill" class="countdown-pill">即將出發</span>
+        <button id="themeBtn" class="icon-btn" title="切換深淺色" aria-label="切換深淺色">🌙</button>
+      </div>
+    </header>
+
+    <!-- View 1: Daily Itinerary -->
+    <main id="view-itinerary" class="view active">
+      <div id="dayStrip" class="day-strip" role="tablist" aria-label="選擇日期"></div>
+      <div id="dayContent"></div>
+    </main>
+
+    <!-- View 2: JR Shinkansen Bookings -->
+    <main id="view-jr" class="view">
+      <div class="jr-summary">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-size:14px;font-weight:800;color:var(--navy);">岡山＆廣島＆山口 5 日 Pass</div>
+            <div class="small-muted">使用期間：12/20 (日) – 12/24 (四)｜共 8 段新幹線</div>
+          </div>
+          <span id="jrProgressBadge" class="badge badge-teal">0 / 6 已劃位</span>
+        </div>
+        <div class="jr-progress-bar"><div id="jrProgressFill" class="jr-progress-fill" style="width:0%"></div></div>
+        <div class="small-muted" style="margin-top:8px;">
+          💡 建議預訂剛好 <b>6 段</b>，符合官網／售票機免費上限！其餘 2 段新岩國こだま僅 14 分鐘可直接搭自由席。狀態與座位會自動儲存在手機。
+        </div>
+      </div>
+
+      <div id="jrList"></div>
+
+      <div class="card">
+        <details>
+          <summary>🚃 免預訂之 JR 在來線／渡輪（全自由席）</summary>
+          <div id="localJrList" style="margin-top:10px;"></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <details open>
+          <summary>📌 JR 劃位 4 大守則提醒</summary>
+          <ul class="info-list" style="margin-top:10px;">
+            <li><b>官網直購 vs Klook</b>：於 <b>JR-WEST 官網</b>直購可在出發前 1 個月（10:00 JST）起線上劃位；若於 Klook 購買，須 12/19 抵廣島站換取實體 Pass 後再於綠色售票機劃位。</li>
+            <li><b>領票必帶原實體信用卡</b>：在 JR 官網刷卡者，於廣島站領票時必須插入／出示<b>同一張實體信用卡</b>（不可用虛擬卡）。</li>
+            <li><b>車種小撇步</b>：本 Pass 可搭 <b>のぞみ / みずほ</b>！優先選 <b>さくら / みずほ</b> 指定席，享 2+2 寬敞座位。</li>
+            <li><b>年末年始提醒</b>：12/25–1/5「のぞみ」全車指定席，本行程新幹線用到 12/24 剛好避開，但平安夜傍晚人潮多務必先劃位。</li>
+          </ul>
+        </details>
+      </div>
+    </main>
+
+    <!-- View 3: Travel Info & Tools -->
+    <main id="view-info" class="view">
+      <!-- Currency Converter -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 6px;">
+          <span>💱 日幣 ⇄ 台幣小算盤</span>
+          <label class="small-muted" style="display:flex;align-items:center;gap:4px;">
+            匯率
+            <input id="rateInput" type="number" step="0.001" value="0.215" style="width:66px;padding:3px 6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-soft);color:var(--ink);font-size:12px;font-weight:700;" />
+          </label>
+        </div>
+        <div class="converter-row">
+          <div>
+            <div class="small-muted" style="margin-bottom:3px;">日幣 JPY (¥)</div>
+            <input id="jpyInput" class="conv-input" type="number" inputmode="decimal" placeholder="1500" />
+          </div>
+          <div style="font-size:18px;color:var(--muted);padding-top:18px;">⇄</div>
+          <div>
+            <div class="small-muted" style="margin-bottom:3px;">台幣 TWD (NT$)</div>
+            <input id="twdInput" class="conv-input" type="number" inputmode="decimal" placeholder="323" />
+          </div>
+        </div>
+        <div class="conv-presets">
+          <button class="preset-btn" data-jpy="500">¥500</button>
+          <button class="preset-btn" data-jpy="1000">¥1,000</button>
+          <button class="preset-btn" data-jpy="1500">¥1,500</button>
+          <button class="preset-btn" data-jpy="3000">¥3,000</button>
+          <button class="preset-btn" data-jpy="5000">¥5,000</button>
+          <button class="preset-btn" data-jpy="10000">¥10,000</button>
+        </div>
+      </div>
+
+      <!-- Flight & Limousine Bus -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">✈️ 航班＆機場利木津巴士</div>
+        <div class="kv-grid">
+          <div class="kv-item">
+            <div class="kv-k">去程 12/19 (六)</div>
+            <div class="kv-v">07:10 TPE T2 → 10:25 HIJ</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-k">回程 12/26 (六)</div>
+            <div class="kv-v">11:25 HIJ → 13:25 TPE T2</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-k">機場 → 廣島站</div>
+            <div class="kv-v">2 號乘車處・免預約</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-k">廣島站 → 機場</div>
+            <div class="kv-v">新幹線口 5 號乘車處</div>
+          </div>
+        </div>
+        <div class="small-muted" style="margin-top:10px;line-height:1.55;">
+          • 單程 <b>¥1,500</b>（約 45–50 分），全車自由席免訂票，可直接刷 Suica / ICOCA 或感應信用卡。<br/>
+          • 12/26 早上班次：<b>08:00、08:15、08:30、08:40、08:50</b>；因適逢年末連假首個週六，建議 <b>08:15 前</b>到 5 號乘車處排隊。
+        </div>
+      </div>
+
+      <!-- Miyajima Tide -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">🌊 12/25 (五) 宮島潮汐重點</div>
+        <div class="kv-grid">
+          <div class="kv-item" style="background:var(--navy-soft);">
+            <div class="kv-k" style="color:var(--navy);">超高大潮（海上鳥居）</div>
+            <div class="kv-v" style="color:var(--navy);">10:46（366 cm）</div>
+          </div>
+          <div class="kv-item" style="background:var(--amber-soft);">
+            <div class="kv-k" style="color:var(--amber);">退潮夕陽（走近鳥居）</div>
+            <div class="kv-v" style="color:var(--amber);">16:46 退潮</div>
+          </div>
+        </div>
+        <div class="small-muted" style="margin-top:8px;">
+          • 09:30 前登島最美！渡輪可直接刷交通 IC 卡（票價 ¥200＋宮島訪問稅 ¥100）。<br/>
+          • 12 月宮島纜車無定期檢修，但強風時可能臨時停駛，出發前可確認運轉狀況。
+        </div>
+      </div>
+
+      <!-- Food & Shopping Spots -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">🍽️ 廣島燒＆重點商場快速導航</div>
+        <div class="map-chips" style="margin-top:0;">
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=お好み村+広島">📍 お好み村（2F-4F）</a>
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=ひろしまお好み物語+駅前ひろば">📍 站前廣場 6F（電光石火）</a>
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=ekie+広島">📍 ekie 廣島（1F廣島燒/2F寶可夢）</a>
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=minamoa+広島">📍 minamoa（UA/UR）</a>
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=イオンモール広島府中">📍 AEON MALL 廣島府中</a>
+          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=三井アウトレットパーク+倉敷">📍 三井 Outlet 倉敷</a>
+        </div>
+      </div>
+
+      <!-- Key Reminders -->
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 8px;">⚠️ 各景點防雷提醒</div>
+        <ul class="info-list">
+          <li><b>12/19 廣島和平紀念資料館</b>：冬季 <b>16:30–17:30 為完全預約制</b>，白天排隊人潮多，強烈建議先買 WEB 票。</li>
+          <li><b>12/20 尾道千光寺纜車</b>：12/7–25 運休，出尾道站直接搭計程車上山頂（約 10 分）一路走下山最輕鬆。</li>
+          <li><b>12/21 秋芳洞</b>：12 月入洞時間至 16:30；洞內恆溫 17°C 很舒服，往山口市可搭中國 JR 巴士「秋吉線」直達（1–2 小時 1 班，留意時刻）。</li>
+          <li><b>12/22 廣島城＆縮景園</b>：廣島城天守閣已閉館，僅外觀與<b>二之丸（最後入館 16:00）</b>開放；<b>縮景園最後入園 16:30</b>。</li>
+          <li><b>12/24 倉敷＋平安夜</b>：大原美術館冬季 <b>14:30 最終入館</b>；倉敷川遊船當日券 09:00 開賣建議先預約；<b>12/24 平安夜晚餐務必提早訂位</b>！</li>
+        </ul>
+      </div>
+    </main>
+
+    <!-- View 4: Checklists -->
+    <main id="view-checklist" class="view">
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 6px;">
+          <span>🎟️ 行前預訂與準備</span>
+          <span id="preCount" class="badge badge-navy">0/0</span>
+        </div>
+        <div id="preList"></div>
+        <div class="add-row">
+          <input id="preInput" class="jr-input" type="text" placeholder="新增行前待辦..." />
+          <button id="preAddBtn" class="add-btn">新增</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title" style="margin:0 0 6px;">
+          <span>🧳 冬季打包清單</span>
+          <span id="packCount" class="badge badge-teal">0/0</span>
+        </div>
+        <div id="packList"></div>
+        <div class="add-row">
+          <input id="packInput" class="jr-input" type="text" placeholder="新增攜帶物品..." />
+          <button id="packAddBtn" class="add-btn">新增</button>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-top:8px;">
+        <button id="resetBtn" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有清單與劃位紀錄</button>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="主導覽列">
+      <button class="nav-btn active" data-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
+      <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR訂票</button>
+      <button class="nav-btn" data-tab="info"><span class="nav-ic">ℹ️</span>攻略</button>
+      <button class="nav-btn" data-tab="checklist"><span class="nav-ic">✅</span>清單</button>
+    </nav>
+  </div>
+
+  <script>
+    const DAYS = [
+      {
+        id: "2026-12-19",
+        date: "12/19",
+        dow: "六",
+        fullDate: "2026/12/19 (Saturday)",
+        passTag: "不用Pass",
+        isPass: false,
+        stay: "廣島",
+        theme: "抵達廣島・和平公園＆聖誕市集",
+        tip: "💡 廣島和平紀念資料館冬季 16:30-17:30 為完全預約制，建議提前買好 WEB 票；廣島站換 JR Pass 記得帶護照（官網購票須帶原實體信用卡）。",
+        morningTransit: "07:10 TPE T2 → 10:25 HIJ；廣島機場 2 號乘車處搭利木津巴士往廣島站新幹線口（約 45-50 分，¥1,500，免預約）",
+        morningPlan: "廣島站兌換 5 日 JR Pass 並預約新幹線指定席，前往飯店寄放行李",
+        lunch: "廣島站周邊（ekie / minamoa）",
+        afternoonTransit: "廣島站 2F 搭廣島電鐵路面電車至「原爆ドーム前」",
+        afternoonPlan: "原子彈爆炸圓頂屋、廣島和平紀念公園與資料館；傍晚逛廣島城門公園（Hiroshima Gate Park）「廣島聖誕市集 2026」（12/19 免費入場）",
+        dinner: "廣島本通商店街吃廣島燒（推薦：お好み村 2F-4F）",
+        eveningTransit: "步行／廣島電鐵返回廣島站",
+        eveningPlan: "欣賞和平大道免費「廣島夢幻燈光秀」（17:30-22:30）或逛飯店樓下 minamoa / ekie",
+        maps: ["廣島站", "原爆圓頂屋", "廣島和平紀念資料館", "ひろしまゲートパーク", "お好み村 廣島"]
+      },
+      {
+        id: "2026-12-20",
+        date: "12/20",
+        dow: "日",
+        fullDate: "2026/12/20 (Sunday)",
+        passTag: "Pass D1",
+        isPass: true,
+        stay: "廣島",
+        theme: "尾道山城 ＋ 福山鞆之浦夕陽",
+        tip: "💡 12/7-25 尾道千光寺纜車運休，直接於尾道站搭計程車上山頂（約10分）一路下坡最省力；週日太田家住宅與多數尾道拉麵店皆有營業！",
+        morningTransit: "廣島站搭山陽新幹線至福山（約 23-25 分）→ 轉 JR 山陽本線至尾道（約 20 分）；尾道站搭計程車上千光寺山頂（約 10 分）",
+        morningPlan: "千光寺公園頂上展望台 PEAK → 步行下山經文學小路、千光寺、貓之細道、尾道本通商店街",
+        lunch: "尾道拉麵（週日名店多有營業）",
+        afternoonTransit: "約 13:00 由尾道搭 JR 山陽本線回福山站（約 20 分）→ 福山站南口 5 號乘車處搭鞆鐵巴士至鞆之浦／鞆港（約 30 分，¥580-620）",
+        afternoonPlan: "鞆之浦港町散策：福禪寺對潮樓（09:00-17:00）、太田家住宅（10:00-17:00，週日開放）、常夜燈與海景咖啡欣賞瀨戶內海夕陽",
+        dinner: "福山站或廣島站周邊餐廳（例：站前廣場 6F／ekie 廣島燒）",
+        eveningTransit: "約 17:00 搭巴士回福山站 → 搭山陽新幹線返回廣島站（約 23 分）",
+        eveningPlan: "返回飯店休息／逛廣島站 minamoa 或 ekie",
+        maps: ["尾道站", "千光寺頂上展望台 PEAK", "貓之細道 尾道", "福禪寺 對潮樓", "鞆之浦 常夜燈"]
+      },
+      {
+        id: "2026-12-21",
+        date: "12/21",
+        dow: "一",
+        fullDate: "2026/12/21 (Monday)",
+        passTag: "Pass D2",
+        isPass: true,
+        stay: "廣島",
+        theme: "秋芳洞 ＋ 山口市深度一日遊",
+        tip: "💡 秋芳洞洞內全年恆溫 17°C 很舒服！秋芳洞往縣廳前／湯田溫泉的中國 JR 巴士「秋吉線」約 1-2 小時一班，出發前先查好接駁時間。",
+        morningTransit: "廣島站搭山陽新幹線至新山口站（約 31-35 分）→ 北口 2 號乘車處搭防長巴士至秋芳洞（約 35-40 分，¥1,170）",
+        morningPlan: "秋芳洞（全年無休，12 月 08:30-16:30 入洞，洞內恆溫 17°C）＆搭電梯上秋吉台展望台",
+        lunch: "秋芳洞商店街或山口市區用餐",
+        afternoonTransit: "秋芳洞搭中國 JR 巴士「秋吉線」直達縣廳前／湯田溫泉（約 50-60 分；或搭防長巴士回新山口轉車）",
+        afternoonPlan: "常榮寺雪舟庭（16:30 閉園）→ 瑠璃光寺五重塔（大修完工，賞日景＋日落點燈至 22:00）→ 傍晚至湯田溫泉泡免費足湯、找白狐雕像",
+        dinner: "湯田溫泉周邊吃山口名物「瓦片蕎麥麵」",
+        eveningTransit: "JR 山口線／巴士回新山口站 → 搭山陽新幹線返回廣島站（約 31-35 分）",
+        eveningPlan: "返回飯店休息",
+        maps: ["新山口站", "秋芳洞", "常榮寺 雪舟庭", "瑠璃光寺 五重塔", "湯田溫泉 足湯"]
+      },
+      {
+        id: "2026-12-22",
+        date: "12/22",
+        dow: "二",
+        fullDate: "2026/12/22 (Tuesday)",
+        passTag: "Pass D3",
+        isPass: true,
+        stay: "廣島",
+        theme: "岩國錦帶橋 ＋ 縮景園＆廣島市區",
+        tip: "💡 新岩國站僅停靠こだま（約 1 小時 1 班），搭 14:20 前班次返廣島即可從容參觀廣島城二之丸（16:00 最後入館）與縮景園（16:30 最後入園）。",
+        morningTransit: "廣島站搭山陽新幹線こだま至新岩國（約 13-14 分）→ 轉岩國巴士至錦帶橋（約 15 分）",
+        morningPlan: "錦帶橋（建議買入橋＋纜車＋天守套票）、吉香公園、搭纜車登岩國城天守（週二正常開放）",
+        lunch: "岩國壽司、橋畔特色霜淇淋",
+        afternoonTransit: "巴士回新岩國站 → 搭新幹線こだま返回廣島站（約 14 分，約 13:35-14:35 抵廣島）→ 步行 15 分或路面電車往縮景園／廣島城 → 傍晚往本通",
+        afternoonPlan: "縮景園（09:00-17:00，最後入園 16:30）＆廣島城外觀與二之丸（最後入館 16:00）→ 傍晚悠閒逛本通商店街、袋町獨立咖啡館與選物店、廣島 PARCO（BEAMS/SHIPS 等）",
+        dinner: "本通／袋町周邊餐廳",
+        eveningTransit: "廣島電鐵或步行回廣島站",
+        eveningPlan: "和平大道免費燈飾或逛街散步",
+        maps: ["錦帶橋", "岩國城", "縮景園", "廣島城 二之丸", "廣島PARCO"]
+      },
+      {
+        id: "2026-12-23",
+        date: "12/23",
+        dow: "三",
+        fullDate: "2026/12/23 (Wednesday)",
+        passTag: "Pass D4",
+        isPass: true,
+        stay: "廣島",
+        theme: "吳市軍港 ＋ AEON MALL 廣島府中",
+        tip: "💡 大和博物館已於 2026/4 重新開幕（可預買 Webket 線上票省排隊）；吳灣艦船巡遊白天班次免預約。AEON 必逛 3COINS 全國最大旗艦店、Workman、Standard Products！",
+        morningTransit: "廣島站搭 JR 吳線快速「安芸路ライナー」至吳站（約 32 分，Pass 免費）",
+        morningPlan: "大和博物館（2026/4 全新重新開幕，09:00-18:00）、海上自衛隊吳史料館（免費進退役潛艦，10:00-18:00）、吳灣艦船巡遊（約 35 分）",
+        lunch: "吳市名物「海自咖哩」（視時間搭巴士順訪 Alley 烏小島公園看潛艦）",
+        afternoonTransit: "約 15:00 搭 JR 吳線回廣島站 → 轉 JR 山陽本線 1 站至「天神川站」（約 3 分，Pass 免費）步行 5 分",
+        afternoonPlan: "AEON MALL 廣島府中（中四國最大室內 Mall：3COINS +plus 旗艦店、#ワークマン女子、Standard Products、UA green label、URBAN RESEARCH DOORS、無印/UQ/GU、超大超市）",
+        dinner: "AEON MALL 廣島府中美食街／餐廳",
+        eveningTransit: "天神川站搭 JR 山陽本線 1 站返回廣島站（或搭接駁巴士）",
+        eveningPlan: "超市採買／回飯店整理戰利品",
+        maps: ["大和博物館 吳市", "海上自衛隊吳史料館 鐵鯨館", "吳中央棧橋", "アレイからすこじま", "イオンモール広島府中"]
+      },
+      {
+        id: "2026-12-24",
+        date: "12/24",
+        dow: "四",
+        fullDate: "2026/12/24 (Thursday)",
+        passTag: "Pass D5",
+        isPass: true,
+        stay: "廣島",
+        theme: "倉敷美觀地區 ＋ 三井 Outlet・平安夜",
+        tip: "💡 大原美術館冬季 14:30 最後入館；倉敷川遊船當日券 09:00 開賣建議先預約。今晚是日本平安夜，餐廳非常搶手務必提早訂位！",
+        morningTransit: "廣島站搭山陽新幹線至岡山（約 35-40 分）→ 轉 JR 山陽本線至倉敷站（約 17 分）步行 10 分",
+        morningPlan: "倉敷美觀地區（白壁運河、倉敷川遊船、牛仔布小店）、大原美術館（冬季 09:00-15:00，務必 14:30 前入館）",
+        lunch: "倉敷美觀地區町家餐廳／咖啡館",
+        afternoonTransit: "步行至倉敷站北口（約 10 分）",
+        afternoonPlan: "倉敷美觀地區慢晃補逛 → 三井 OUTLET PARK 倉敷購物（10:00-20:00：BEAMS、UNITED ARROWS、NIKE、mont-bell、COACH 等，旁連通 Ario 倉敷）",
+        dinner: "倉敷或廣島市區平安夜餐廳",
+        eveningTransit: "倉敷搭 JR 轉新幹線返回廣島站",
+        eveningPlan: "廣島市區或車站商場感受平安夜氣氛",
+        maps: ["倉敷美觀地區", "大原美術館", "倉敷館觀光案內所", "三井アウトレットパーク 倉敷"]
+      },
+      {
+        id: "2026-12-25",
+        date: "12/25",
+        dow: "五",
+        fullDate: "2026/12/25 (Friday)",
+        passTag: "不用Pass",
+        isPass: false,
+        stay: "廣島",
+        theme: "宮島超高大潮 ＋ 彌山夕陽一日遊",
+        tip: "🌊 今日潮汐：10:46 超高大潮（366cm）拍海上大鳥居 → 16:46 退潮夕陽大鳥居！搭 JR 與渡輪直接刷交通 IC 卡即可。",
+        morningTransit: "廣島站搭 JR 山陽本線至宮島口（約 28 分，¥420）→ 步行 3 分轉 JR 西日本宮島渡輪（約 10 分，¥200＋訪問稅 ¥100）",
+        morningPlan: "09:30 前登島，趁 10:46 超高大潮（366cm）參拜海上嚴島神社、拍海上大鳥居",
+        lunch: "宮島表參道商店街（現烤廣島牡蠣、穴子飯、炸紅葉饅頭）",
+        afternoonTransit: "免費接駁車或步行經紅葉谷公園搭宮島纜車（往返 ¥2,000）",
+        afternoonPlan: "登獅子岩展望台、視體力健行登彌山頂；約 16:15 下山欣賞 16:46 退潮夕陽大鳥居",
+        dinner: "廣島站 minamoa / ekie 餐廳",
+        eveningTransit: "JR 宮島渡輪回宮島口 → JR 山陽本線返回廣島站",
+        eveningPlan: "廣島站 minamoa / ekie 最後伴手禮採買與打包",
+        maps: ["宮島口棧橋", "嚴島神社", "宮島表參道商店街", "宮島纜車 紅葉谷站", "獅子岩展望台"]
+      },
+      {
+        id: "2026-12-26",
+        date: "12/26",
+        dow: "六",
+        fullDate: "2026/12/26 (Saturday)",
+        passTag: "返台",
+        isPass: false,
+        stay: "溫暖的家",
+        theme: "搭機返台（HIJ → TPE）",
+        tip: "⚠️ 12/26 為日本年末年始連假首個週六，往機場利木津巴士（新幹線口 5 號乘車處）建議 08:15 前排隊候車，預留客滿等下一班與國際線報到緩衝。",
+        morningTransit: "08:15-08:30 退房，廣島站新幹線口 5 號乘車處搭利木津巴士往廣島機場（約 45-50 分，¥1,500）；11:25 HIJ → 13:25 TPE T2",
+        morningPlan: "約 09:20 抵達廣島機場辦理登機、免稅店採買，搭機返台",
+        lunch: "機上餐",
+        afternoonTransit: "",
+        afternoonPlan: "13:25 抵達桃園機場第二航廈，圓滿結束 8 天廣島冬旅！",
+        dinner: "",
+        eveningTransit: "",
+        eveningPlan: "",
+        maps: ["廣島站新幹線口", "廣島機場"]
+      }
+    ];
+
+    const JR_TRAINS = [
+      {
+        id: "jr1", date: "12/20 (日)", day: "Day 1", dir: "去程",
+        route: "廣島 → 福山", type: "のぞみ / さくら / ひかり",
+        window: "08:00–08:30", duration: "約23–25分", priority: "medium",
+        priorityLabel: "建議預訂",
+        note: "週日早上往尾道；優先選「さくら (2+2寬座)」，抵福山轉 JR 山陽本線至尾道 (20分)。"
+      },
+      {
+        id: "jr2", date: "12/20 (日)", day: "Day 1", dir: "回程",
+        route: "福山 → 廣島", type: "のぞみ / さくら / ひかり",
+        window: "17:40–18:30", duration: "約23–25分", priority: "high",
+        priorityLabel: "★ 強烈建議預訂",
+        note: "配合 17:00 由鞆之浦搭巴士返福山；週日傍晚尖峰人潮多建議先劃位。"
+      },
+      {
+        id: "jr3", date: "12/21 (一)", day: "Day 2", dir: "去程",
+        route: "廣島 → 新山口", type: "のぞみ / さくら / ひかり",
+        window: "08:00–08:30", duration: "約31–35分", priority: "high",
+        priorityLabel: "★ 強烈建議預訂",
+        note: "週一早班商務人潮多建議先劃位；抵新山口北口 2 號乘車處轉防長巴士至秋芳洞。"
+      },
+      {
+        id: "jr4", date: "12/21 (一)", day: "Day 2", dir: "回程",
+        route: "新山口 → 廣島", type: "のぞみ / さくら / ひかり / こだま",
+        window: "19:30–21:00", duration: "約31–35分", priority: "medium",
+        priorityLabel: "建議預訂",
+        note: "湯田溫泉晚餐後返廣島；平日晚間通勤潮，優先選さくら (2+2寬座) 或のぞみ。"
+      },
+      {
+        id: "jr5", date: "12/22 (二)", day: "Day 3", dir: "去程",
+        route: "廣島 → 新岩國", type: "こだま（僅こだま停靠）",
+        window: "08:00–09:00", duration: "約13–14分", priority: "flex",
+        priorityLabel: "可搭自由席（短程）",
+        note: "車程僅 14 分可省劃位額度；班次約 1 小時 1 班，務必查好時刻避免錯過。"
+      },
+      {
+        id: "jr6", date: "12/22 (二)", day: "Day 3", dir: "回程",
+        route: "新岩國 → 廣島", type: "こだま（僅こだま停靠）",
+        window: "13:20–14:30", duration: "約13–14分", priority: "flex",
+        priorityLabel: "可搭自由席（短程）",
+        note: "直接搭自由席保留午餐彈性；搭 14:20 前班次可從容接廣島城二之丸與縮景園。"
+      },
+      {
+        id: "jr7", date: "12/24 (四)", day: "Day 5", dir: "去程",
+        route: "廣島 → 岡山", type: "のぞみ / みずほ / さくら",
+        window: "08:00–09:00", duration: "約35–40分", priority: "high",
+        priorityLabel: "★ 強烈建議預訂",
+        note: "配合大原美術館 14:30 最後入館＆倉敷川遊船；優先選みずほ/さくら享 2+2 大座位。"
+      },
+      {
+        id: "jr8", date: "12/24 (四)", day: "Day 5", dir: "回程",
+        route: "岡山 → 廣島", type: "のぞみ / みずほ / さくら",
+        window: "18:00–20:30", duration: "約35–40分", priority: "high",
+        priorityLabel: "★ 強烈建議預訂",
+        note: "12/24 平安夜傍晚＋隔日 12/25 起のぞみ全車指定席前夕，人潮偏多務必先劃位。"
+      }
+    ];
+
+    const LOCAL_JR = [
+      { date: "12/20 (日) D1", line: "JR 山陽本線", seg: "福山 ↔ 尾道", note: "約 20 分，Pass 涵蓋（福山↔鞆之浦巴士自費）" },
+      { date: "12/21 (一) D2", line: "JR 山口線", seg: "新山口 ↔ 山口／湯田溫泉", note: "Pass 免費（秋芳洞↔縣廳前有中國JR巴士直達）" },
+      { date: "12/23 (三) D4", line: "JR 吳線快速 / 山陽本線", seg: "廣島 ↔ 吳、廣島 ↔ 天神川", note: "全自由席，Pass 免費" },
+      { date: "12/24 (四) D5", line: "JR 山陽本線", seg: "岡山 ↔ 倉敷", note: "約 17 分，Pass 涵蓋" },
+      { date: "12/25 (五) 不用Pass", line: "JR 山陽本線＋宮島渡輪", seg: "廣島 ↔ 宮島口 ↔ 宮島", note: "直接刷 Suica/ICOCA（含訪問稅 ¥100）" }
+    ];
+
+    const DEFAULT_PRE = [
+      { id: "p1", text: "購買 JR 西日本「岡山＆廣島＆山口地區鐵路周遊券 (5日)」", done: false },
+      { id: "p2", text: "預約 6 段重點新幹線指定席（官網直購可提前 1 個月預約）", done: false },
+      { id: "p3", text: "預購 12/19 廣島和平紀念資料館 WEB 門票（避開排隊／16:30預約制）", done: false },
+      { id: "p4", text: "預約 12/24 倉敷川遊船船票＆平安夜晚餐餐廳", done: false },
+      { id: "p5", text: "準備日本上網（eSIM / SIM 卡）＆ Visit Japan Web 填寫", done: false },
+      { id: "p6", text: "確認手機 Suica / ICOCA 餘額（搭廣電、巴士、宮島渡輪用）", done: false }
+    ];
+
+    const DEFAULT_PACK = [
+      { id: "k1", text: "護照（確認效期 6 個月以上）", done: false },
+      { id: "k2", text: "JR 官網刷卡用的「同一張實體信用卡」（現場領票必備！）", done: false },
+      { id: "k3", text: "日幣現金（お好み村老店、神社、公車、小吃攤備用）", done: false },
+      { id: "k4", text: "行動電源、充電線（冬天耗電快＋常查導航時刻）", done: false },
+      { id: "k5", text: "保暖防風外套、發熱衣、圍巾手套（海邊與山頂風大）", done: false },
+      { id: "k6", text: "好走防滑的步鞋（尾道下坡石階、宮島、秋芳洞微濕地面）", done: false },
+      { id: "k7", text: "折疊傘、保濕護唇膏／護手霜（日本冬季室內暖氣很乾）", done: false }
+    ];
+
+    const STORAGE_KEY = "hiroshima_2026_v1";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        theme: "light",
+        selectedDay: 0,
+        jr: {},
+        dayNotes: {},
+        pre: DEFAULT_PRE,
+        pack: DEFAULT_PACK,
+        rate: 0.215
+      };
+    }
+
+    let state = loadState();
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    // Theme
+    function applyTheme() {
+      const isDark = state.theme === "dark";
+      document.body.classList.toggle("dark", isDark);
+      document.getElementById("themeBtn").textContent = isDark ? "☀️" : "🌙";
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", isDark ? "#12151C" : "#FAF7F2");
+    }
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      applyTheme();
+      saveState();
+    });
+
+    // Countdown
+    function renderCountdown() {
+      const now = new Date();
+      const start = new Date("2026-12-19T00:00:00+08:00");
+      const end = new Date("2026-12-26T23:59:59+08:00");
+      const pill = document.getElementById("countdownPill");
+      if (now < start) {
+        const diff = Math.ceil((start - now) / (1000 * 60 * 60 * 24));
+        pill.textContent = `倒數 ${diff} 天`;
+      } else if (now <= end) {
+        const dayNum = Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1;
+        pill.textContent = `旅途中 Day ${dayNum}`;
+      } else {
+        pill.textContent = "美好回憶 ✨";
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + target));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    // Render Itinerary
+    function renderDayStrip() {
+      const strip = document.getElementById("dayStrip");
+      strip.innerHTML = DAYS.map((d, idx) => `
+        <button class="day-pill ${idx === state.selectedDay ? "active" : ""}" data-idx="${idx}" role="tab" aria-selected="${idx === state.selectedDay}">
+          <span class="dp-date">${d.date}</span>
+          <span class="dp-dow">週${d.dow}</span>
+          <span class="dp-tag ${d.isPass ? "" : "nopass"}">${d.passTag}</span>
+        </button>
+      `).join("");
+
+      strip.querySelectorAll(".day-pill").forEach(el => {
+        el.addEventListener("click", () => {
+          state.selectedDay = Number(el.dataset.idx);
+          saveState();
+          renderDayStrip();
+          renderDayContent();
+        });
+      });
+    }
+
+    function mapUrl(q) {
+      return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function renderDayContent() {
+      const d = DAYS[state.selectedDay];
+      const container = document.getElementById("dayContent");
+      const savedNote = state.dayNotes[d.id] || "";
+
+      let html = `
+        <div class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <div class="hero-day-label">DAY ${state.selectedDay + 1} ・ ${d.fullDate}</div>
+              <div class="hero-title">${escapeHtml(d.theme)}</div>
+            </div>
+          </div>
+          <div class="hero-badges">
+            <span class="badge badge-glass">🎫 ${escapeHtml(d.passTag)}</span>
+            <span class="badge badge-glass">🏨 住宿：${escapeHtml(d.stay)}</span>
+            <span class="badge badge-glass">🌇 12月日落約 17:05</span>
+          </div>
+          ${d.tip ? `<div class="alert-box">${escapeHtml(d.tip)}</div>` : ""}
+        </div>
+      `;
+
+      // Morning
+      html += `
+        <div class="slot-card">
+          <div class="slot-head"><span class="slot-label">🌅 早上</span></div>
+          ${d.morningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.morningTransit)}</div>` : ""}
+          <p class="slot-body">${escapeHtml(d.morningPlan)}</p>
+        </div>
+      `;
+
+      // Lunch
+      if (d.lunch) {
+        html += `
+          <div class="meal-card">
+            <div class="meal-icon">🍜</div>
+            <div>
+              <div class="meal-title">午餐</div>
+              <div class="meal-text">${escapeHtml(d.lunch)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Afternoon
+      if (d.afternoonTransit || d.afternoonPlan) {
+        html += `
+          <div class="slot-card">
+            <div class="slot-head"><span class="slot-label">☀️ 下午</span></div>
+            ${d.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.afternoonTransit)}</div>` : ""}
+            <p class="slot-body">${escapeHtml(d.afternoonPlan)}</p>
+          </div>
+        `;
+      }
+
+      // Dinner
+      if (d.dinner) {
+        html += `
+          <div class="meal-card">
+            <div class="meal-icon">🍻</div>
+            <div>
+              <div class="meal-title">晚餐</div>
+              <div class="meal-text">${escapeHtml(d.dinner)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Evening
+      if (d.eveningTransit || d.eveningPlan) {
+        html += `
+          <div class="slot-card">
+            <div class="slot-head"><span class="slot-label">🌙 晚上</span></div>
+            ${d.eveningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.eveningTransit)}</div>` : ""}
+            <p class="slot-body">${escapeHtml(d.eveningPlan)}</p>
+          </div>
+        `;
+      }
+
+      // Quick Maps
+      if (d.maps && d.maps.length) {
+        html += `
+          <div class="card">
+            <div style="font-size:13px;font-weight:800;margin-bottom:4px;">📍 本日景點一鍵開啟 Google Maps</div>
+            <div class="map-chips">
+              ${d.maps.map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      // Personal note
+      html += `
+        <div class="card note-box">
+          <div style="font-size:13px;font-weight:800;">📝 今日隨手筆記（自動存在手機）</div>
+          <textarea id="dayNoteInput" placeholder="可記錄餐廳口袋名單、購物備忘或集合時間...">${escapeHtml(savedNote)}</textarea>
+        </div>
+      `;
+
+      container.innerHTML = html;
+      const noteEl = document.getElementById("dayNoteInput");
+      if (noteEl) {
+        noteEl.addEventListener("input", () => {
+          state.dayNotes[d.id] = noteEl.value;
+          saveState();
+        });
+      }
+    }
+
+    // Render JR Trains
+    function updateJrProgress() {
+      const targetIds = JR_TRAINS.filter(t => t.priority !== "flex").map(t => t.id);
+      const bookedCount = targetIds.filter(id => {
+        const st = (state.jr[id] && state.jr[id].status) || "未預訂";
+        return st === "已網路預訂" || st === "已領取實體票";
+      }).length;
+      document.getElementById("jrProgressBadge").textContent = `${bookedCount} / ${targetIds.length} 建議段已劃`;
+      document.getElementById("jrProgressFill").style.width = `${Math.round((bookedCount / targetIds.length) * 100)}%`;
+    }
+
+    function renderJrList() {
+      const list = document.getElementById("jrList");
+      list.innerHTML = JR_TRAINS.map(t => {
+        const rec = state.jr[t.id] || { status: "未預訂", seat: "" };
+        const badgeCls = t.priority === "high" ? "badge-red" : t.priority === "medium" ? "badge-amber" : "badge-teal";
+        const selCls = rec.status === "已領取實體票" ? "status-done" : rec.status === "已網路預訂" ? "status-booked" : "";
+        return `
+          <div class="jr-card">
+            <div class="jr-top">
+              <span class="badge badge-navy">${t.date}・${t.day}・${t.dir}</span>
+              <span class="badge ${badgeCls}">${t.priorityLabel}</span>
+            </div>
+            <div class="jr-route">${t.route}</div>
+            <div class="jr-meta">
+              <span>🚄 ${t.type}</span>
+              <span>🕒 ${t.window}</span>
+              <span>⏱️ ${t.duration}</span>
+            </div>
+            <div class="jr-note">${t.note}</div>
+            <div class="jr-controls">
+              <select class="jr-select ${selCls}" data-jr-status="${t.id}">
+                ${["未預訂", "已網路預訂", "已領取實體票", "改搭自由席"].map(opt =>
+                  `<option value="${opt}" ${rec.status === opt ? "selected" : ""}>${opt}</option>`
+                ).join("")}
+              </select>
+              <input class="jr-input" type="text" data-jr-seat="${t.id}" placeholder="車次／座位 (例: さくら541 6車10E)" value="${escapeHtml(rec.seat || "")}" />
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-jr-status]").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const id = sel.dataset.jrStatus;
+          if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
+          state.jr[id].status = sel.value;
+          sel.className = "jr-select " + (sel.value === "已領取實體票" ? "status-done" : sel.value === "已網路預訂" ? "status-booked" : "");
+          saveState();
+          updateJrProgress();
+        });
+      });
+
+      list.querySelectorAll("[data-jr-seat]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const id = inp.dataset.jrSeat;
+          if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
+          state.jr[id].seat = inp.value;
+          saveState();
+        });
+      });
+
+      document.getElementById("localJrList").innerHTML = LOCAL_JR.map(item => `
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;">
+          <div style="font-weight:700;">${item.date}｜${item.line}（${item.seg}）</div>
+          <div class="small-muted" style="margin-top:2px;">${item.note}</div>
+        </div>
+      `).join("");
+
+      updateJrProgress();
+    }
+
+    // Currency Converter
+    const rateInput = document.getElementById("rateInput");
+    const jpyInput = document.getElementById("jpyInput");
+    const twdInput = document.getElementById("twdInput");
+
+    rateInput.value = state.rate || 0.215;
+    function syncFromJpy() {
+      const rate = parseFloat(rateInput.value) || 0.215;
+      const val = parseFloat(jpyInput.value);
+      twdInput.value = isNaN(val) ? "" : Math.round(val * rate);
+    }
+    function syncFromTwd() {
+      const rate = parseFloat(rateInput.value) || 0.215;
+      const val = parseFloat(twdInput.value);
+      jpyInput.value = isNaN(val) ? "" : Math.round(val / rate);
+    }
+    jpyInput.addEventListener("input", syncFromJpy);
+    twdInput.addEventListener("input", syncFromTwd);
+    rateInput.addEventListener("input", () => {
+      state.rate = parseFloat(rateInput.value) || 0.215;
+      saveState();
+      if (jpyInput.value) syncFromJpy();
+    });
+    document.querySelectorAll("[data-jpy]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        jpyInput.value = btn.dataset.jpy;
+        syncFromJpy();
+      });
+    });
+
+    // Checklists
+    function renderChecklist(key, listElId, countElId) {
+      const items = state[key];
+      const listEl = document.getElementById(listElId);
+      const doneCount = items.filter(i => i.done).length;
+      document.getElementById(countElId).textContent = `${doneCount} / ${items.length}`;
+
+      listEl.innerHTML = items.map(item => `
+        <div class="check-item ${item.done ? "checked" : ""}">
+          <input type="checkbox" data-ck-key="${key}" data-ck-id="${item.id}" ${item.done ? "checked" : ""} />
+          <span class="check-text">${escapeHtml(item.text)}</span>
+          <button class="del-btn" data-del-key="${key}" data-del-id="${item.id}" title="刪除" aria-label="刪除">✕</button>
+        </div>
+      `).join("");
+
+      listEl.querySelectorAll("input[type='checkbox']").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const arr = state[cb.dataset.ckKey];
+          const found = arr.find(x => x.id === cb.dataset.ckId);
+          if (found) found.done = cb.checked;
+          saveState();
+          renderChecklist(key, listElId, countElId);
+        });
+      });
+
+      listEl.querySelectorAll(".del-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state[btn.dataset.delKey] = state[btn.dataset.delKey].filter(x => x.id !== btn.dataset.delId);
+          saveState();
+          renderChecklist(key, listElId, countElId);
+        });
+      });
+    }
+
+    function bindAdd(inputId, btnId, key, listElId, countElId) {
+      const inp = document.getElementById(inputId);
+      const add = () => {
+        const text = inp.value.trim();
+        if (!text) return;
+        state[key].push({ id: key + "_" + Date.now(), text, done: false });
+        inp.value = "";
+        saveState();
+        renderChecklist(key, listElId, countElId);
+      };
+      document.getElementById(btnId).addEventListener("click", add);
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+    }
+    bindAdd("preInput", "preAddBtn", "pre", "preList", "preCount");
+    bindAdd("packInput", "packAddBtn", "pack", "packList", "packCount");
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (!confirm("確定要重置所有劃位紀錄、筆記與清單勾選狀態嗎？")) return;
+      state = {
+        theme: state.theme,
+        selectedDay: 0,
+        jr: {},
+        dayNotes: {},
+        pre: JSON.parse(JSON.stringify(DEFAULT_PRE)),
+        pack: JSON.parse(JSON.stringify(DEFAULT_PACK)),
+        rate: 0.215
+      };
+      saveState();
+      renderDayStrip();
+      renderDayContent();
+      renderJrList();
+      renderChecklist("pre", "preList", "preCount");
+      renderChecklist("pack", "packList", "packCount");
+    });
+
+    // Init
+    applyTheme();
+    renderCountdown();
+    renderDayStrip();
+    renderDayContent();
+    renderJrList();
+    renderChecklist("pre", "preList", "preCount");
+    renderChecklist("pack", "packList", "packCount");
+  </script>
+</body>
+</html>
