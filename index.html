@@ -1071,7 +1071,7 @@
     }
     body.dark .add-btn { background: var(--accent); }
 
-    /* Bottom Nav (6 tabs) */
+    /* Bottom Nav (7 tabs) */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -1084,8 +1084,8 @@
       -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(7, 1fr);
+      padding: 6px 2px calc(8px + env(safe-area-inset-bottom));
       z-index: 40;
     }
 
@@ -1097,15 +1097,61 @@
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      padding: 6px 1px;
+      padding: 5px 1px;
       border-radius: 10px;
       cursor: pointer;
       font-family: inherit;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       white-space: nowrap;
     }
-    .nav-btn .nav-ic { font-size: 17px; line-height: 1.1; }
+    .nav-btn .nav-ic { font-size: 16.5px; line-height: 1.1; }
+    .weather-hero {
+      background: linear-gradient(135deg, #0F4C81 0%, #2563EB 100%);
+      color: #FFFFFF;
+      border: none;
+    }
+    body.dark .weather-hero {
+      background: linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%);
+    }
+    .weather-big {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0;
+    }
+    .weather-temp {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .weather-day-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      box-shadow: var(--shadow);
+    }
+    .weather-day-row.today-hl {
+      border-left: 4px solid var(--accent);
+    }
+    .wd-left { min-width: 0; flex: 1; }
+    .wd-title { font-size: 14px; font-weight: 800; }
+    .wd-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .wd-right { text-align: right; flex-shrink: 0; }
+    .wd-temps { font-size: 15px; font-weight: 800; }
+    .wd-rain { font-size: 11.5px; color: var(--navy); margin-top: 2px; font-weight: 600; }
+    .cl-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .rest-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1381,7 +1427,36 @@
       </div>
     </main>
 
-    <!-- View 4: Travel Info & Tools -->
+    <!-- View 5: Live Weather -->
+    <main id="view-weather" class="view">
+      <div class="card weather-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span id="wNowLabel" style="font-size:12.5px;font-weight:700;opacity:0.9;">📍 目前即時天氣</span>
+          <div style="display:flex;gap:6px;">
+            <button id="wGpsBtn" type="button" class="badge badge-glass-link" style="cursor:pointer;">📍 GPS定位</button>
+            <button id="wRefreshBtn" type="button" class="badge badge-glass" style="border:none;cursor:pointer;">🔄 更新</button>
+          </div>
+        </div>
+        <div id="wCurrentBox" style="margin-top:8px;">
+          <div style="font-size:14px;opacity:0.9;">正在載入 Open-Meteo 即時天氣...</div>
+        </div>
+      </div>
+
+      <div class="sec-title">
+        <span>📅 8 天行程景點專屬天氣</span>
+        <span class="small-muted">免費 Open-Meteo API</span>
+      </div>
+      <div id="wDaysList"></div>
+
+      <div class="card">
+        <div class="small-muted" style="line-height:1.55;">
+          💡 <b>自動對齊邏輯</b>：每天會依該日主要景點座標（廣島、尾道／鞆之浦、山口／秋芳洞、岩國、吳市、倉敷、宮島、廣島機場）抓取對應天氣；旅途中點「📍 GPS定位」也能即時抓取你當下所在位置的氣溫與降雨。<br/>
+          • 預報最遠支援未來 <b>16 天</b>；尚未進入預報期的日期會先顯示該地點目前天氣作穿衣參考。
+        </div>
+      </div>
+    </main>
+
+    <!-- View 6: Travel Info & Tools -->
     <main id="view-info" class="view">
       <!-- Hotel Navigation Card -->
       <div class="card" style="border-left:4px solid var(--accent);">
@@ -1513,43 +1588,39 @@
       </div>
     </main>
 
-    <!-- View 5: Checklists -->
+    <!-- View 7: Flexible Checklists -->
     <main id="view-checklist" class="view">
       <div class="card">
-        <div class="sec-title" style="margin:0 0 6px;">
-          <span>🎟️ 行前預訂與準備</span>
-          <span id="preCount" class="badge badge-navy">0/0</span>
+        <div class="sec-title" style="margin:0 0 8px;">➕ 新增自訂清單分類</div>
+        <div class="form-row-amt" style="margin-bottom:0;">
+          <input id="newClTitle" class="jr-input" type="text" placeholder="分類名稱（例：藥妝必買、伴手禮名單）" />
+          <select id="newClIcon" class="jr-select">
+            <option value="🛍️">🛍️ 購物</option>
+            <option value="🎁">🎁 伴手禮</option>
+            <option value="🎟️">🎟️ 預訂</option>
+            <option value="🧳">🧳 打包</option>
+            <option value="📸">📸 必拍</option>
+            <option value="📄">📄 文件</option>
+            <option value="✅">✅ 其他</option>
+          </select>
         </div>
-        <div id="preList"></div>
-        <div class="add-row">
-          <input id="preInput" class="jr-input" type="text" placeholder="新增行前待辦..." />
-          <button id="preAddBtn" class="add-btn">新增</button>
-        </div>
+        <button id="addClGroupBtn" type="button" class="primary-btn" style="margin-top:8px;">建立新清單分類</button>
       </div>
 
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 6px;">
-          <span>🧳 冬季打包清單</span>
-          <span id="packCount" class="badge badge-teal">0/0</span>
-        </div>
-        <div id="packList"></div>
-        <div class="add-row">
-          <input id="packInput" class="jr-input" type="text" placeholder="新增攜帶物品..." />
-          <button id="packAddBtn" class="add-btn">新增</button>
-        </div>
-      </div>
+      <div id="checklistsContainer"></div>
 
       <div style="text-align:center;margin-top:8px;">
-        <button id="resetBtn" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有清單、記帳與劃位紀錄</button>
+        <button id="resetBtn" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有清單、記帳、餐廳與時刻紀錄</button>
       </div>
     </main>
 
-    <!-- Bottom Navigation (6 Tabs) -->
+    <!-- Bottom Navigation (7 Tabs) -->
     <nav class="bottom-nav" aria-label="主導覽列">
       <button class="nav-btn active" data-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
-      <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR時刻</button>
+      <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR</button>
       <button class="nav-btn" data-tab="restaurants"><span class="nav-ic">🍽️</span>餐廳</button>
       <button class="nav-btn" data-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
+      <button class="nav-btn" data-tab="weather"><span class="nav-ic">🌤️</span>天氣</button>
       <button class="nav-btn" data-tab="info"><span class="nav-ic">ℹ️</span>攻略</button>
       <button class="nav-btn" data-tab="checklist"><span class="nav-ic">✅</span>清單</button>
     </nav>
@@ -1608,6 +1679,7 @@
         isPass: false,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "廣島市區", lat: 34.3853, lon: 132.4553 },
         theme: "抵達廣島・和平公園＆聖誕市集",
         flight: {
           code: "CI112",
@@ -1645,6 +1717,7 @@
         isPass: true,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "尾道・鞆之浦", lat: 34.4089, lon: 133.2050 },
         theme: "尾道山城 ＋ 福山鞆之浦夕陽",
         photos: [
           { url: "https://cdn.jeepe.jp/uploads/public_image/image/6371/normal_6e0d866a-7ab2-4041-b592-543333e25ffc.jpg", caption: "尾道・千光寺山城海景", emoji: "⛰️" },
@@ -1675,6 +1748,7 @@
         isPass: true,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "山口・秋芳洞", lat: 34.1785, lon: 131.4737 },
         theme: "秋芳洞 ＋ 山口市深度一日遊",
         photos: [
           { url: "https://discover-chushi-japan.com/wp-content/uploads/2024/05/%E7%A7%8B%E8%8A%B3%E6%B4%9E%E5%A4%A7-1400x720.jpg", caption: "秋芳洞・日本最大鐘乳洞", emoji: "🪨" },
@@ -1705,6 +1779,7 @@
         isPass: true,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "岩國・廣島", lat: 34.1670, lon: 132.1780 },
         theme: "岩國錦帶橋 ＋ 縮景園＆廣島市區",
         photos: [
           { url: "https://www.japan-guide.com/g17/6177_01.jpg", caption: "岩國・日本三大名橋 錦帶橋", emoji: "🌉" },
@@ -1736,6 +1811,7 @@
         isPass: true,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "吳市", lat: 34.2492, lon: 132.5656 },
         theme: "吳市軍港 ＋ AEON MALL 廣島府中",
         photos: [
           { url: "https://static.gltjp.com/glt/data/directory/13000/12506/20220109_114250_94b09204_w1920.webp", caption: "吳市・鐵鯨館退役潛艦", emoji: "🚢" },
@@ -1766,6 +1842,7 @@
         isPass: true,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "倉敷", lat: 34.5850, lon: 133.7720 },
         theme: "倉敷美觀地區 ＋ 三井 Outlet・平安夜",
         photos: [
           { url: "https://www.japan-guide.com/g19/5751_01.jpg", caption: "倉敷美觀地區・白壁運河", emoji: "🛶" },
@@ -1796,6 +1873,7 @@
         isPass: false,
         stay: "廣島",
         hasHotelLink: true,
+        loc: { name: "宮島", lat: 34.2960, lon: 132.3198 },
         theme: "宮島超高大潮 ＋ 彌山夕陽一日遊",
         photos: [
           { url: "https://www.japan-guide.com/g23/3450_01.jpg", caption: "嚴島神社・大潮海上鳥居", emoji: "⛩️" },
@@ -1826,6 +1904,7 @@
         isPass: false,
         stay: "溫暖的家",
         hasHotelLink: false,
+        loc: { name: "廣島機場", lat: 34.4361, lon: 132.9194 },
         theme: "搭機返台（CI113 HIJ → TPE）",
         flight: {
           code: "CI113",
@@ -1954,6 +2033,11 @@
       { id: "k7", text: "折疊傘、保濕護唇膏／護手霜（日本冬季室內暖氣很乾）", done: false }
     ];
 
+    const DEFAULT_CHECKLISTS = [
+      { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: DEFAULT_PRE },
+      { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: DEFAULT_PACK }
+    ];
+
     const STORAGE_KEY = "hiroshima_2026_v2";
     const SYNC_CFG_KEY = "hiroshima_2026_sync_cfg";
 
@@ -2025,8 +2109,14 @@
       if (Array.isArray(data.restaurants)) state.restaurants = data.restaurants;
       if (data.dayNotes && typeof data.dayNotes === "object" && !isTypingInside("dayContent")) state.dayNotes = data.dayNotes;
       if (data.dayLinks && typeof data.dayLinks === "object" && !isTypingInside("dayContent")) state.dayLinks = data.dayLinks;
-      if (Array.isArray(data.pre)) state.pre = data.pre;
-      if (Array.isArray(data.pack)) state.pack = data.pack;
+      if (Array.isArray(data.checklists) && data.checklists.length) {
+        state.checklists = data.checklists;
+      } else if (Array.isArray(data.pre) || Array.isArray(data.pack)) {
+        state.checklists = [
+          { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: Array.isArray(data.pre) ? data.pre : JSON.parse(JSON.stringify(DEFAULT_PRE)) },
+          { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: Array.isArray(data.pack) ? data.pack : JSON.parse(JSON.stringify(DEFAULT_PACK)) }
+        ];
+      }
       if (typeof data.rate === "number" && data.rate > 0) {
         state.rate = data.rate;
         rateInput.value = data.rate;
@@ -2036,8 +2126,7 @@
       if (!isTypingInside("jrList") && !isTypingInside("localJrList")) renderJrList();
       renderRestaurants();
       renderExpenses();
-      renderChecklist("pre", "preList", "preCount");
-      renderChecklist("pack", "packList", "packCount");
+      if (!isTypingInside("checklistsContainer")) renderAllChecklists();
     }
 
     function nowTimeStr() {
@@ -2121,8 +2210,7 @@
         restaurants: state.restaurants,
         dayNotes: state.dayNotes,
         dayLinks: state.dayLinks,
-        pre: state.pre,
-        pack: state.pack,
+        checklists: state.checklists,
         rate: state.rate
       }, true);
     }
@@ -2164,8 +2252,7 @@
         dayLinks: {},
         expenses: [],
         expFilter: "全部",
-        pre: JSON.parse(JSON.stringify(DEFAULT_PRE)),
-        pack: JSON.parse(JSON.stringify(DEFAULT_PACK)),
+        checklists: JSON.parse(JSON.stringify(DEFAULT_CHECKLISTS)),
         rate: 0.215
       };
     }
@@ -2175,7 +2262,14 @@
         const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("hiroshima_2026_v1");
         if (raw) {
           const parsed = JSON.parse(raw);
-          return Object.assign(defaultState(), parsed);
+          const merged = Object.assign(defaultState(), parsed);
+          if (!Array.isArray(parsed.checklists) && (Array.isArray(parsed.pre) || Array.isArray(parsed.pack))) {
+            merged.checklists = [
+              { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: Array.isArray(parsed.pre) ? parsed.pre : JSON.parse(JSON.stringify(DEFAULT_PRE)) },
+              { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: Array.isArray(parsed.pack) ? parsed.pack : JSON.parse(JSON.stringify(DEFAULT_PACK)) }
+            ];
+          }
+          return merged;
         }
       } catch (e) {}
       return defaultState();
@@ -2237,6 +2331,7 @@
       document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + target));
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (target === "itinerary") renderDayContent();
+      if (target === "weather" && !weatherLoaded) loadAllWeather(false);
       if ((target === "expenses" || target === "jr" || target === "restaurants") && isSyncConfigured() && Date.now() - lastSyncTs > 15000) {
         cloudPull(true);
       }
@@ -2294,8 +2389,7 @@
         restaurants: state.restaurants,
         dayNotes: state.dayNotes,
         dayLinks: state.dayLinks,
-        pre: state.pre,
-        pack: state.pack,
+        checklists: state.checklists,
         rate: state.rate
       }, false);
       if (ok) {
@@ -2378,6 +2472,10 @@
         ? `<a class="badge badge-glass-link" target="_blank" rel="noopener" href="${HOTEL_MAP_URL}">🏨 住宿導航 ↗</a>`
         : `<span class="badge badge-glass">🏠 ${escapeHtml(d.stay)}</span>`;
 
+      const wBadge = weatherCache[d.id]
+        ? `<span class="badge badge-glass">${weatherCache[d.id].icon} ${escapeHtml(d.loc.name)} ${weatherCache[d.id].shortText}</span>`
+        : `<span class="badge badge-glass">🌇 12月日落約 17:05</span>`;
+
       let html = `
         <div class="card hero-card">
           <div class="hero-day-label">DAY ${state.selectedDay + 1} ・ ${d.fullDate}</div>
@@ -2385,7 +2483,7 @@
           <div class="hero-badges">
             <span class="badge badge-glass">🎫 ${escapeHtml(d.passTag)}</span>
             ${stayBadge}
-            <span class="badge badge-glass">🌇 12月日落約 17:05</span>
+            ${wBadge}
           </div>
           ${d.tip ? `<div class="alert-box">${escapeHtml(d.tip)}</div>` : ""}
         </div>
@@ -3237,61 +3335,286 @@
       });
     });
 
-    // Checklists
-    function renderChecklist(key, listElId, countElId) {
-      const items = state[key];
-      const listEl = document.getElementById(listElId);
-      const doneCount = items.filter(i => i.done).length;
-      document.getElementById(countElId).textContent = `${doneCount} / ${items.length}`;
+    // Weather (Open-Meteo Free Keyless API)
+    let weatherLoaded = false;
+    let weatherCache = {};
+    let gpsOverride = null;
 
-      listEl.innerHTML = items.map(item => `
-        <div class="check-item ${item.done ? "checked" : ""}">
-          <input type="checkbox" data-ck-key="${key}" data-ck-id="${item.id}" ${item.done ? "checked" : ""} />
-          <span class="check-text">${escapeHtml(item.text)}</span>
-          <button class="del-btn" data-del-key="${key}" data-del-id="${item.id}" title="刪除" aria-label="刪除">✕</button>
-        </div>
-      `).join("");
+    function wmoInfo(code) {
+      if (code === 0) return { icon: "☀️", text: "晴朗" };
+      if (code === 1 || code === 2) return { icon: "🌤️", text: "多雲時晴" };
+      if (code === 3) return { icon: "☁️", text: "陰天" };
+      if (code === 45 || code === 48) return { icon: "🌫️", text: "起霧" };
+      if (code >= 51 && code <= 57) return { icon: "🌦️", text: "毛毛雨" };
+      if (code >= 61 && code <= 67) return { icon: "🌧️", text: "下雨" };
+      if (code >= 71 && code <= 77) return { icon: "❄️", text: "降雪" };
+      if (code >= 80 && code <= 82) return { icon: "🌧️", text: "陣雨" };
+      if (code >= 85 && code <= 86) return { icon: "🌨️", text: "陣雪" };
+      if (code >= 95) return { icon: "⛈️", text: "雷雨" };
+      return { icon: "🌡️", text: "多雲" };
+    }
 
-      listEl.querySelectorAll("input[type='checkbox']").forEach(cb => {
+    function dressTip(tMin, tMax, rain, wind) {
+      const tips = [];
+      if (tMin <= 5) tips.push("早晚偏冷建議發熱衣＋保暖外套");
+      else if (tMax <= 12) tips.push("微冷建議洋蔥式防風穿搭");
+      else tips.push("白天氣溫舒適");
+      if (rain >= 40) tips.push("建議帶摺疊傘");
+      if (wind >= 20) tips.push("海邊／山頂風較大注意防風");
+      return tips.join("・");
+    }
+
+    function getTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    async function fetchLocationWeather(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunset&timezone=Asia%2FTokyo&forecast_days=16`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    }
+
+    async function loadAllWeather(forceGps) {
+      const curBox = document.getElementById("wCurrentBox");
+      const listBox = document.getElementById("wDaysList");
+      const todayIso = getTodayIso();
+      if (!weatherLoaded) {
+        listBox.innerHTML = `<div class="card small-muted" style="text-align:center;">正在抓取 8 個景點城市的即時天氣與 16 天預報...</div>`;
+      }
+
+      try {
+        // Determine primary "current" target: GPS override > today's itinerary city > Hiroshima
+        const todayDay = DAYS.find(d => d.id === todayIso);
+        const curTarget = gpsOverride
+          ? { name: "目前 GPS 位置", lat: gpsOverride.lat, lon: gpsOverride.lon, sub: "已透過手機定位對齊" }
+          : todayDay
+            ? { name: todayDay.loc.name, lat: todayDay.loc.lat, lon: todayDay.loc.lon, sub: `自動對齊今日行程（${todayDay.date}）` }
+            : { name: "廣島市區", lat: 34.3853, lon: 132.4553, sub: "出發前預設顯示廣島即時天氣" };
+
+        document.getElementById("wNowLabel").textContent = `📍 ${curTarget.name}（${curTarget.sub}）`;
+
+        const uniqueCoords = new Map();
+        const keyOf = (lat, lon) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
+        uniqueCoords.set(keyOf(curTarget.lat, curTarget.lon), { lat: curTarget.lat, lon: curTarget.lon });
+        DAYS.forEach(d => uniqueCoords.set(keyOf(d.loc.lat, d.loc.lon), { lat: d.loc.lat, lon: d.loc.lon }));
+
+        const results = {};
+        await Promise.all(Array.from(uniqueCoords.entries()).map(async ([k, c]) => {
+          results[k] = await fetchLocationWeather(c.lat, c.lon);
+        }));
+
+        // Render Current Hero
+        const curData = results[keyOf(curTarget.lat, curTarget.lon)];
+        const cw = curData.current;
+        const ci = wmoInfo(cw.weather_code);
+        const todayMax = curData.daily && curData.daily.temperature_2m_max ? Math.round(curData.daily.temperature_2m_max[0]) : "--";
+        const todayMin = curData.daily && curData.daily.temperature_2m_min ? Math.round(curData.daily.temperature_2m_min[0]) : "--";
+        const todayRain = curData.daily && curData.daily.precipitation_probability_max ? (curData.daily.precipitation_probability_max[0] ?? 0) : 0;
+        curBox.innerHTML = `
+          <div class="weather-big">
+            <div>
+              <div class="weather-temp">${Math.round(cw.temperature_2m)}°C</div>
+              <div style="font-size:13px;opacity:0.92;margin-top:4px;">體感 ${Math.round(cw.apparent_temperature)}°C・今日 ${todayMin}°–${todayMax}°C</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:38px;line-height:1;">${ci.icon}</div>
+              <div style="font-size:13px;font-weight:700;margin-top:4px;">${ci.text}・降雨 ${todayRain}%・風速 ${Math.round(cw.wind_speed_10m)} km/h</div>
+            </div>
+          </div>
+        `;
+
+        // Render 8 Trip Days aligned to each day's city
+        let rowsHtml = "";
+        DAYS.forEach(d => {
+          const data = results[keyOf(d.loc.lat, d.loc.lon)];
+          const idx = data.daily && Array.isArray(data.daily.time) ? data.daily.time.indexOf(d.id) : -1;
+          const isToday = d.id === todayIso;
+          if (idx >= 0) {
+            const wi = wmoInfo(data.daily.weather_code[idx]);
+            const tMax = Math.round(data.daily.temperature_2m_max[idx]);
+            const tMin = Math.round(data.daily.temperature_2m_min[idx]);
+            const rain = data.daily.precipitation_probability_max[idx] ?? 0;
+            const wind = Math.round(data.daily.wind_speed_10m_max[idx] ?? 0);
+            const sunset = data.daily.sunset && data.daily.sunset[idx] ? data.daily.sunset[idx].slice(11, 16) : "17:05";
+            weatherCache[d.id] = { icon: wi.icon, shortText: `${tMin}°–${tMax}°C・雨${rain}%` };
+            rowsHtml += `
+              <div class="weather-day-row ${isToday ? "today-hl" : ""}">
+                <div class="wd-left">
+                  <div class="wd-title">${d.date} (週${d.dow})｜${escapeHtml(d.loc.name)} ${isToday ? '<span class="badge badge-red" style="font-size:10px;padding:1px 6px;">今天</span>' : ""}</div>
+                  <div class="wd-sub">${wi.icon} ${wi.text}・日落 ${sunset}・風速 ${wind} km/h</div>
+                  <div class="wd-sub" style="color:var(--teal);">${dressTip(tMin, tMax, rain, wind)}</div>
+                </div>
+                <div class="wd-right">
+                  <div class="wd-temps">${tMin}° / ${tMax}°</div>
+                  <div class="wd-rain">☔ ${rain}%</div>
+                </div>
+              </div>
+            `;
+          } else {
+            const cur = data.current;
+            const wi = wmoInfo(cur.weather_code);
+            weatherCache[d.id] = { icon: wi.icon, shortText: `目前 ${Math.round(cur.temperature_2m)}°C` };
+            rowsHtml += `
+              <div class="weather-day-row">
+                <div class="wd-left">
+                  <div class="wd-title">${d.date} (週${d.dow})｜${escapeHtml(d.loc.name)}</div>
+                  <div class="wd-sub">尚未進入 16 天預報期（目前當地：${wi.icon} ${wi.text} ${Math.round(cur.temperature_2m)}°C）</div>
+                </div>
+                <div class="wd-right">
+                  <div class="wd-temps">${Math.round(cur.temperature_2m)}°C</div>
+                  <div class="wd-rain">即時參考</div>
+                </div>
+              </div>
+            `;
+          }
+        });
+        listBox.innerHTML = rowsHtml;
+        weatherLoaded = true;
+        if (!isTypingInside("dayContent")) renderDayContent();
+        if (forceGps) showToast("已更新最新天氣 ✓");
+      } catch (err) {
+        curBox.innerHTML = `<div style="font-size:13px;">無法載入天氣（可能離線或瀏覽器限制），請在有網路時按右上角「🔄 更新」。</div>`;
+        listBox.innerHTML = `<div class="card small-muted" style="text-align:center;">暫時無法取得預報資料，請確認網路連線後重試。</div>`;
+      }
+    }
+
+    document.getElementById("wRefreshBtn").addEventListener("click", () => loadAllWeather(true));
+    document.getElementById("wGpsBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) { showToast("此裝置不支援 GPS 定位"); return; }
+      showToast("正在取得 GPS 定位...");
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          gpsOverride = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+          loadAllWeather(true);
+        },
+        () => showToast("無法取得定位權限，改用當日行程地點")
+      );
+    });
+
+    // Flexible Checklists
+    function renderAllChecklists() {
+      const container = document.getElementById("checklistsContainer");
+      const groups = state.checklists || [];
+      if (!groups.length) {
+        container.innerHTML = `<div class="card small-muted" style="text-align:center;padding:18px;">目前沒有任何清單分類，請從上方建立一個！</div>`;
+        return;
+      }
+      container.innerHTML = groups.map(g => {
+        const items = g.items || [];
+        const doneCount = items.filter(i => i.done).length;
+        return `
+          <div class="card" data-cl-group="${g.id}">
+            <div class="sec-title" style="margin:0 0 6px;">
+              <span>${escapeHtml(g.icon || "✅")} ${escapeHtml(g.title)}</span>
+              <div class="cl-head-actions">
+                <span class="badge badge-teal">${doneCount} / ${items.length}</span>
+                <button type="button" class="jr-edit-toggle" data-cl-rename="${g.id}" title="重新命名">✏️</button>
+                <button type="button" class="del-btn" data-cl-del-group="${g.id}" title="刪除分類" aria-label="刪除分類">🗑️</button>
+              </div>
+            </div>
+            <div>
+              ${items.length ? items.map(item => `
+                <div class="check-item ${item.done ? "checked" : ""}">
+                  <input type="checkbox" data-cl-toggle="${g.id}" data-cl-item="${item.id}" ${item.done ? "checked" : ""} />
+                  <span class="check-text">${escapeHtml(item.text)}</span>
+                  <button type="button" class="del-btn" data-cl-del-item="${g.id}" data-cl-item-id="${item.id}" title="刪除" aria-label="刪除">✕</button>
+                </div>
+              `).join("") : `<div class="small-muted" style="padding:8px 2px;">尚無項目，從下方新增吧！</div>`}
+            </div>
+            <div class="add-row">
+              <input class="jr-input" type="text" data-cl-input="${g.id}" placeholder="新增項目到「${escapeHtml(g.title)}」..." />
+              <button type="button" class="add-btn" data-cl-add="${g.id}">新增</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.querySelectorAll("[data-cl-toggle]").forEach(cb => {
         cb.addEventListener("change", () => {
-          const arr = state[cb.dataset.ckKey];
-          const found = arr.find(x => x.id === cb.dataset.ckId);
-          if (found) found.done = cb.checked;
+          const g = state.checklists.find(x => x.id === cb.dataset.clToggle);
+          const it = g && g.items.find(x => x.id === cb.dataset.clItem);
+          if (it) it.done = cb.checked;
           saveState();
-          scheduleStateSync();
-          renderChecklist(key, listElId, countElId);
+          flushStateSync();
+          renderAllChecklists();
         });
       });
 
-      listEl.querySelectorAll(".del-btn").forEach(btn => {
+      container.querySelectorAll("[data-cl-del-item]").forEach(btn => {
         btn.addEventListener("click", () => {
-          state[btn.dataset.delKey] = state[btn.dataset.delKey].filter(x => x.id !== btn.dataset.delId);
+          const g = state.checklists.find(x => x.id === btn.dataset.clDelItem);
+          if (g) g.items = g.items.filter(x => x.id !== btn.dataset.clItemId);
           saveState();
-          scheduleStateSync();
-          renderChecklist(key, listElId, countElId);
+          flushStateSync();
+          renderAllChecklists();
+        });
+      });
+
+      container.querySelectorAll("[data-cl-add]").forEach(btn => {
+        const gid = btn.dataset.clAdd;
+        const inp = container.querySelector(`[data-cl-input="${gid}"]`);
+        const add = () => {
+          const text = inp.value.trim();
+          if (!text) return;
+          const g = state.checklists.find(x => x.id === gid);
+          if (g) g.items.push({ id: "ci_" + Date.now() + "_" + Math.floor(Math.random() * 1000), text, done: false });
+          saveState();
+          flushStateSync();
+          renderAllChecklists();
+        };
+        btn.addEventListener("click", add);
+        if (inp) inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+      });
+
+      container.querySelectorAll("[data-cl-rename]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const g = state.checklists.find(x => x.id === btn.dataset.clRename);
+          if (!g) return;
+          const next = prompt("修改清單分類名稱：", g.title);
+          if (next && next.trim()) {
+            g.title = next.trim();
+            saveState();
+            flushStateSync();
+            renderAllChecklists();
+          }
+        });
+      });
+
+      container.querySelectorAll("[data-cl-del-group]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const g = state.checklists.find(x => x.id === btn.dataset.clDelGroup);
+          if (!g) return;
+          if (!confirm(`確定要刪除「${g.title}」整個分類與裡面所有項目嗎？`)) return;
+          state.checklists = state.checklists.filter(x => x.id !== g.id);
+          saveState();
+          flushStateSync();
+          renderAllChecklists();
+          showToast("已刪除清單分類");
         });
       });
     }
 
-    function bindAdd(inputId, btnId, key, listElId, countElId) {
-      const inp = document.getElementById(inputId);
-      const add = () => {
-        const text = inp.value.trim();
-        if (!text) return;
-        state[key].push({ id: key + "_" + Date.now(), text, done: false });
-        inp.value = "";
-        saveState();
-        scheduleStateSync();
-        renderChecklist(key, listElId, countElId);
-      };
-      document.getElementById(btnId).addEventListener("click", add);
-      inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
-    }
-    bindAdd("preInput", "preAddBtn", "pre", "preList", "preCount");
-    bindAdd("packInput", "packAddBtn", "pack", "packList", "packCount");
+    document.getElementById("addClGroupBtn").addEventListener("click", () => {
+      const titleEl = document.getElementById("newClTitle");
+      const title = titleEl.value.trim();
+      if (!title) { showToast("請輸入新的清單分類名稱"); return; }
+      const icon = document.getElementById("newClIcon").value;
+      if (!state.checklists) state.checklists = [];
+      state.checklists.push({ id: "cl_" + Date.now(), icon, title, items: [] });
+      titleEl.value = "";
+      saveState();
+      flushStateSync();
+      renderAllChecklists();
+      showToast(`已新增「${title}」分類 ✓`);
+    });
 
     document.getElementById("resetBtn").addEventListener("click", () => {
-      if (!confirm("確定要重置所有記帳、劃位紀錄、筆記與清單勾選狀態嗎？")) return;
+      if (!confirm("確定要重置所有記帳、餐廳、時刻紀錄、筆記與清單勾選狀態嗎？")) return;
       const keepTheme = state.theme;
       state = defaultState();
       state.theme = keepTheme;
@@ -3301,8 +3624,7 @@
       renderJrList();
       renderRestaurants();
       renderExpenses();
-      renderChecklist("pre", "preList", "preCount");
-      renderChecklist("pack", "packList", "packCount");
+      renderAllChecklists();
       showToast("已全部重置");
     });
 
@@ -3314,11 +3636,11 @@
     renderJrList();
     renderRestaurants();
     renderExpenses();
-    renderChecklist("pre", "preList", "preCount");
-    renderChecklist("pack", "packList", "packCount");
+    renderAllChecklists();
     checkSyncHash();
     setSyncUi(isSyncConfigured() ? "synced" : "idle");
     if (isSyncConfigured()) cloudPull(true);
+    loadAllWeather(false);
   </script>
 </body>
 </html>
