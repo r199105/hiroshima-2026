@@ -166,6 +166,76 @@
       cursor: pointer;
       font-size: 15px;
     }
+    .sync-btn {
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .sync-btn.synced {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-color: color-mix(in srgb, var(--teal) 35%, transparent);
+    }
+    .sync-btn.syncing {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+    }
+    .sync-btn.error {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+
+    /* Cloud Sync Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      z-index: 110;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.28);
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; }
+    .sync-status-box {
+      background: var(--surface-soft);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
 
     /* Main Views */
     .view {
@@ -592,6 +662,37 @@
       grid-template-columns: 1fr 1.2fr;
       gap: 8px;
     }
+    .jr-edit-toggle {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--navy);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .jr-edit-panel {
+      display: none;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--border);
+    }
+    .jr-edit-panel.open { display: block; }
+    .jr-edit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 7px;
+    }
+    .jr-field-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 3px;
+      display: block;
+    }
     .jr-select, .jr-input {
       width: 100%;
       padding: 8px 10px;
@@ -981,6 +1082,7 @@
       <div class="topbar-right">
         <a class="hotel-pill" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8" title="開啟 Google Maps 導航回飯店">🏨 飯店</a>
         <span id="countdownPill" class="countdown-pill">即將出發</span>
+        <button id="syncBtn" class="sync-btn" title="雲端同步設定" aria-label="雲端同步設定">☁️</button>
         <button id="themeBtn" class="icon-btn" title="切換深淺色" aria-label="切換深淺色">🌙</button>
       </div>
     </header>
@@ -1032,9 +1134,12 @@
     <!-- View 3: Expense Tracker -->
     <main id="view-expenses" class="view">
       <div class="card exp-hero">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12.5px;opacity:0.9;font-weight:700;">旅費總計（依匯率 <span id="expRateLabel">0.215</span> 換算）</span>
-          <span id="expCountBadge" class="badge badge-glass">0 筆</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span style="font-size:12.5px;opacity:0.9;font-weight:700;">旅費總計（匯率 <span id="expRateLabel">0.215</span>）</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="expQuickSyncBtn" type="button" class="badge badge-glass" style="border:none;cursor:pointer;display:none;">🔄 同步</button>
+            <span id="expCountBadge" class="badge badge-glass">0 筆</span>
+          </div>
         </div>
         <div id="expTotalTwd" class="exp-total-main">NT$ 0</div>
         <div class="exp-sub-grid">
@@ -1274,6 +1379,37 @@
       <button class="nav-btn" data-tab="info"><span class="nav-ic">ℹ️</span>攻略</button>
       <button class="nav-btn" data-tab="checklist"><span class="nav-ic">✅</span>清單</button>
     </nav>
+  </div>
+
+  <!-- Cloud Sync Modal -->
+  <div id="syncModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">☁️ Google 試算表雲端同步</span>
+        <button id="syncCloseBtn" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div id="syncStatusBox" class="sync-status-box">尚未連線雲端試算表（目前僅存於本機瀏覽器）。</div>
+      <div style="margin-bottom:8px;">
+        <label class="jr-field-lbl">Apps Script 網頁應用程式網址</label>
+        <input id="syncUrlInput" class="jr-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label class="jr-field-lbl">專屬通關密碼（需與 Code.gs 內的 SECRET_PIN 一致）</label>
+        <input id="syncPinInput" class="jr-input" type="password" placeholder="例：hiroshima1219" />
+      </div>
+      <button id="syncSavePullBtn" class="primary-btn" style="margin-top:0;">儲存並從雲端同步最新資料</button>
+      <div class="exp-actions">
+        <button id="syncPushAllBtn" type="button" class="ghost-btn">⬆️ 上傳本機資料覆蓋雲端</button>
+        <button id="syncShareBtn" type="button" class="ghost-btn">🔗 複製免打字設定連結</button>
+      </div>
+      <div style="margin-top:8px;text-align:center;">
+        <button id="syncDisconnectBtn" type="button" class="preset-btn" style="color:var(--accent);display:none;">中斷雲端同步（改回純本機）</button>
+      </div>
+      <div class="small-muted" style="margin-top:10px;line-height:1.5;">
+        💡 <b>首次設定建議</b>：若目前手機已經填了部分 JR 班次或記帳，連線後可按「⬆️ 上傳本機資料覆蓋雲端」；之後新增花費或修改班次都會自動即時同步到你的 Google 試算表！<br/>
+        🔗 按「複製免打字設定連結」私訊傳給自己另一台手機或旅伴，點開即可 1 秒完成連線（請勿公開張貼此連結）。
+      </div>
+    </div>
   </div>
 
   <!-- Lightbox Modal -->
@@ -1601,6 +1737,171 @@
     ];
 
     const STORAGE_KEY = "hiroshima_2026_v2";
+    const SYNC_CFG_KEY = "hiroshima_2026_sync_cfg";
+
+    function loadSyncCfg() {
+      try {
+        const raw = localStorage.getItem(SYNC_CFG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { url: "", pin: "", lastSync: "" };
+    }
+    let syncCfg = loadSyncCfg();
+    let lastSyncTs = 0;
+    let syncTimer = null;
+
+    function saveSyncCfg() {
+      try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); } catch (e) {}
+    }
+
+    function isSyncConfigured() {
+      return !!(syncCfg.url && syncCfg.url.startsWith("https://") && syncCfg.pin);
+    }
+
+    function setSyncUi(mode, msg) {
+      const btn = document.getElementById("syncBtn");
+      const box = document.getElementById("syncStatusBox");
+      const quickBtn = document.getElementById("expQuickSyncBtn");
+      const discBtn = document.getElementById("syncDisconnectBtn");
+      const configured = isSyncConfigured();
+      if (quickBtn) quickBtn.style.display = configured ? "inline-flex" : "none";
+      if (discBtn) discBtn.style.display = configured ? "inline-block" : "none";
+
+      btn.className = "sync-btn";
+      if (!configured) {
+        btn.textContent = "☁️";
+        box.textContent = "尚未連線雲端試算表（目前資料僅存於這台裝置的瀏覽器）。";
+        return;
+      }
+      if (mode === "syncing") {
+        btn.classList.add("syncing");
+        btn.textContent = "☁️…";
+        box.textContent = msg || "正在與 Google 試算表同步中...";
+      } else if (mode === "error") {
+        btn.classList.add("error");
+        btn.textContent = "☁️!";
+        box.textContent = msg || "同步失敗，請檢查網址、密碼或網路連線。";
+      } else {
+        btn.classList.add("synced");
+        btn.textContent = "☁️✓";
+        const ts = syncCfg.lastSync ? `（上次同步：${syncCfg.lastSync}）` : "";
+        box.textContent = (msg || "已連線 Google 試算表雲端同步 ✓") + ts;
+      }
+    }
+
+    function applyCloudData(data) {
+      if (!data) return;
+      if (Array.isArray(data.expenses)) state.expenses = data.expenses;
+      if (data.jr && typeof data.jr === "object") state.jr = data.jr;
+      if (data.dayNotes && typeof data.dayNotes === "object") state.dayNotes = data.dayNotes;
+      if (Array.isArray(data.pre)) state.pre = data.pre;
+      if (Array.isArray(data.pack)) state.pack = data.pack;
+      if (typeof data.rate === "number" && data.rate > 0) {
+        state.rate = data.rate;
+        rateInput.value = data.rate;
+      }
+      saveState();
+      renderDayContent();
+      renderJrList();
+      renderExpenses();
+      renderChecklist("pre", "preList", "preCount");
+      renderChecklist("pack", "packList", "packCount");
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+
+    async function cloudPull(silent) {
+      if (!isSyncConfigured()) return false;
+      setSyncUi("syncing");
+      try {
+        const sep = syncCfg.url.includes("?") ? "&" : "?";
+        const res = await fetch(`${syncCfg.url}${sep}pin=${encodeURIComponent(syncCfg.pin)}&_t=${Date.now()}`);
+        const json = await res.json();
+        if (!json.ok) {
+          const errMsg = json.error === "INVALID_PIN" ? "密碼錯誤（與 Code.gs 的 SECRET_PIN 不符）" : ("錯誤：" + json.error);
+          setSyncUi("error", errMsg);
+          if (!silent) showToast(errMsg);
+          return false;
+        }
+        applyCloudData(json.data);
+        syncCfg.lastSync = nowTimeStr();
+        lastSyncTs = Date.now();
+        saveSyncCfg();
+        setSyncUi("synced");
+        if (!silent) showToast("已同步最新雲端資料 ✓");
+        return true;
+      } catch (err) {
+        setSyncUi("error", "連線失敗：請確認 Apps Script 已部署為「所有人可存取」且網址正確。");
+        if (!silent) showToast("雲端同步失敗，請檢查設定");
+        return false;
+      }
+    }
+
+    async function cloudPost(payload, silent) {
+      if (!isSyncConfigured()) return false;
+      setSyncUi("syncing");
+      try {
+        const res = await fetch(syncCfg.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(Object.assign({ pin: syncCfg.pin, rate: state.rate }, payload))
+        });
+        const json = await res.json();
+        if (!json.ok) {
+          const errMsg = json.error === "INVALID_PIN" ? "密碼錯誤（請檢查設定）" : ("同步錯誤：" + json.error);
+          setSyncUi("error", errMsg);
+          if (!silent) showToast(errMsg);
+          return false;
+        }
+        if (json.data) applyCloudData(json.data);
+        syncCfg.lastSync = nowTimeStr();
+        lastSyncTs = Date.now();
+        saveSyncCfg();
+        setSyncUi("synced");
+        return true;
+      } catch (err) {
+        setSyncUi("error", "上傳失敗（已暫存於本機瀏覽器），稍後可重試同步。");
+        if (!silent) showToast("雲端上傳失敗，已暫存本機");
+        return false;
+      }
+    }
+
+    function scheduleStateSync() {
+      if (!isSyncConfigured()) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        cloudPost({
+          action: "save_state",
+          jr: state.jr,
+          dayNotes: state.dayNotes,
+          pre: state.pre,
+          pack: state.pack,
+          rate: state.rate
+        }, true);
+      }, 900);
+    }
+
+    // Check #sync= auto-config hash on load
+    function checkSyncHash() {
+      const hash = window.location.hash || "";
+      if (!hash.startsWith("#sync=")) return false;
+      try {
+        const b64 = decodeURIComponent(hash.slice(6));
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(b64))));
+        if (decoded && decoded.url && decoded.pin) {
+          syncCfg.url = String(decoded.url).trim();
+          syncCfg.pin = String(decoded.pin).trim();
+          saveSyncCfg();
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+          showToast("已自動套用雲端同步設定 ✓");
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
 
     function defaultState() {
       return {
@@ -1684,7 +1985,93 @@
         document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b === btn));
         document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + target));
         window.scrollTo({ top: 0, behavior: "smooth" });
+        if ((target === "expenses" || target === "jr") && isSyncConfigured() && Date.now() - lastSyncTs > 15000) {
+          cloudPull(true);
+        }
       });
+    });
+
+    // Cloud Sync Modal Controls
+    const syncModal = document.getElementById("syncModal");
+    const syncUrlInput = document.getElementById("syncUrlInput");
+    const syncPinInput = document.getElementById("syncPinInput");
+
+    document.getElementById("syncBtn").addEventListener("click", () => {
+      syncUrlInput.value = syncCfg.url || "";
+      syncPinInput.value = syncCfg.pin || "";
+      setSyncUi(isSyncConfigured() ? "synced" : "idle");
+      syncModal.classList.add("open");
+    });
+    document.getElementById("syncCloseBtn").addEventListener("click", () => syncModal.classList.remove("open"));
+    syncModal.addEventListener("click", e => { if (e.target === syncModal) syncModal.classList.remove("open"); });
+
+    document.getElementById("expQuickSyncBtn").addEventListener("click", () => cloudPull(false));
+
+    document.getElementById("syncSavePullBtn").addEventListener("click", async () => {
+      const url = syncUrlInput.value.trim();
+      const pin = syncPinInput.value.trim();
+      if (!url.startsWith("https://") || !pin) {
+        showToast("請輸入正確的 Apps Script 網址與密碼");
+        return;
+      }
+      syncCfg.url = url;
+      syncCfg.pin = pin;
+      saveSyncCfg();
+      const ok = await cloudPull(false);
+      if (ok) syncModal.classList.remove("open");
+    });
+
+    document.getElementById("syncPushAllBtn").addEventListener("click", async () => {
+      const url = syncUrlInput.value.trim();
+      const pin = syncPinInput.value.trim();
+      if (!url.startsWith("https://") || !pin) {
+        showToast("請先填寫 Apps Script 網址與密碼");
+        return;
+      }
+      if (!confirm("確定要把目前這台裝置的記帳、JR班次、筆記與清單上傳覆蓋到 Google 試算表嗎？")) return;
+      syncCfg.url = url;
+      syncCfg.pin = pin;
+      saveSyncCfg();
+      const ok = await cloudPost({
+        action: "push_all",
+        expenses: state.expenses,
+        jr: state.jr,
+        dayNotes: state.dayNotes,
+        pre: state.pre,
+        pack: state.pack,
+        rate: state.rate
+      }, false);
+      if (ok) {
+        showToast("已將本機資料全部上傳至試算表 ✓");
+        syncModal.classList.remove("open");
+      }
+    });
+
+    document.getElementById("syncShareBtn").addEventListener("click", () => {
+      const url = syncUrlInput.value.trim() || syncCfg.url;
+      const pin = syncPinInput.value.trim() || syncCfg.pin;
+      if (!url || !pin) {
+        showToast("請先填寫網址與密碼");
+        return;
+      }
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify({ url, pin }))));
+      const base = window.location.origin + window.location.pathname;
+      const shareUrl = `${base}#sync=${encodeURIComponent(b64)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => showToast("已複製設定連結，私訊傳給手機或旅伴點開即可！"));
+      } else {
+        prompt("複製以下設定連結並私訊傳給另一台裝置：", shareUrl);
+      }
+    });
+
+    document.getElementById("syncDisconnectBtn").addEventListener("click", () => {
+      if (!confirm("確定要中斷這台裝置的雲端同步嗎？（試算表內的資料不會被刪除）")) return;
+      syncCfg = { url: "", pin: "", lastSync: "" };
+      saveSyncCfg();
+      syncUrlInput.value = "";
+      syncPinInput.value = "";
+      setSyncUi("idle");
+      showToast("已中斷雲端同步");
     });
 
     // Lightbox
@@ -1871,6 +2258,7 @@
         noteEl.addEventListener("input", () => {
           state.dayNotes[d.id] = noteEl.value;
           saveState();
+          scheduleStateSync();
         });
       }
     }
@@ -1890,19 +2278,26 @@
       const list = document.getElementById("jrList");
       list.innerHTML = JR_TRAINS.map(t => {
         const rec = state.jr[t.id] || { status: "未預訂", seat: "" };
+        const dispType = rec.type && rec.type.trim() ? rec.type : t.type;
+        const dispWindow = rec.window && rec.window.trim() ? rec.window : t.window;
+        const dispDuration = rec.duration && rec.duration.trim() ? rec.duration : t.duration;
+        const isEdited = !!(rec.type || rec.window || rec.duration);
         const badgeCls = t.priority === "high" ? "badge-red" : t.priority === "medium" ? "badge-amber" : "badge-teal";
         const selCls = rec.status === "已領取實體票" ? "status-done" : rec.status === "已網路預訂" ? "status-booked" : "";
         return `
-          <div class="jr-card">
+          <div class="jr-card" data-jr-card="${t.id}">
             <div class="jr-top">
               <span class="badge badge-navy">${t.date}・${t.day}・${t.dir}</span>
-              <span class="badge ${badgeCls}">${t.priorityLabel}</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="badge ${badgeCls}">${t.priorityLabel}</span>
+                <button type="button" class="jr-edit-toggle" data-jr-edit-btn="${t.id}">✏️ 改班次</button>
+              </div>
             </div>
             <div class="jr-route">${t.route}</div>
             <div class="jr-meta">
-              <span>🚄 ${t.type}</span>
-              <span>🕒 ${t.window}</span>
-              <span>⏱️ ${t.duration}</span>
+              <span data-disp-type="${t.id}">🚄 ${escapeHtml(dispType)}</span>
+              <span data-disp-window="${t.id}">🕒 ${escapeHtml(dispWindow)}</span>
+              <span data-disp-duration="${t.id}">⏱️ ${escapeHtml(dispDuration)}</span>
             </div>
             <div class="jr-note">${t.note}</div>
             <div class="jr-controls">
@@ -1911,11 +2306,71 @@
                   `<option value="${opt}" ${rec.status === opt ? "selected" : ""}>${opt}</option>`
                 ).join("")}
               </select>
-              <input class="jr-input" type="text" data-jr-seat="${t.id}" placeholder="車次／座位 (例: さくら541 6車10E)" value="${escapeHtml(rec.seat || "")}" />
+              <input class="jr-input" type="text" data-jr-seat="${t.id}" placeholder="車廂／座位 (例: 6號車 10E)" value="${escapeHtml(rec.seat || "")}" />
+            </div>
+            <div class="jr-edit-panel" data-jr-panel="${t.id}">
+              <div style="margin-bottom:7px;">
+                <label class="jr-field-lbl">🚄 車種／實際班次</label>
+                <input class="jr-input" type="text" data-jr-field="type" data-jr-id="${t.id}" placeholder="${escapeHtml(t.type)}" value="${escapeHtml(rec.type || "")}" />
+              </div>
+              <div class="jr-edit-grid">
+                <div>
+                  <label class="jr-field-lbl">🕒 出發–抵達時間</label>
+                  <input class="jr-input" type="text" data-jr-field="window" data-jr-id="${t.id}" placeholder="例：09:18–09:41" value="${escapeHtml(rec.window || "")}" />
+                </div>
+                <div>
+                  <label class="jr-field-lbl">⏱️ 車程</label>
+                  <input class="jr-input" type="text" data-jr-field="duration" data-jr-id="${t.id}" placeholder="例：23分" value="${escapeHtml(rec.duration || "")}" />
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="small-muted">${isEdited ? "✓ 已套用自訂班次（自動存檔）" : "留空則顯示預設建議"}</span>
+                <button type="button" class="preset-btn" data-jr-reset="${t.id}">↺ 恢復預設</button>
+              </div>
             </div>
           </div>
         `;
       }).join("");
+
+      list.querySelectorAll("[data-jr-edit-btn]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.jrEditBtn;
+          const panel = list.querySelector(`[data-jr-panel="${id}"]`);
+          const open = panel.classList.toggle("open");
+          btn.textContent = open ? "完成" : "✏️ 改班次";
+        });
+      });
+
+      list.querySelectorAll("[data-jr-field]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const id = inp.dataset.jrId;
+          const field = inp.dataset.jrField;
+          const def = JR_TRAINS.find(x => x.id === id);
+          if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
+          state.jr[id][field] = inp.value;
+          saveState();
+          scheduleStateSync();
+          const val = inp.value.trim() || def[field];
+          const icon = field === "type" ? "🚄 " : field === "window" ? "🕒 " : "⏱️ ";
+          const dispEl = list.querySelector(`[data-disp-${field}="${id}"]`);
+          if (dispEl) dispEl.textContent = icon + val;
+        });
+      });
+
+      list.querySelectorAll("[data-jr-reset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.jrReset;
+          if (state.jr[id]) {
+            delete state.jr[id].type;
+            delete state.jr[id].window;
+            delete state.jr[id].duration;
+            saveState();
+            scheduleStateSync();
+          }
+          renderJrList();
+          showToast("已恢復該段預設班次");
+        });
+      });
 
       list.querySelectorAll("[data-jr-status]").forEach(sel => {
         sel.addEventListener("change", () => {
@@ -1924,6 +2379,7 @@
           state.jr[id].status = sel.value;
           sel.className = "jr-select " + (sel.value === "已領取實體票" ? "status-done" : sel.value === "已網路預訂" ? "status-booked" : "");
           saveState();
+          scheduleStateSync();
           updateJrProgress();
         });
       });
@@ -1934,6 +2390,7 @@
           if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
           state.jr[id].seat = inp.value;
           saveState();
+          scheduleStateSync();
         });
       });
 
@@ -2051,10 +2508,12 @@
 
         listEl.querySelectorAll("[data-exp-del]").forEach(btn => {
           btn.addEventListener("click", () => {
-            state.expenses = state.expenses.filter(x => x.id !== btn.dataset.expDel);
+            const delId = btn.dataset.expDel;
+            state.expenses = state.expenses.filter(x => x.id !== delId);
             saveState();
             renderExpenses();
             showToast("已刪除該筆花費");
+            if (isSyncConfigured()) cloudPost({ action: "delete_expense", id: delId }, true);
           });
         });
       }
@@ -2069,20 +2528,22 @@
         showToast("請輸入項目名稱與正確金額");
         return;
       }
-      state.expenses.push({
-        id: "e_" + Date.now(),
+      const newExp = {
+        id: "e_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         day: document.getElementById("expDay").value,
         pay: document.getElementById("expPay").value,
         cat: selectedCat,
         title,
         amount,
         currency: document.getElementById("expCurrency").value
-      });
+      };
+      state.expenses.push(newExp);
       titleEl.value = "";
       amtEl.value = "";
       saveState();
       renderExpenses();
-      showToast("已新增花費紀錄 ✓");
+      showToast(isSyncConfigured() ? "已記帳並同步至試算表 ✓" : "已新增花費紀錄 ✓");
+      if (isSyncConfigured()) cloudPost({ action: "add_expense", expense: newExp }, true);
     });
 
     document.getElementById("expCopyBtn").addEventListener("click", () => {
@@ -2145,6 +2606,7 @@
       saveState();
       if (jpyInput.value) syncFromJpy();
       renderExpenses();
+      scheduleStateSync();
     });
     document.querySelectorAll("[data-jpy]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2174,6 +2636,7 @@
           const found = arr.find(x => x.id === cb.dataset.ckId);
           if (found) found.done = cb.checked;
           saveState();
+          scheduleStateSync();
           renderChecklist(key, listElId, countElId);
         });
       });
@@ -2182,6 +2645,7 @@
         btn.addEventListener("click", () => {
           state[btn.dataset.delKey] = state[btn.dataset.delKey].filter(x => x.id !== btn.dataset.delId);
           saveState();
+          scheduleStateSync();
           renderChecklist(key, listElId, countElId);
         });
       });
@@ -2195,6 +2659,7 @@
         state[key].push({ id: key + "_" + Date.now(), text, done: false });
         inp.value = "";
         saveState();
+        scheduleStateSync();
         renderChecklist(key, listElId, countElId);
       };
       document.getElementById(btnId).addEventListener("click", add);
@@ -2227,6 +2692,9 @@
     renderExpenses();
     renderChecklist("pre", "preList", "preCount");
     renderChecklist("pack", "packList", "packCount");
+    checkSyncHash();
+    setSyncUi(isSyncConfigured() ? "synced" : "idle");
+    if (isSyncConfigured()) cloudPull(true);
   </script>
 </body>
 </html>
