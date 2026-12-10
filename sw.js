@@ -1,12 +1,14 @@
-const CACHE_NAME = "hiroshima-2026-v3";
-const WEATHER_CACHE = "hiroshima-2026-weather-v3";
-const IMG_CACHE = "hiroshima-2026-img-v3";
+const CACHE_NAME = "travel-hub-v1";
+const WEATHER_CACHE = "travel-hub-weather-v1";
+const IMG_CACHE = "travel-hub-img-v1";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
-  "./trip-data.js",
+  "./supabase-config.js",
+  "./hiroshima-seed.js",
+  "./db.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",
@@ -38,12 +40,26 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache Google Apps Script sync requests
-  if (url.hostname.includes("script.google.com") || url.hostname.includes("script.googleusercontent.com")) {
+  // Never cache Supabase API / Auth / Realtime endpoints
+  if (url.hostname.endsWith(".supabase.co") || url.hostname.endsWith(".supabase.in")) {
+    if (url.pathname.includes("/storage/v1/object/public/")) {
+      // Cache uploaded travel photos for offline viewing
+      event.respondWith(
+        caches.open(IMG_CACHE).then((cache) =>
+          cache.match(req).then((cached) => {
+            const net = fetch(req).then((res) => {
+              if (res && res.ok) cache.put(req, res.clone());
+              return res;
+            }).catch(() => cached);
+            return cached || net;
+          })
+        )
+      );
+    }
     return;
   }
 
-  // Open-Meteo Weather API: network-first, fallback to last cached weather offline
+  // Open-Meteo Weather API: network-first with offline cache fallback
   if (url.hostname.includes("api.open-meteo.com")) {
     event.respondWith(
       fetch(req)
@@ -59,7 +75,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Same-origin App Shell: network-first (so GitHub updates appear immediately), fallback to cache offline
+  // Supabase JS CDN: cache-first after first fetch so app loads offline
+  if (url.hostname.includes("cdn.jsdelivr.net")) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) =>
+          cached || fetch(req).then((res) => {
+            if (res && res.ok) cache.put(req, res.clone());
+            return res;
+          })
+        )
+      )
+    );
+    return;
+  }
+
+  // Same-origin App Shell: network-first, fallback to cache offline
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(req)
@@ -80,15 +111,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.open(IMG_CACHE).then((cache) =>
         cache.match(req).then((cached) => {
-          const networkFetch = fetch(req)
-            .then((res) => {
-              if (res && (res.ok || res.type === "opaque")) {
-                cache.put(req, res.clone());
-              }
-              return res;
-            })
-            .catch(() => cached);
-          return cached || networkFetch;
+          const net = fetch(req).then((res) => {
+            if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
+            return res;
+          }).catch(() => cached);
+          return cached || net;
         })
       )
     );
