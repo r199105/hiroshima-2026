@@ -55,9 +55,24 @@
           </div>
         </div>
 
-        <div class="exp-actions" style="margin-top:0;margin-bottom:12px;">
+        <div class="exp-actions" style="margin-top:0;margin-bottom:8px;">
           <button id="openCreateTripBtn" type="button" class="primary-btn" style="margin-top:0;flex:1.2;">➕ 建立新旅程</button>
-          <button id="importHiroshimaBtn" type="button" class="ghost-btn" style="flex:1;">⛩️ 匯入 2026 廣島</button>
+          <button id="importHiroshimaBtn" type="button" class="ghost-btn" style="flex:1;">⛩️ 匯入廣島範本</button>
+        </div>
+        <div id="legacyMigrateCard" class="card" style="background:var(--amber-soft);border-color:color-mix(in srgb,var(--amber) 35%,transparent);padding:12px 14px;">
+          <div style="font-size:13px;font-weight:800;color:var(--amber);margin-bottom:4px;">📥 匯入舊版「2026 廣島冬旅」資料（已訂 JR 車次・記帳・餐廳・筆記）</div>
+          <div id="legacyDetectInfo" class="small-muted" style="margin-bottom:8px;">可一鍵將原本舊網頁（本機或 Google 試算表 Apps Script）的資料完整搬進 Supabase！</div>
+          <div class="exp-actions" style="margin-top:0;">
+            <button id="migrateLegacyLocalBtn" type="button" class="btn-save-sm" style="background:var(--amber);">⚡ 從本機舊版一鍵搬家</button>
+            <button id="migrateLegacyGasToggleBtn" type="button" class="btn-cancel-sm">☁️ 從舊試算表搬家</button>
+          </div>
+          <div id="legacyGasPanel" style="display:none;margin-top:9px;padding-top:9px;border-top:1px dashed var(--border);">
+            <input id="legacyGasUrl" class="jr-input" type="url" placeholder="貼上舊版 Apps Script 網址 https://script.google.com/macros/s/.../exec" style="margin-bottom:6px;" />
+            <div class="add-row" style="margin-top:0;">
+              <input id="legacyGasPin" class="jr-input" type="password" placeholder="舊版密碼（SECRET_PIN）" />
+              <button id="migrateLegacyGasBtn" type="button" class="add-btn">抓取並匯入</button>
+            </div>
+          </div>
         </div>
 
         <div id="hubTripFilterBar" class="exp-filter-bar">

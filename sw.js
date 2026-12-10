@@ -1,4 +1,4 @@
-const CACHE_NAME = "travel-hub-v1";
+const CACHE_NAME = "travel-hub-v2";
 const WEATHER_CACHE = "travel-hub-weather-v1";
 const IMG_CACHE = "travel-hub-img-v1";
 

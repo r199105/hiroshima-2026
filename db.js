@@ -22,6 +22,17 @@
     });
   }
 
+  function normalizeSbUrl(u) {
+    const raw = (u || "").trim();
+    if (!raw) return "";
+    try {
+      const parsed = new URL(raw);
+      return parsed.origin;
+    } catch (e) {
+      return raw.replace(/\/+$/, "");
+    }
+  }
+
   function loadSbCfg() {
     let saved = { url: "", anonKey: "" };
     try {
@@ -30,14 +41,14 @@
     } catch (e) {}
     const def = window.SUPABASE_DEFAULT_CONFIG || {};
     return {
-      url: (saved.url || def.url || "").trim(),
+      url: normalizeSbUrl(saved.url || def.url || ""),
       anonKey: (saved.anonKey || def.anonKey || "").trim()
     };
   }
 
   function saveSbCfg(url, anonKey) {
     try {
-      localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url: (url || "").trim(), anonKey: (anonKey || "").trim() }));
+      localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url: normalizeSbUrl(url), anonKey: (anonKey || "").trim() }));
     } catch (e) {}
   }
 

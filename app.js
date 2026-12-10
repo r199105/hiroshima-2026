@@ -541,6 +541,7 @@
   });
 
   function renderHubTrips() {
+    updateLegacyMigrateHint();
     const trips = DB.store.trips || [];
     const places = DB.store.places || [];
     const expenses = DB.store.expenses || [];
@@ -729,6 +730,180 @@
       showToast("已匯入「2026 廣島冬旅」完整 8 天範本 ✓");
     } catch (err) {
       showToast("匯入失敗：" + err.message);
+    }
+  });
+
+  // ---- Legacy v1/v2/v3 Hiroshima Data Migrator (from localStorage or old Apps Script!) ----
+  const LEGACY_JR_ORDER = ["jr1", "jr2", "jr3", "jr4", "jr7", "jr8", "jr5", "jr6"];
+  const LEGACY_LJ_ORDER = ["lj1", "lj2", "lj3", "lj6", "lj7", "lj4", "lj5", "lj8", "lj9"];
+  const SHORT_TO_ISO = {
+    "12/19": "2026-12-19", "12/20": "2026-12-20", "12/21": "2026-12-21", "12/22": "2026-12-22",
+    "12/23": "2026-12-23", "12/24": "2026-12-24", "12/25": "2026-12-25", "12/26": "2026-12-26"
+  };
+
+  function readLegacyLocalData() {
+    try {
+      const raw = localStorage.getItem("hiroshima_2026_v2") || localStorage.getItem("hiroshima_2026_v1");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+
+  function readLegacyGasCfg() {
+    try {
+      const raw = localStorage.getItem("hiroshima_2026_sync_cfg");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+
+  function updateLegacyMigrateHint() {
+    const infoEl = document.getElementById("legacyDetectInfo");
+    const localBtn = document.getElementById("migrateLegacyLocalBtn");
+    if (!infoEl || !localBtn) return;
+    const old = readLegacyLocalData();
+    const oldGas = readLegacyGasCfg();
+    if (oldGas && oldGas.url && !document.getElementById("legacyGasUrl").value) {
+      document.getElementById("legacyGasUrl").value = oldGas.url;
+      document.getElementById("legacyGasPin").value = oldGas.pin || "";
+    }
+    if (old) {
+      const expCnt = Array.isArray(old.expenses) ? old.expenses.length : 0;
+      const jrCnt = old.jr ? Object.values(old.jr).filter(x => x && (x.status !== "未預訂" || x.seat || x.window || x.type)).length : 0;
+      const restCnt = Array.isArray(old.restaurants) ? old.restaurants.length : 0;
+      infoEl.textContent = `✅ 偵測到此瀏覽器保有舊版紀錄：${jrCnt} 段 JR 車次紀錄、${expCnt} 筆記帳、${restCnt} 間餐廳！點下方按鈕即可完整搬進 Supabase！`;
+      localBtn.style.display = "inline-block";
+    } else {
+      infoEl.textContent = "此瀏覽器未偵測到本機舊版快取；如果你之前有連過 Google 試算表，請點「☁️ 從舊試算表搬家」一次抓回所有車次與記帳！";
+      localBtn.style.display = "none";
+    }
+  }
+
+  async function importLegacyPayloadToSupabase(legacy) {
+    if (!legacy || typeof legacy !== "object") {
+      showToast("找不到可匯入的舊版資料");
+      return;
+    }
+    const ownerId = DB.user ? DB.user.id : "local";
+    const seed = window.buildHiroshimaSeed(DB.makeUuid, ownerId);
+    const rate = Number(legacy.rate) || 0.215;
+
+    // 1. Trip-level settings
+    seed.trip.exchange_rate = rate;
+    if (typeof legacy.budgetTwd === "number" && legacy.budgetTwd >= 0) seed.trip.budget_twd = legacy.budgetTwd;
+    if (Array.isArray(legacy.travelers) && legacy.travelers.length) seed.trip.travelers = legacy.travelers;
+    if (Array.isArray(legacy.checklists) && legacy.checklists.length) seed.trip.checklists = legacy.checklists;
+    else if (Array.isArray(legacy.pre) || Array.isArray(legacy.pack)) {
+      seed.trip.checklists = [
+        { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: legacy.pre || seed.trip.checklists[0].items },
+        { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: legacy.pack || seed.trip.checklists[1].items }
+      ];
+    }
+    if (Array.isArray(legacy.jpCards) && legacy.jpCards.length) seed.trip.jp_cards = legacy.jpCards;
+
+    // 2. Days: notes, links, done_slots, custom_stops
+    seed.days.forEach(d => {
+      if (legacy.dayNotes && legacy.dayNotes[d.day_date]) d.note = String(legacy.dayNotes[d.day_date]);
+      if (legacy.dayLinks && Array.isArray(legacy.dayLinks[d.day_date])) d.custom_links = legacy.dayLinks[d.day_date];
+      if (legacy.dayDone && legacy.dayDone[d.day_date]) d.done_slots = legacy.dayDone[d.day_date];
+      if (legacy.dayStops && Array.isArray(legacy.dayStops[d.day_date])) d.custom_stops = legacy.dayStops[d.day_date];
+    });
+
+    // 3. Bookings: merge old jr1..jr8 (first 8) and lj1..lj9 (next 9)
+    const shinkansenBks = seed.bookings.filter(b => b.kind === "shinkansen");
+    LEGACY_JR_ORDER.forEach((oldId, idx) => {
+      const rec = legacy.jr && legacy.jr[oldId];
+      const target = shinkansenBks[idx];
+      if (!rec || !target) return;
+      if (rec.status) target.status = rec.status;
+      if (rec.seat) target.seat_or_code = rec.seat;
+      if (rec.type && rec.type.trim()) target.carrier = rec.type.trim();
+      if (rec.window && rec.window.trim()) target.time_window = rec.window.trim();
+      if (rec.duration && rec.duration.trim()) target.duration = rec.duration.trim();
+    });
+
+    const localBks = seed.bookings.filter(b => b.kind === "local");
+    LEGACY_LJ_ORDER.forEach((oldId, idx) => {
+      const rec = legacy.localJr && legacy.localJr[oldId];
+      const target = localBks[idx];
+      if (!rec || !target) return;
+      if (rec.line && rec.line.trim()) target.carrier = rec.line.trim();
+      if (rec.window && rec.window.trim()) target.time_window = rec.window.trim();
+      if (rec.duration && rec.duration.trim()) target.duration = rec.duration.trim();
+      if (rec.note && rec.note.trim()) target.note = rec.note.trim();
+    });
+
+    // 4. Restaurants -> places
+    if (Array.isArray(legacy.restaurants) && legacy.restaurants.length) {
+      seed.places = legacy.restaurants.map(r => ({
+        id: DB.makeUuid(),
+        owner_id: ownerId,
+        trip_id: seed.trip.id,
+        day_date: SHORT_TO_ISO[r.day] || null,
+        city: "廣島",
+        category: "餐飲",
+        meal: r.meal || "午餐",
+        name: r.name || "未命名餐廳",
+        visit_status: r.status || "現場排隊",
+        rating: 0,
+        visit_time: r.time || "",
+        url: r.url || "",
+        photo_url: "",
+        note: r.note || ""
+      }));
+    }
+
+    // 5. Expenses -> expenses
+    const defPayer = (seed.trip.travelers && seed.trip.travelers[0]) || "我";
+    seed.expenses = (Array.isArray(legacy.expenses) ? legacy.expenses : []).map(e => ({
+      id: DB.makeUuid(),
+      trip_id: seed.trip.id,
+      day_label: e.day || "12/19",
+      category: e.cat || "其他",
+      title: e.title || "花費",
+      amount: Number(e.amount) || 0,
+      currency: e.currency || "JPY",
+      exchange_rate: rate,
+      pay_method: e.pay || "💳 信用卡",
+      payer: e.payer || defPayer,
+      split_with: Array.isArray(e.splitWith) && e.splitWith.length ? e.splitWith : [e.payer || defPayer],
+      receipt_url: ""
+    }));
+
+    try {
+      showToast("正在搬移舊版車次與記帳資料到雲端...");
+      await DB.createTripBundle(seed.trip, seed.days, seed.bookings, seed.places, seed.expenses);
+      openTripWorkspace(seed.trip.id);
+      showToast(`搬家完成！已匯入 ${seed.expenses.length} 筆記帳與全部 JR 車次 ✓`);
+    } catch (err) {
+      showToast("搬家失敗：" + (err.message || err));
+    }
+  }
+
+  document.getElementById("migrateLegacyLocalBtn").addEventListener("click", async () => {
+    const old = readLegacyLocalData();
+    if (!old) { showToast("此瀏覽器找不到本機舊版資料，請改用「從舊試算表搬家」"); return; }
+    await importLegacyPayloadToSupabase(old);
+  });
+
+  document.getElementById("migrateLegacyGasToggleBtn").addEventListener("click", () => {
+    const p = document.getElementById("legacyGasPanel");
+    p.style.display = p.style.display === "none" ? "block" : "none";
+  });
+
+  document.getElementById("migrateLegacyGasBtn").addEventListener("click", async () => {
+    const url = document.getElementById("legacyGasUrl").value.trim();
+    const pin = document.getElementById("legacyGasPin").value.trim();
+    if (!url.startsWith("https://") || !pin) { showToast("請貼上舊版 Apps Script 網址與密碼"); return; }
+    try {
+      showToast("正在從舊 Google 試算表讀取資料...");
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(`${url}${sep}pin=${encodeURIComponent(pin)}&_t=${Date.now()}`);
+      const json = await res.json();
+      if (!json.ok || !json.data) throw new Error(json.error || "讀取失敗");
+      await importLegacyPayloadToSupabase(json.data);
+    } catch (err) {
+      showToast("讀取舊試算表失敗：" + (err.message || err));
     }
   });
 
