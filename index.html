@@ -4,1232 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>2026 廣島冬旅｜8 天 7 夜行程手冊</title>
+  <meta name="description" content="2026/12/19–12/26 廣島 8 天 7 夜旅遊手冊：行程、JR 時刻表、美食、記帳分帳、即時天氣、日文大字卡與離線使用。" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="2026廣島冬旅" />
+  <meta name="apple-mobile-web-app-title" content="廣島冬旅" />
   <meta name="theme-color" content="#FAF7F2" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23C83E2B'/><path d='M18 32 Q50 24 82 32 L80 40 Q50 34 20 40 Z M26 48 H74 V54 H26 Z M34 40 H41 V80 H34 Z M59 40 H66 V80 H59 Z M47 40 H53 V50 H47 Z' fill='%23FAF7F2'/></svg>" />
-  <style>
-    :root {
-      --bg: #FAF7F2;
-      --surface: #FFFFFF;
-      --surface-soft: #F3EFE8;
-      --border: #E6DFD5;
-      --ink: #1F2937;
-      --muted: #6B7280;
-      --accent: #C83E2B;
-      --accent-soft: #FDF0EE;
-      --navy: #1B365D;
-      --navy-soft: #EDF2FA;
-      --teal: #1D6F63;
-      --teal-soft: #E9F6F3;
-      --amber: #B45309;
-      --amber-soft: #FEF5E7;
-      --purple: #6D28D9;
-      --purple-soft: #F3EEFE;
-      --shadow: 0 2px 10px rgba(27, 54, 93, 0.06);
-      --radius: 16px;
-    }
-
-    body.dark {
-      --bg: #12151C;
-      --surface: #1B202B;
-      --surface-soft: #242B39;
-      --border: #2E3748;
-      --ink: #F3F4F6;
-      --muted: #9CA3AF;
-      --accent: #E8624F;
-      --accent-soft: #362022;
-      --navy: #93B4E8;
-      --navy-soft: #1E293B;
-      --teal: #5EEAD4;
-      --teal-soft: #17302D;
-      --amber: #FBBF24;
-      --amber-soft: #332714;
-      --purple: #C4B5FD;
-      --purple-soft: #271E3E;
-      --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-      font-size: 15px;
-      line-height: 1.55;
-      transition: background 0.2s, color 0.2s;
-    }
-
-    .app-shell {
-      max-width: 540px;
-      margin: 0 auto;
-      min-height: 100vh;
-      padding-bottom: calc(84px + env(safe-area-inset-bottom));
-      position: relative;
-    }
-
-    /* Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: color-mix(in srgb, var(--bg) 92%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-    }
-
-    .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--accent);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      color: #FAF7F2;
-      font-size: 17px;
-      box-shadow: 0 2px 6px rgba(200, 62, 43, 0.28);
-    }
-
-    .brand-title {
-      font-size: 15.5px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .brand-sub {
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .hotel-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 5px 9px;
-      border-radius: 999px;
-      background: var(--navy-soft);
-      color: var(--navy);
-      text-decoration: none;
-      white-space: nowrap;
-      border: 1px solid color-mix(in srgb, var(--navy) 18%, transparent);
-    }
-
-    .countdown-pill {
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 5px 8px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      white-space: nowrap;
-    }
-
-    .icon-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      font-size: 15px;
-    }
-    .sync-btn {
-      height: 32px;
-      padding: 0 9px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 700;
-      font-family: inherit;
-      white-space: nowrap;
-    }
-    .sync-btn.synced {
-      background: var(--teal-soft);
-      color: var(--teal);
-      border-color: color-mix(in srgb, var(--teal) 35%, transparent);
-    }
-    .sync-btn.syncing {
-      background: var(--amber-soft);
-      color: var(--amber);
-      border-color: color-mix(in srgb, var(--amber) 35%, transparent);
-    }
-    .sync-btn.error {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    }
-
-    /* Cloud Sync Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.62);
-      z-index: 110;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-box {
-      width: 100%;
-      max-width: 440px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.28);
-      max-height: 88vh;
-      overflow-y: auto;
-    }
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .modal-title { font-size: 16px; font-weight: 800; }
-    .sync-status-box {
-      background: var(--surface-soft);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 12.5px;
-      margin-bottom: 10px;
-      line-height: 1.5;
-    }
-
-    /* Main Views */
-    .view {
-      display: none;
-      padding: 14px 15px 20px;
-      animation: fadeIn 0.18s ease;
-    }
-    .view.active { display: block; }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Day selector 4x2 grid (all 8 days visible at once) */
-    .day-strip {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 7px;
-      padding: 2px 0 12px;
-    }
-
-    .day-pill {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      border-radius: 12px;
-      padding: 7px 4px;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      position: relative;
-      min-width: 0;
-    }
-
-    .day-pill .dp-date { font-size: 13px; font-weight: 700; display: block; }
-    .day-pill .dp-dow { font-size: 11px; color: var(--muted); display: block; margin-top: 1px; }
-    .day-pill .dp-tag {
-      display: inline-block;
-      margin-top: 4px;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: var(--navy-soft);
-      color: var(--navy);
-    }
-    .day-pill .dp-tag.nopass {
-      background: var(--surface-soft);
-      color: var(--muted);
-    }
-
-    .day-pill.active {
-      background: var(--navy);
-      border-color: var(--navy);
-      color: #FFFFFF;
-      box-shadow: 0 4px 12px rgba(27, 54, 93, 0.24);
-    }
-    body.dark .day-pill.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #FFFFFF;
-    }
-    .day-pill.active .dp-dow { color: rgba(255,255,255,0.82); }
-    .day-pill.active .dp-tag { background: rgba(255,255,255,0.2); color: #FFFFFF; }
-
-    /* Cards */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px 16px;
-      box-shadow: var(--shadow);
-      margin-bottom: 12px;
-    }
-
-    .hero-card {
-      background: linear-gradient(135deg, #1B365D 0%, #2B4C7E 100%);
-      color: #FFFFFF;
-      border: none;
-      position: relative;
-      overflow: hidden;
-    }
-    body.dark .hero-card {
-      background: linear-gradient(135deg, #24385A 0%, #1B2942 100%);
-    }
-
-    .hero-day-label {
-      font-size: 12px;
-      opacity: 0.85;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-    }
-    .hero-title {
-      font-size: 19px;
-      font-weight: 800;
-      margin: 4px 0 8px;
-      line-height: 1.3;
-    }
-    .hero-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      text-decoration: none;
-    }
-    .badge-glass { background: rgba(255,255,255,0.18); color: #FFFFFF; }
-    .badge-glass-link { background: rgba(255,255,255,0.26); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); }
-    .badge-red { background: var(--accent-soft); color: var(--accent); }
-    .badge-amber { background: var(--amber-soft); color: var(--amber); }
-    .badge-teal { background: var(--teal-soft); color: var(--teal); }
-    .badge-navy { background: var(--navy-soft); color: var(--navy); }
-    .badge-purple { background: var(--purple-soft); color: var(--purple); }
-
-    .alert-box {
-      margin-top: 10px;
-      background: rgba(255,255,255,0.14);
-      border-radius: 10px;
-      padding: 8px 11px;
-      font-size: 12.5px;
-      line-height: 1.45;
-    }
-
-    /* Photo Gallery Strip */
-    .photo-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .photo-card {
-      position: relative;
-      border-radius: 14px;
-      overflow: hidden;
-      aspect-ratio: 16 / 10;
-      background: linear-gradient(135deg, var(--navy-soft), var(--surface-soft));
-      border: 1px solid var(--border);
-      cursor: pointer;
-      box-shadow: var(--shadow);
-    }
-    .photo-card img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transition: transform 0.25s ease;
-    }
-    .photo-card:hover img { transform: scale(1.04); }
-    .photo-caption {
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      padding: 18px 9px 6px;
-      background: linear-gradient(to top, rgba(15, 23, 42, 0.78), transparent);
-      color: #FFFFFF;
-      font-size: 11.5px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .photo-fallback {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      color: var(--navy);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 8px;
-      text-align: center;
-    }
-
-    /* Lightbox */
-    .lightbox {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.86);
-      z-index: 100;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .lightbox.open { display: flex; }
-    .lightbox img {
-      max-width: 100%;
-      max-height: 78vh;
-      border-radius: 12px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    }
-    .lightbox-cap {
-      color: #FFFFFF;
-      margin-top: 12px;
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    /* Flight tracker inline banner */
-    .flight-banner {
-      background: var(--navy-soft);
-      border: 1px solid color-mix(in srgb, var(--navy) 22%, transparent);
-      border-radius: 14px;
-      padding: 11px 13px;
-      margin-bottom: 10px;
-    }
-    .flight-banner-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--navy);
-      margin-bottom: 8px;
-    }
-    .tracker-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .tracker-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--navy);
-      border: 1px solid color-mix(in srgb, var(--navy) 25%, transparent);
-      text-decoration: none;
-    }
-    .tracker-btn:active { transform: scale(0.97); }
-
-    .jr-ref-card {
-      background: var(--navy-soft);
-      border: 1px solid color-mix(in srgb, var(--navy) 22%, transparent);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-    }
-    .jr-ref-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .jr-ref-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--navy);
-    }
-    .jr-ref-row {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 9px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      margin-bottom: 6px;
-      font-size: 12.5px;
-    }
-    .jr-ref-row:last-child { margin-bottom: 0; }
-    .jr-ref-row.confirmed {
-      border-left: 3px solid var(--teal);
-    }
-    .jr-ref-time {
-      font-weight: 800;
-      color: var(--navy);
-      white-space: nowrap;
-    }
-    .jr-ref-row.confirmed .jr-ref-time {
-      color: var(--teal);
-    }
-    .jr-ref-sub {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-    .local-jr-card {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 12px;
-      margin-bottom: 8px;
-    }
-    .local-jr-card:last-child { margin-bottom: 0; }
-    .slot-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 15px;
-      margin-bottom: 10px;
-      box-shadow: var(--shadow);
-    }
-
-    .slot-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-
-    .slot-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--navy);
-    }
-    body.dark .slot-label { color: #93B4E8; }
-
-    .transit-bar {
-      background: var(--surface-soft);
-      border-left: 3px solid var(--navy);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      margin-bottom: 9px;
-      color: var(--ink);
-    }
-    body.dark .transit-bar { border-left-color: #93B4E8; }
-
-    .transit-bar strong {
-      font-size: 12px;
-      color: var(--muted);
-      display: block;
-      margin-bottom: 2px;
-    }
-
-    .slot-body {
-      font-size: 14.5px;
-      color: var(--ink);
-      margin: 0;
-    }
-
-    .meal-card {
-      background: var(--amber-soft);
-      border: 1px solid color-mix(in srgb, var(--amber) 25%, transparent);
-      border-radius: 14px;
-      padding: 11px 14px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .meal-icon { font-size: 18px; line-height: 1.3; }
-    .meal-title { font-size: 12px; font-weight: 800; color: var(--amber); }
-    .meal-text { font-size: 14px; color: var(--ink); margin-top: 2px; }
-
-    .map-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    .map-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--navy-soft);
-      color: var(--navy);
-      text-decoration: none;
-      border: 1px solid color-mix(in srgb, var(--navy) 15%, transparent);
-    }
-    .map-chip.hotel-chip {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: color-mix(in srgb, var(--accent) 25%, transparent);
-    }
-    .map-chip.link-chip {
-      background: var(--teal-soft);
-      color: var(--teal);
-      border-color: color-mix(in srgb, var(--teal) 24%, transparent);
-    }
-    .link-del {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      font-size: 11px;
-      padding: 0 2px 0 4px;
-    }
-    .link-add-panel {
-      display: none;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--border);
-    }
-    .link-add-panel.open { display: block; }
-    .map-chip:active { transform: scale(0.97); }
-
-    /* Personal day note */
-    .note-box textarea {
-      width: 100%;
-      min-height: 60px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface-soft);
-      color: var(--ink);
-      padding: 9px 11px;
-      font-family: inherit;
-      font-size: 13.5px;
-      resize: vertical;
-      margin-top: 6px;
-    }
-
-    .sec-title {
-      font-size: 15px;
-      font-weight: 800;
-      margin: 14px 2px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .sec-title:first-child { margin-top: 0; }
-
-    /* JR Train Cards */
-    .jr-summary {
-      background: var(--navy-soft);
-      border: 1px solid color-mix(in srgb, var(--navy) 20%, transparent);
-      border-radius: var(--radius);
-      padding: 13px 15px;
-      margin-bottom: 14px;
-    }
-    .jr-progress-bar {
-      height: 8px;
-      background: var(--border);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 8px;
-    }
-    .jr-progress-fill {
-      height: 100%;
-      background: var(--teal);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-
-    .jr-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 15px;
-      margin-bottom: 10px;
-      box-shadow: var(--shadow);
-    }
-    .jr-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .jr-route {
-      font-size: 17px;
-      font-weight: 800;
-      margin: 2px 0 6px;
-    }
-    .jr-meta {
-      font-size: 13px;
-      color: var(--muted);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 12px;
-      margin-bottom: 8px;
-    }
-    .jr-note {
-      font-size: 13px;
-      background: var(--surface-soft);
-      border-radius: 10px;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-    }
-    .jr-controls {
-      display: grid;
-      grid-template-columns: 1fr 1.2fr;
-      gap: 8px;
-    }
-    .jr-edit-toggle {
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--navy);
-      border-radius: 999px;
-      padding: 3px 9px;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .jr-edit-panel {
-      display: none;
-      margin-top: 9px;
-      padding-top: 9px;
-      border-top: 1px dashed var(--border);
-    }
-    .jr-edit-panel.open { display: block; }
-    .jr-edit-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-      margin-bottom: 7px;
-    }
-    .jr-field-lbl {
-      font-size: 11px;
-      color: var(--muted);
-      font-weight: 700;
-      margin-bottom: 3px;
-      display: block;
-    }
-    .jr-select, .jr-input {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink);
-      font-size: 13px;
-      font-family: inherit;
-    }
-    .jr-select.status-done {
-      background: var(--teal-soft);
-      color: var(--teal);
-      border-color: color-mix(in srgb, var(--teal) 35%, transparent);
-      font-weight: 700;
-    }
-    .jr-select.status-booked {
-      background: var(--navy-soft);
-      color: var(--navy);
-      border-color: color-mix(in srgb, var(--navy) 35%, transparent);
-      font-weight: 700;
-    }
-
-    /* Expense Tracker */
-    .exp-hero {
-      background: linear-gradient(135deg, #1D6F63 0%, #155E75 100%);
-      color: #FFFFFF;
-      border: none;
-    }
-    body.dark .exp-hero {
-      background: linear-gradient(135deg, #164E46 0%, #164E63 100%);
-    }
-    .exp-total-main {
-      font-size: 28px;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      margin: 2px 0 4px;
-    }
-    .exp-sub-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .exp-sub-box {
-      background: rgba(255,255,255,0.14);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 12px;
-    }
-    .exp-sub-box b {
-      display: block;
-      font-size: 15px;
-      margin-top: 2px;
-    }
-
-    .cat-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin: 8px 0;
-    }
-    .cat-btn {
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink);
-      border-radius: 10px;
-      padding: 7px 6px;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      font-family: inherit;
-    }
-    .cat-btn.active {
-      background: var(--navy);
-      border-color: var(--navy);
-      color: #FFFFFF;
-    }
-    body.dark .cat-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .form-row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .form-row-amt {
-      display: grid;
-      grid-template-columns: 1.4fr 0.85fr;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .primary-btn {
-      width: 100%;
-      border: none;
-      background: var(--accent);
-      color: #FFFFFF;
-      border-radius: 12px;
-      padding: 11px 14px;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-      font-family: inherit;
-      margin-top: 4px;
-    }
-    .primary-btn:active { transform: scale(0.99); }
-
-    .cat-bar-row {
-      margin-bottom: 8px;
-    }
-    .cat-bar-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12.5px;
-      margin-bottom: 3px;
-    }
-    .cat-bar-track {
-      height: 7px;
-      border-radius: 999px;
-      background: var(--surface-soft);
-      overflow: hidden;
-    }
-    .cat-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: var(--teal);
-    }
-
-    .exp-filter-bar {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      scrollbar-width: none;
-    }
-    .exp-filter-bar::-webkit-scrollbar { display: none; }
-    .filter-pill {
-      flex: 0 0 auto;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .filter-pill.active {
-      background: var(--navy);
-      color: #FFFFFF;
-      border-color: var(--navy);
-    }
-    body.dark .filter-pill.active {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .exp-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 2px;
-      border-bottom: 1px solid var(--border);
-    }
-    .exp-item:last-child { border-bottom: none; }
-    .exp-left { min-width: 0; flex: 1; }
-    .exp-title { font-size: 14px; font-weight: 700; }
-    .exp-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-    .exp-right { text-align: right; flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
-    .exp-amt { font-size: 14.5px; font-weight: 800; }
-    .exp-twd { font-size: 11px; color: var(--muted); }
-
-    .exp-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .ghost-btn {
-      flex: 1;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-    }
-
-    /* Info & Converter */
-    .converter-row {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      gap: 8px;
-      align-items: center;
-      margin-top: 10px;
-    }
-    .conv-input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink);
-      font-size: 16px;
-      font-weight: 700;
-      font-family: inherit;
-    }
-    .conv-presets {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    .preset-btn {
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .info-list {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 13.5px;
-    }
-    .info-list li { margin-bottom: 6px; }
-
-    .kv-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .kv-item {
-      background: var(--surface-soft);
-      border-radius: 12px;
-      padding: 10px 12px;
-    }
-    .kv-k { font-size: 11.5px; color: var(--muted); font-weight: 600; }
-    .kv-v { font-size: 13.5px; font-weight: 700; margin-top: 2px; }
-
-    /* Checklist */
-    .check-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 10px 4px;
-      border-bottom: 1px solid var(--border);
-      cursor: pointer;
-    }
-    .check-item:last-child { border-bottom: none; }
-    .check-item input[type="checkbox"] {
-      width: 19px;
-      height: 19px;
-      margin-top: 2px;
-      accent-color: var(--teal);
-      flex-shrink: 0;
-      cursor: pointer;
-    }
-    .check-text { font-size: 14px; flex: 1; }
-    .check-item.checked .check-text {
-      text-decoration: line-through;
-      color: var(--muted);
-    }
-    .del-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      font-size: 14px;
-      padding: 2px 6px;
-    }
-
-    .add-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .add-btn {
-      border: none;
-      background: var(--navy);
-      color: #FFFFFF;
-      border-radius: 10px;
-      padding: 0 14px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    body.dark .add-btn { background: var(--accent); }
-
-    /* Bottom Nav (7 tabs) */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 100%;
-      max-width: 540px;
-      background: color-mix(in srgb, var(--surface) 95%, transparent);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      padding: 6px 2px calc(8px + env(safe-area-inset-bottom));
-      z-index: 40;
-    }
-
-    .nav-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      padding: 5px 1px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 10px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .nav-btn .nav-ic { font-size: 16.5px; line-height: 1.1; }
-    .weather-hero {
-      background: linear-gradient(135deg, #0F4C81 0%, #2563EB 100%);
-      color: #FFFFFF;
-      border: none;
-    }
-    body.dark .weather-hero {
-      background: linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%);
-    }
-    .weather-big {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin: 8px 0;
-    }
-    .weather-temp {
-      font-size: 36px;
-      font-weight: 800;
-      line-height: 1;
-    }
-    .weather-day-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 12px;
-      border-radius: 14px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
-      box-shadow: var(--shadow);
-    }
-    .weather-day-row.today-hl {
-      border-left: 4px solid var(--accent);
-    }
-    .wd-left { min-width: 0; flex: 1; }
-    .wd-title { font-size: 14px; font-weight: 800; }
-    .wd-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .wd-right { text-align: right; flex-shrink: 0; }
-    .wd-temps { font-size: 15px; font-weight: 800; }
-    .wd-rain { font-size: 11.5px; color: var(--navy); margin-top: 2px; font-weight: 600; }
-    .cl-head-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .rest-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 13px 14px;
-      margin-bottom: 10px;
-      box-shadow: var(--shadow);
-    }
-    .rest-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
-    .rest-name {
-      font-size: 15.5px;
-      font-weight: 800;
-      margin-bottom: 4px;
-    }
-    .rest-inline-list {
-      margin-top: 7px;
-      padding-top: 7px;
-      border-top: 1px dashed color-mix(in srgb, var(--amber) 30%, transparent);
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .rest-inline-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 6px 9px;
-      font-size: 12.5px;
-    }
-    .nav-btn.active {
-      color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    details summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 14px;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    details summary::-webkit-details-marker { display: none; }
-    details summary::after { content: "▾"; color: var(--muted); font-size: 14px; }
-    details[open] summary::after { content: "▴"; }
-
-    .small-muted { font-size: 12px; color: var(--muted); }
-    .toast {
-      position: fixed;
-      bottom: 84px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111827;
-      color: #FFFFFF;
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      z-index: 90;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-    }
-    .toast.show { opacity: 1; }
-  </style>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
+  <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動啟用本機快取（有網路後會恢復同步）</div>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -1242,9 +30,9 @@
       </div>
       <div class="topbar-right">
         <a class="hotel-pill" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8" title="開啟 Google Maps 導航回飯店">🏨 飯店</a>
-        <span id="countdownPill" class="countdown-pill">即將出發</span>
-        <button id="syncBtn" class="sync-btn" title="雲端同步設定" aria-label="雲端同步設定">☁️</button>
-        <button id="themeBtn" class="icon-btn" title="切換深淺色" aria-label="切換深淺色">🌙</button>
+        <button id="countdownPill" type="button" class="countdown-pill" title="旅途中點擊可跳回今日行程">即將出發</button>
+        <button id="syncBtn" type="button" class="sync-btn" title="雲端同步設定" aria-label="雲端同步設定">☁️</button>
+        <button id="themeBtn" type="button" class="icon-btn" title="切換外觀（自動／深色／淺色）" aria-label="切換外觀">🌓</button>
       </div>
     </header>
 
@@ -1266,7 +54,7 @@
         </div>
         <div class="jr-progress-bar"><div id="jrProgressFill" class="jr-progress-fill" style="width:0%"></div></div>
         <div class="small-muted" style="margin-top:8px;">
-          💡 在這裡填好的<b>班次、時間與座位</b>會自動同步顯示到<b>「📅 行程」對應日期的上方</b>做參照！建議優先預訂剛好 <b>6 段</b>新幹線。
+          💡 在這裡填好的<b>班次、時間與座位</b>會自動同步顯示到<b>「📅 行程」對應日期上方</b>（出發當天還會自動顯示發車倒數）！建議優先預訂剛好 <b>6 段</b>新幹線。
         </div>
       </div>
 
@@ -1281,7 +69,7 @@
       </div>
 
       <div class="card">
-        <details open>
+        <details>
           <summary>📌 JR 劃位 4 大守則提醒</summary>
           <ul class="info-list" style="margin-top:10px;">
             <li><b>官網直購 vs Klook</b>：於 <b>JR-WEST 官網</b>直購可在出發前 1 個月（10:00 JST）起線上劃位；若於 Klook 購買，須 12/19 抵廣島站換取實體 Pass 後再於綠色售票機劃位。</li>
@@ -1337,9 +125,9 @@
         <div style="margin-bottom:8px;">
           <input id="restNote" class="jr-input" type="text" placeholder="必點菜色、公休日或備註（選填）" />
         </div>
-        <button id="restAddBtn" class="primary-btn">➕ 加入餐廳清單</button>
+        <button id="restAddBtn" type="button" class="primary-btn">➕ 加入餐廳清單</button>
         <div class="small-muted" style="margin-top:8px;">
-          💡 選好日期與午餐／晚餐後，該餐廳會<b>自動顯示在「📅 行程」對應日期的午／晚餐卡片裡</b>方便現場導航！
+          💡 選好日期與午／晚餐後會<b>自動出現在「📅 行程」對應日期的餐飲卡片</b>；已新增的餐廳都可點「✏️ 編輯」隨時修改！
         </div>
       </div>
 
@@ -1350,13 +138,13 @@
       </div>
     </main>
 
-    <!-- View 4: Expense Tracker -->
+    <!-- View 4: Expense Tracker + Tax-Free Calc + Budget + Split Bill -->
     <main id="view-expenses" class="view">
       <div class="card exp-hero">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <span style="font-size:12.5px;opacity:0.9;font-weight:700;">旅費總計（匯率 <span id="expRateLabel">0.215</span>）</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <button id="expQuickSyncBtn" type="button" class="badge badge-glass" style="border:none;cursor:pointer;display:none;">🔄 同步</button>
+            <button id="expQuickSyncBtn" type="button" class="badge badge-glass" style="cursor:pointer;display:none;">🔄 同步</button>
             <span id="expCountBadge" class="badge badge-glass">0 筆</span>
           </div>
         </div>
@@ -1365,6 +153,48 @@
           <div class="exp-sub-box">日幣支出合計<b id="expTotalJpy">¥ 0</b></div>
           <div class="exp-sub-box">台幣支出合計<b id="expOnlyTwd">NT$ 0</b></div>
         </div>
+        <!-- Budget Progress Bar -->
+        <div class="budget-wrap">
+          <div class="budget-head">
+            <span id="budgetLabel">🎯 預算進度：0%</span>
+            <button id="setBudgetBtn" type="button" class="badge badge-glass-link" style="font-size:11px;padding:2px 8px;">設定預算</button>
+          </div>
+          <div class="budget-track"><div id="budgetFill" class="budget-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- Shopping Tax-Free (10%) & FX Quick Calculator -->
+      <div class="card">
+        <details>
+          <summary>🛍️ 逛街退稅 10% ＆ 匯率速算機</summary>
+          <div style="margin-top:10px;">
+            <div class="form-row-amt" style="margin-bottom:6px;">
+              <input id="shopJpyInput" class="jr-input" type="number" inputmode="decimal" placeholder="輸入日本含稅標價 (¥)" />
+              <input id="shopRateInput" class="jr-input" type="number" step="0.001" placeholder="匯率" title="日幣匯率" />
+            </div>
+            <div class="conv-presets" style="margin-top:0;margin-bottom:8px;">
+              <button type="button" class="preset-btn" data-shop-jpy="1100">¥1,100</button>
+              <button type="button" class="preset-btn" data-shop-jpy="3300">¥3,300</button>
+              <button type="button" class="preset-btn" data-shop-jpy="5500">¥5,500(免稅門檻)</button>
+              <button type="button" class="preset-btn" data-shop-jpy="11000">¥11,000</button>
+              <button type="button" class="preset-btn" data-shop-jpy="22000">¥22,000</button>
+            </div>
+            <div class="tax-calc-grid">
+              <div class="tax-box">
+                <div class="tax-box-lbl">含稅原價換算</div>
+                <div id="shopTaxIncludedTwd" class="tax-box-val">NT$ 0</div>
+              </div>
+              <div class="tax-box highlight">
+                <div class="tax-box-lbl">退稅 10% 後（約 ÷1.1）</div>
+                <div id="shopTaxFreeVal" class="tax-box-val">¥0 / NT$ 0</div>
+              </div>
+            </div>
+            <div class="exp-actions" style="margin-top:8px;">
+              <button id="shopUseFullBtn" type="button" class="ghost-btn">➕ 原價帶入記帳</button>
+              <button id="shopUseTaxFreeBtn" type="button" class="ghost-btn">🏷️ 免稅價帶入記帳</button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- Quick Add Expense Form -->
@@ -1398,6 +228,26 @@
             <option value="TWD">TWD NT$</option>
           </select>
         </div>
+        <!-- Payer & Split Controls -->
+        <div class="form-row-2" style="margin-bottom:6px;">
+          <div>
+            <label class="jr-field-lbl">誰先付錢</label>
+            <select id="expPayer" class="jr-select"></select>
+          </div>
+          <div>
+            <label class="jr-field-lbl">分攤方式</label>
+            <select id="expSplitMode" class="jr-select">
+              <option value="all">🤝 全員平分</option>
+              <option value="self">👤 付款人自付</option>
+              <option value="custom">🎛️ 自選分攤對象</option>
+            </select>
+          </div>
+        </div>
+        <div id="expSplitCustomWrap" style="display:none;margin-bottom:8px;">
+          <label class="jr-field-lbl">點選參與分攤的人：</label>
+          <div id="expSplitChips" class="split-chip-row"></div>
+        </div>
+
         <div id="catSelector" class="cat-grid">
           <button type="button" class="cat-btn active" data-cat="餐飲">🍜 餐飲</button>
           <button type="button" class="cat-btn" data-cat="交通">🚆 交通</button>
@@ -1406,7 +256,25 @@
           <button type="button" class="cat-btn" data-cat="住宿">🏨 住宿</button>
           <button type="button" class="cat-btn" data-cat="其他">📦 其他</button>
         </div>
-        <button id="expAddBtn" class="primary-btn">記錄這筆花費</button>
+        <button id="expAddBtn" type="button" class="primary-btn">記錄這筆花費</button>
+      </div>
+
+      <!-- Travelers & Split Settlement Card -->
+      <div class="card">
+        <details open>
+          <summary>🤝 多人分帳結算＆旅伴設定</summary>
+          <div style="margin-top:10px;">
+            <div id="splitSummary"></div>
+            <div style="margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);">
+              <div class="small-muted" style="margin-bottom:5px;">旅伴名單（點擊名稱可改名）：</div>
+              <div id="travelerTags" class="split-chip-row"></div>
+              <div class="add-row" style="margin-top:8px;">
+                <input id="addTravelerInput" class="jr-input" type="text" placeholder="新增旅伴名稱（例：小明）" />
+                <button id="addTravelerBtn" type="button" class="add-btn">新增</button>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- Category Breakdown -->
@@ -1417,212 +285,265 @@
 
       <!-- Expense History List -->
       <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">🧾 支出明細</div>
+        <div class="sec-title" style="margin:0 0 8px;">
+          <span>🧾 支出明細</span>
+          <span class="small-muted">點 ✏️ 可直接修改</span>
+        </div>
         <div id="expFilterBar" class="exp-filter-bar"></div>
         <div id="expList"></div>
         <div class="exp-actions">
-          <button id="expCopyBtn" class="ghost-btn">📋 複製摘要</button>
-          <button id="expCsvBtn" class="ghost-btn">📥 匯出 CSV</button>
+          <button id="expCopyBtn" type="button" class="ghost-btn">📋 複製摘要</button>
+          <button id="expCsvBtn" type="button" class="ghost-btn">📥 匯出 CSV</button>
         </div>
       </div>
     </main>
 
-    <!-- View 5: Live Weather -->
-    <main id="view-weather" class="view">
-      <div class="card weather-hero">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span id="wNowLabel" style="font-size:12.5px;font-weight:700;opacity:0.9;">📍 目前即時天氣</span>
-          <div style="display:flex;gap:6px;">
-            <button id="wGpsBtn" type="button" class="badge badge-glass-link" style="cursor:pointer;">📍 GPS定位</button>
-            <button id="wRefreshBtn" type="button" class="badge badge-glass" style="border:none;cursor:pointer;">🔄 更新</button>
+    <!-- View 5: More Hub (Checklists / Weather / Japanese Show Cards / Travel Info) -->
+    <main id="view-more" class="view">
+      <div class="sub-nav" role="tablist" aria-label="更多功能">
+        <button type="button" class="sub-nav-btn active" data-sub="checklist">✅ 清單</button>
+        <button type="button" class="sub-nav-btn" data-sub="weather">🌤️ 天氣</button>
+        <button type="button" class="sub-nav-btn" data-sub="jpcards">🗣️ 大字卡</button>
+        <button type="button" class="sub-nav-btn" data-sub="info">ℹ️ 攻略</button>
+      </div>
+
+      <!-- Sub-view 1: Flexible Checklists -->
+      <section id="sub-checklist" class="sub-view active">
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 8px;">➕ 新增自訂清單分類</div>
+          <div class="form-row-amt" style="margin-bottom:0;">
+            <input id="newClTitle" class="jr-input" type="text" placeholder="分類名稱（例：藥妝必買、伴手禮名單）" />
+            <select id="newClIcon" class="jr-select">
+              <option value="🛍️">🛍️ 購物</option>
+              <option value="🎁">🎁 伴手禮</option>
+              <option value="🎟️">🎟️ 預訂</option>
+              <option value="🧳">🧳 打包</option>
+              <option value="📸">📸 必拍</option>
+              <option value="📄">📄 文件</option>
+              <option value="✅">✅ 其他</option>
+            </select>
+          </div>
+          <button id="addClGroupBtn" type="button" class="primary-btn" style="margin-top:8px;">建立新清單分類</button>
+        </div>
+        <div id="checklistsContainer"></div>
+      </section>
+
+      <!-- Sub-view 2: Live Weather -->
+      <section id="sub-weather" class="sub-view">
+        <div class="card weather-hero">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span id="wNowLabel" style="font-size:12.5px;font-weight:700;opacity:0.9;">📍 目前即時天氣</span>
+            <div style="display:flex;gap:6px;">
+              <button id="wGpsBtn" type="button" class="badge badge-glass-link">📍 GPS定位</button>
+              <button id="wRefreshBtn" type="button" class="badge badge-glass" style="cursor:pointer;">🔄 更新</button>
+            </div>
+          </div>
+          <div id="wCurrentBox" style="margin-top:8px;">
+            <div style="font-size:14px;opacity:0.9;">正在載入 Open-Meteo 即時天氣...</div>
           </div>
         </div>
-        <div id="wCurrentBox" style="margin-top:8px;">
-          <div style="font-size:14px;opacity:0.9;">正在載入 Open-Meteo 即時天氣...</div>
+
+        <div class="sec-title">
+          <span>📅 8 天行程景點專屬天氣</span>
+          <span class="small-muted">免費 Open-Meteo API</span>
         </div>
-      </div>
+        <div id="wDaysList"></div>
 
-      <div class="sec-title">
-        <span>📅 8 天行程景點專屬天氣</span>
-        <span class="small-muted">免費 Open-Meteo API</span>
-      </div>
-      <div id="wDaysList"></div>
-
-      <div class="card">
-        <div class="small-muted" style="line-height:1.55;">
-          💡 <b>自動對齊邏輯</b>：每天會依該日主要景點座標（廣島、尾道／鞆之浦、山口／秋芳洞、岩國、吳市、倉敷、宮島、廣島機場）抓取對應天氣；旅途中點「📍 GPS定位」也能即時抓取你當下所在位置的氣溫與降雨。<br/>
-          • 預報最遠支援未來 <b>16 天</b>；尚未進入預報期的日期會先顯示該地點目前天氣作穿衣參考。
+        <div class="card">
+          <div class="small-muted" style="line-height:1.55;">
+            💡 <b>自動對齊邏輯</b>：每天會依該日主要景點座標（廣島、尾道／鞆之浦、山口／秋芳洞、倉敷、吳市、岩國、宮島、廣島機場）抓取對應天氣；離線時也會自動顯示最後一次快取的氣象資料。<br/>
+            • 預報最遠支援未來 <b>16 天</b>；尚未進入預報期的日期會先顯示該地點目前天氣作穿衣參考。
+          </div>
         </div>
-      </div>
-    </main>
+      </section>
 
-    <!-- View 6: Travel Info & Tools -->
-    <main id="view-info" class="view">
-      <!-- Hotel Navigation Card -->
-      <div class="card" style="border-left:4px solid var(--accent);">
-        <div class="sec-title" style="margin:0 0 6px;">🏨 廣島住宿位置（連住 7 晚）</div>
-        <div class="small-muted" style="margin-bottom:10px;">
-          12/19 (六) 入住 ～ 12/26 (六) 退房｜晚上逛累了直接一鍵開啟導航回飯店！
+      <!-- Sub-view 3: Japanese Point-and-Show Cards -->
+      <section id="sub-jpcards" class="sub-view">
+        <div class="card" style="background:var(--navy-soft);border-color:color-mix(in srgb, var(--navy) 20%, transparent);">
+          <div style="font-size:14px;font-weight:800;color:var(--navy);">🗣️ 指給日本人看・全螢幕大字卡</div>
+          <div class="small-muted" style="margin-top:4px;">
+            點任一張卡片的「🔍 放大出示」即可全螢幕顯示超大日文！搭計程車、領 JR Pass、問巴士站、餐廳候位超好用。點「✏️」可自訂飯店地址或人數。
+          </div>
         </div>
-        <div class="tracker-links">
-          <a class="map-chip hotel-chip" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8">📍 開啟 Google Maps 回飯店</a>
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=廣島站新幹線口">🚉 廣島站新幹線口</a>
+
+        <div id="jpCardsList"></div>
+
+        <div class="card">
+          <details>
+            <summary>➕ 新增自訂日文大字卡</summary>
+            <div style="margin-top:10px;">
+              <div class="form-row-2">
+                <input id="jpNewCat" class="jr-input" type="text" placeholder="分類（例：🍽️ 飲食忌口）" />
+                <input id="jpNewTitle" class="jr-input" type="text" placeholder="中文標題（例：不吃生魚片）" />
+              </div>
+              <div style="margin-bottom:8px;">
+                <textarea id="jpNewText" class="jr-input" rows="2" placeholder="日文內容（例：生魚が食べられません。）"></textarea>
+              </div>
+              <div style="margin-bottom:8px;">
+                <input id="jpNewSub" class="jr-input" type="text" placeholder="備註／發音提醒（選填）" />
+              </div>
+              <button id="jpAddBtn" type="button" class="primary-btn" style="margin-top:0;">加入大字卡</button>
+            </div>
+          </details>
         </div>
-      </div>
+      </section>
 
-      <!-- Flight Tracker & Limousine Bus -->
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">✈️ 華航航班即時追蹤＆利木津巴士</div>
-
-        <div class="flight-banner">
-          <div class="flight-banner-head">
-            <span>🛫 去程 CI112（12/19 六）</span>
-            <span class="small-muted">07:10 TPE T2 → 10:25 HIJ</span>
+      <!-- Sub-view 4: Travel Info & Tools -->
+      <section id="sub-info" class="sub-view">
+        <!-- Hotel Navigation Card -->
+        <div class="card" style="border-left:4px solid var(--accent);">
+          <div class="sec-title" style="margin:0 0 6px;">🏨 廣島住宿位置（連住 7 晚）</div>
+          <div class="small-muted" style="margin-bottom:10px;">
+            12/19 (六) 入住 ～ 12/26 (六) 退房｜晚上逛累了直接一鍵導航，或開日文大字卡給計程車司機看！
           </div>
           <div class="tracker-links">
-            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightradar24.com/data/flights/ci112">📡 Flightradar24</a>
-            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightaware.com/live/flight/CAL112">✈️ FlightAware</a>
-            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=CI112+flight+status">🔍 Google 動態</a>
+            <a class="map-chip hotel-chip" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8">📍 開啟 Google Maps 回飯店</a>
+            <button id="openHotelCardBtn" type="button" class="map-chip link-chip" style="cursor:pointer;">🗣️ 出示飯店大字卡</button>
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=廣島站新幹線口">🚉 廣島站新幹線口</a>
           </div>
         </div>
 
-        <div class="flight-banner" style="margin-bottom:10px;">
-          <div class="flight-banner-head">
-            <span>🛬 回程 CI113（12/26 六）</span>
-            <span class="small-muted">11:25 HIJ → 13:25 TPE T2</span>
+        <!-- Flight Tracker & Limousine Bus -->
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 8px;">✈️ 華航航班即時追蹤＆利木津巴士</div>
+          <div class="flight-banner">
+            <div class="flight-banner-head">
+              <span>🛫 去程 CI112（12/19 六）</span>
+              <span class="small-muted">07:10 TPE T2 → 10:25 HIJ</span>
+            </div>
+            <div class="tracker-links">
+              <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightradar24.com/data/flights/ci112">📡 Flightradar24</a>
+              <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightaware.com/live/flight/CAL112">✈️ FlightAware</a>
+              <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=CI112+flight+status">🔍 Google 動態</a>
+            </div>
           </div>
-          <div class="tracker-links">
-            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightradar24.com/data/flights/ci113">📡 Flightradar24</a>
-            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightaware.com/live/flight/CAL113">✈️ FlightAware</a>
-            <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=CI113+flight+status">🔍 Google 動態</a>
+
+          <div class="flight-banner" style="margin-bottom:10px;">
+            <div class="flight-banner-head">
+              <span>🛬 回程 CI113（12/26 六）</span>
+              <span class="small-muted">11:25 HIJ → 13:25 TPE T2</span>
+            </div>
+            <div class="tracker-links">
+              <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightradar24.com/data/flights/ci113">📡 Flightradar24</a>
+              <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.flightaware.com/live/flight/CAL113">✈️ FlightAware</a>
+              <a class="tracker-btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=CI113+flight+status">🔍 Google 動態</a>
+            </div>
+          </div>
+
+          <div class="kv-grid">
+            <div class="kv-item">
+              <div class="kv-k">機場 → 廣島站</div>
+              <div class="kv-v">2 號乘車處・免預約</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-k">廣島站 → 機場</div>
+              <div class="kv-v">新幹線口 5 號乘車處</div>
+            </div>
+          </div>
+          <div class="small-muted" style="margin-top:9px;line-height:1.55;">
+            • 利木津巴士單程 <b>¥1,500</b>（約 45–50 分），全車自由席免訂票，可刷 Suica / ICOCA 或感應信用卡。<br/>
+            • 12/26 早上班次：<b>08:00、08:15、08:30、08:40、08:50</b>；因適逢年末連假首個週六，建議 <b>08:15 前</b>排隊。
           </div>
         </div>
 
-        <div class="kv-grid">
-          <div class="kv-item">
-            <div class="kv-k">機場 → 廣島站</div>
-            <div class="kv-v">2 號乘車處・免預約</div>
+        <!-- Currency Converter -->
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 6px;">
+            <span>💱 日幣 ⇄ 台幣小算盤</span>
+            <label class="small-muted" style="display:flex;align-items:center;gap:4px;">
+              匯率
+              <input id="rateInput" type="number" step="0.001" value="0.215" style="width:66px;padding:3px 6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-soft);color:var(--ink);font-size:12px;font-weight:700;" />
+            </label>
           </div>
-          <div class="kv-item">
-            <div class="kv-k">廣島站 → 機場</div>
-            <div class="kv-v">新幹線口 5 號乘車處</div>
+          <div class="converter-row">
+            <div>
+              <div class="small-muted" style="margin-bottom:3px;">日幣 JPY (¥)</div>
+              <input id="jpyInput" class="conv-input" type="number" inputmode="decimal" placeholder="1500" />
+            </div>
+            <div style="font-size:18px;color:var(--muted);padding-top:18px;">⇄</div>
+            <div>
+              <div class="small-muted" style="margin-bottom:3px;">台幣 TWD (NT$)</div>
+              <input id="twdInput" class="conv-input" type="number" inputmode="decimal" placeholder="323" />
+            </div>
+          </div>
+          <div class="conv-presets">
+            <button type="button" class="preset-btn" data-jpy="500">¥500</button>
+            <button type="button" class="preset-btn" data-jpy="1000">¥1,000</button>
+            <button type="button" class="preset-btn" data-jpy="1500">¥1,500</button>
+            <button type="button" class="preset-btn" data-jpy="3000">¥3,000</button>
+            <button type="button" class="preset-btn" data-jpy="5000">¥5,000</button>
+            <button type="button" class="preset-btn" data-jpy="10000">¥10,000</button>
           </div>
         </div>
-        <div class="small-muted" style="margin-top:9px;line-height:1.55;">
-          • 利木津巴士單程 <b>¥1,500</b>（約 45–50 分），全車自由席免訂票，可刷 Suica / ICOCA 或感應信用卡。<br/>
-          • 12/26 早上班次：<b>08:00、08:15、08:30、08:40、08:50</b>；因適逢年末連假首個週六，建議 <b>08:15 前</b>排隊。
-        </div>
-      </div>
 
-      <!-- Currency Converter -->
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 6px;">
-          <span>💱 日幣 ⇄ 台幣小算盤</span>
-          <label class="small-muted" style="display:flex;align-items:center;gap:4px;">
-            匯率
-            <input id="rateInput" type="number" step="0.001" value="0.215" style="width:66px;padding:3px 6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-soft);color:var(--ink);font-size:12px;font-weight:700;" />
-          </label>
-        </div>
-        <div class="converter-row">
-          <div>
-            <div class="small-muted" style="margin-bottom:3px;">日幣 JPY (¥)</div>
-            <input id="jpyInput" class="conv-input" type="number" inputmode="decimal" placeholder="1500" />
+        <!-- Miyajima Tide -->
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 8px;">🌊 12/25 (五) 宮島潮汐重點</div>
+          <div class="kv-grid">
+            <div class="kv-item" style="background:var(--navy-soft);">
+              <div class="kv-k" style="color:var(--navy);">超高大潮（海上鳥居）</div>
+              <div class="kv-v" style="color:var(--navy);">10:46（366 cm）</div>
+            </div>
+            <div class="kv-item" style="background:var(--amber-soft);">
+              <div class="kv-k" style="color:var(--amber);">退潮夕陽（走近鳥居）</div>
+              <div class="kv-v" style="color:var(--amber);">16:46 退潮</div>
+            </div>
           </div>
-          <div style="font-size:18px;color:var(--muted);padding-top:18px;">⇄</div>
-          <div>
-            <div class="small-muted" style="margin-bottom:3px;">台幣 TWD (NT$)</div>
-            <input id="twdInput" class="conv-input" type="number" inputmode="decimal" placeholder="323" />
+          <div class="small-muted" style="margin-top:8px;">
+            • 09:30 前登島最美！渡輪可直接刷交通 IC 卡（票價 ¥200＋宮島訪問稅 ¥100）。
           </div>
         </div>
-        <div class="conv-presets">
-          <button class="preset-btn" data-jpy="500">¥500</button>
-          <button class="preset-btn" data-jpy="1000">¥1,000</button>
-          <button class="preset-btn" data-jpy="1500">¥1,500</button>
-          <button class="preset-btn" data-jpy="3000">¥3,000</button>
-          <button class="preset-btn" data-jpy="5000">¥5,000</button>
-          <button class="preset-btn" data-jpy="10000">¥10,000</button>
-        </div>
-      </div>
 
-      <!-- Miyajima Tide -->
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">🌊 12/25 (五) 宮島潮汐重點</div>
-        <div class="kv-grid">
-          <div class="kv-item" style="background:var(--navy-soft);">
-            <div class="kv-k" style="color:var(--navy);">超高大潮（海上鳥居）</div>
-            <div class="kv-v" style="color:var(--navy);">10:46（366 cm）</div>
+        <!-- Food & Shopping Spots -->
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 8px;">🍽️ 廣島燒＆重點商場快速導航</div>
+          <div class="map-chips" style="margin-top:0;">
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=お好み村+広島">📍 お好み村（2F-4F）</a>
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=ひろしまお好み物語+駅前ひろば">📍 站前廣場 6F（電光石火）</a>
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=ekie+広島">📍 ekie 廣島（1F廣島燒/2F寶可夢）</a>
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=minamoa+広島">📍 minamoa（UA/UR）</a>
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=イオンモール広島府中">📍 AEON MALL 廣島府中</a>
+            <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=三井アウトレットパーク+倉敷">📍 三井 Outlet 倉敷</a>
           </div>
-          <div class="kv-item" style="background:var(--amber-soft);">
-            <div class="kv-k" style="color:var(--amber);">退潮夕陽（走近鳥居）</div>
-            <div class="kv-v" style="color:var(--amber);">16:46 退潮</div>
+        </div>
+
+        <!-- Key Reminders -->
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 8px;">⚠️ 各景點防雷提醒</div>
+          <ul class="info-list">
+            <li><b>12/19 廣島和平紀念資料館</b>：冬季 <b>16:30–17:30 為完全預約制</b>，白天排隊人潮多，強烈建議先買 WEB 票。</li>
+            <li><b>12/20 尾道千光寺纜車</b>：12/7–25 運休，出尾道站直接搭計程車上山頂（約 10 分）一路走下山最輕鬆。</li>
+            <li><b>12/21 秋芳洞</b>：週一 08:45 巴士不開，搭 <b>10:05</b> 防長巴士進秋芳洞（洞內恆溫 17°C）；回程 <b>14:24</b> 中國 JR 巴士「秋吉線」直達山口市（JR Pass 免費）。</li>
+            <li><b>12/22 倉敷</b>：大原美術館冬季 <b>14:30 最終入館</b>（週二正常開館）；倉敷川遊船當日券 09:00 開賣建議先預約。</li>
+            <li><b>12/24 岩國＆平安夜</b>：岩國城纜車週四正常開放；廣島城天守閣已閉館，僅外觀與<b>二之丸（最後入館 16:00）</b>開放、<b>縮景園最後入園 16:30</b>；<b>平安夜晚餐務必提早訂位</b>！</li>
+          </ul>
+        </div>
+
+        <!-- Local JSON Backup / Restore & Reset -->
+        <div class="card">
+          <div class="sec-title" style="margin:0 0 6px;">📦 資料備份與管理</div>
+          <div class="small-muted" style="margin-bottom:8px;">
+            可隨時將所有記帳、餐廳、JR 時刻、清單、筆記與大字卡打包成 JSON 檔保存，或從備份檔一鍵還原。
+          </div>
+          <div class="exp-actions" style="margin-top:0;">
+            <button id="exportJsonBtn" type="button" class="ghost-btn">💾 匯出完整備份 (JSON)</button>
+            <button id="importJsonBtn" type="button" class="ghost-btn">📂 匯入還原備份</button>
+            <input id="importJsonFile" type="file" accept="application/json,.json" style="display:none;" />
+          </div>
+          <div style="text-align:center;margin-top:12px;">
+            <button id="resetBtn" type="button" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有本機資料</button>
           </div>
         </div>
-        <div class="small-muted" style="margin-top:8px;">
-          • 09:30 前登島最美！渡輪可直接刷交通 IC 卡（票價 ¥200＋宮島訪問稅 ¥100）。
-        </div>
-      </div>
-
-      <!-- Food & Shopping Spots -->
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">🍽️ 廣島燒＆重點商場快速導航</div>
-        <div class="map-chips" style="margin-top:0;">
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=お好み村+広島">📍 お好み村（2F-4F）</a>
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=ひろしまお好み物語+駅前ひろば">📍 站前廣場 6F（電光石火）</a>
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=ekie+広島">📍 ekie 廣島（1F廣島燒/2F寶可夢）</a>
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=minamoa+広島">📍 minamoa（UA/UR）</a>
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=イオンモール広島府中">📍 AEON MALL 廣島府中</a>
-          <a class="map-chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=三井アウトレットパーク+倉敷">📍 三井 Outlet 倉敷</a>
-        </div>
-      </div>
-
-      <!-- Key Reminders -->
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">⚠️ 各景點防雷提醒</div>
-        <ul class="info-list">
-          <li><b>12/19 廣島和平紀念資料館</b>：冬季 <b>16:30–17:30 為完全預約制</b>，白天排隊人潮多，強烈建議先買 WEB 票。</li>
-          <li><b>12/20 尾道千光寺纜車</b>：12/7–25 運休，出尾道站直接搭計程車上山頂（約 10 分）一路走下山最輕鬆。</li>
-          <li><b>12/21 秋芳洞</b>：週一 08:45 巴士不開，搭 <b>10:05</b> 防長巴士進秋芳洞（洞內恆溫 17°C）；回程 <b>14:24</b> 中國 JR 巴士「秋吉線」直達山口市（JR Pass 免費）。</li>
-          <li><b>12/22 倉敷</b>：大原美術館冬季 <b>14:30 最終入館</b>（週二正常開館）；倉敷川遊船當日券 09:00 開賣建議先預約。</li>
-          <li><b>12/24 岩國＆平安夜</b>：岩國城纜車週四正常開放；廣島城天守閣已閉館，僅外觀與<b>二之丸（最後入館 16:00）</b>開放、<b>縮景園最後入園 16:30</b>；<b>平安夜晚餐務必提早訂位</b>！</li>
-        </ul>
-      </div>
+      </section>
     </main>
 
-    <!-- View 7: Flexible Checklists -->
-    <main id="view-checklist" class="view">
-      <div class="card">
-        <div class="sec-title" style="margin:0 0 8px;">➕ 新增自訂清單分類</div>
-        <div class="form-row-amt" style="margin-bottom:0;">
-          <input id="newClTitle" class="jr-input" type="text" placeholder="分類名稱（例：藥妝必買、伴手禮名單）" />
-          <select id="newClIcon" class="jr-select">
-            <option value="🛍️">🛍️ 購物</option>
-            <option value="🎁">🎁 伴手禮</option>
-            <option value="🎟️">🎟️ 預訂</option>
-            <option value="🧳">🧳 打包</option>
-            <option value="📸">📸 必拍</option>
-            <option value="📄">📄 文件</option>
-            <option value="✅">✅ 其他</option>
-          </select>
-        </div>
-        <button id="addClGroupBtn" type="button" class="primary-btn" style="margin-top:8px;">建立新清單分類</button>
-      </div>
-
-      <div id="checklistsContainer"></div>
-
-      <div style="text-align:center;margin-top:8px;">
-        <button id="resetBtn" class="preset-btn" style="color:var(--accent);border-color:color-mix(in srgb, var(--accent) 30%, transparent);">重置所有清單、記帳、餐廳與時刻紀錄</button>
-      </div>
-    </main>
-
-    <!-- Bottom Navigation (7 Tabs) -->
+    <!-- Bottom Navigation (5 Ergonomic Tabs) -->
     <nav class="bottom-nav" aria-label="主導覽列">
-      <button class="nav-btn active" data-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
-      <button class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR</button>
-      <button class="nav-btn" data-tab="restaurants"><span class="nav-ic">🍽️</span>餐廳</button>
-      <button class="nav-btn" data-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
-      <button class="nav-btn" data-tab="weather"><span class="nav-ic">🌤️</span>天氣</button>
-      <button class="nav-btn" data-tab="info"><span class="nav-ic">ℹ️</span>攻略</button>
-      <button class="nav-btn" data-tab="checklist"><span class="nav-ic">✅</span>清單</button>
+      <button type="button" class="nav-btn active" data-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
+      <button type="button" class="nav-btn" data-tab="jr"><span class="nav-ic">🚅</span>JR</button>
+      <button type="button" class="nav-btn" data-tab="restaurants"><span class="nav-ic">🍽️</span>餐廳</button>
+      <button type="button" class="nav-btn" data-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
+      <button type="button" class="nav-btn" data-tab="more"><span class="nav-ic">🧭</span>更多</button>
     </nav>
   </div>
 
@@ -1631,7 +552,7 @@
     <div class="modal-box">
       <div class="modal-head">
         <span class="modal-title">☁️ Google 試算表雲端同步</span>
-        <button id="syncCloseBtn" class="icon-btn" aria-label="關閉">✕</button>
+        <button id="syncCloseBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
       </div>
       <div id="syncStatusBox" class="sync-status-box">尚未連線雲端試算表（目前僅存於本機瀏覽器）。</div>
       <div style="margin-bottom:8px;">
@@ -1642,7 +563,7 @@
         <label class="jr-field-lbl">專屬通關密碼（需與 Code.gs 內的 SECRET_PIN 一致）</label>
         <input id="syncPinInput" class="jr-input" type="password" placeholder="例：hiroshima1219" />
       </div>
-      <button id="syncSavePullBtn" class="primary-btn" style="margin-top:0;">儲存並從雲端同步最新資料</button>
+      <button id="syncSavePullBtn" type="button" class="primary-btn" style="margin-top:0;">儲存並從雲端同步最新資料</button>
       <div class="exp-actions">
         <button id="syncPushAllBtn" type="button" class="ghost-btn">⬆️ 上傳本機資料覆蓋雲端</button>
         <button id="syncShareBtn" type="button" class="ghost-btn">🔗 複製免打字設定連結</button>
@@ -1651,9 +572,25 @@
         <button id="syncDisconnectBtn" type="button" class="preset-btn" style="color:var(--accent);display:none;">中斷雲端同步（改回純本機）</button>
       </div>
       <div class="small-muted" style="margin-top:10px;line-height:1.5;">
-        💡 <b>首次設定建議</b>：若目前手機已經填了部分 JR 班次或記帳，連線後可按「⬆️ 上傳本機資料覆蓋雲端」；之後新增花費或修改班次都會自動即時同步到你的 Google 試算表！<br/>
-        🔗 按「複製免打字設定連結」私訊傳給自己另一台手機或旅伴，點開即可 1 秒完成連線（請勿公開張貼此連結）。
+        💡 <b>雙人防覆蓋合併</b>：修改不同日期或不同項目時，系統會自動依項目時間戳合併，不會互相覆蓋。<br/>
+        🔗 按「複製免打字設定連結」私訊傳給另一台手機或旅伴，點開即可 1 秒連線（請勿公開張貼）。
       </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Japanese Point-and-Show Overlay -->
+  <div id="jpFullOverlay" class="jp-full-overlay" role="dialog" aria-modal="true">
+    <div class="jp-full-top">
+      <span id="jpFullCat" class="badge badge-navy">🗣️ 大字卡</span>
+      <button id="jpFullCloseBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+    </div>
+    <div class="jp-full-body">
+      <div id="jpFullText" class="jp-full-jp"></div>
+      <div id="jpFullSub" class="jp-full-sub"></div>
+    </div>
+    <div class="jp-full-actions">
+      <a id="jpFullHotelMap" class="map-chip hotel-chip" style="display:none;font-size:14px;padding:9px 16px;" target="_blank" rel="noopener" href="https://maps.app.goo.gl/rV92MtWXmrtdjSRH8">📍 開啟飯店 Google Maps ↗</a>
+      <button id="jpFullDoneBtn" type="button" class="ghost-btn" style="max-width:200px;">關閉大字卡</button>
     </div>
   </div>
 
@@ -1666,1981 +603,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script>
-    const HOTEL_MAP_URL = "https://maps.app.goo.gl/rV92MtWXmrtdjSRH8";
-
-    const DAYS = [
-      {
-        id: "2026-12-19",
-        date: "12/19",
-        dow: "六",
-        fullDate: "2026/12/19 (Saturday)",
-        passTag: "不用Pass",
-        isPass: false,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "廣島市區", lat: 34.3853, lon: 132.4553 },
-        theme: "抵達廣島・和平公園＆聖誕市集",
-        flight: {
-          code: "CI112",
-          label: "🛫 去程華航 CI112（07:10 TPE T2 → 10:25 HIJ）",
-          fr24: "https://www.flightradar24.com/data/flights/ci112",
-          fa: "https://www.flightaware.com/live/flight/CAL112",
-          google: "https://www.google.com/search?q=CI112+flight+status"
-        },
-        photos: [
-          { url: "https://www.japan-guide.com/g21/3400_03.jpg", caption: "原爆圓頂屋・廣島和平公園", emoji: "🕊️" },
-          { url: "https://joyinhiroshima.com/uploads/2021/04/image6-10-1100x825.jpg", caption: "お好み村 廣島燒一條街", emoji: "🥞" }
-        ],
-        tip: "💡 廣島和平紀念資料館冬季 16:30-17:30 為完全預約制，建議提前買好 WEB 票；廣島站換 JR Pass 記得帶護照（官網購票須帶原實體信用卡）。",
-        morningTransit: "CI112 07:10 TPE T2 → 10:25 HIJ；廣島機場 2 號乘車處搭利木津巴士往廣島站新幹線口（約 45-50 分，¥1,500，免預約）",
-        morningPlan: "廣島站兌換 5 日 JR Pass 並預約新幹線指定席，前往飯店寄放行李",
-        lunch: "廣島站周邊（ekie / minamoa）",
-        afternoonTransit: "廣島站 2F 搭廣島電鐵路面電車至「原爆ドーム前」",
-        afternoonPlan: "原子彈爆炸圓頂屋、廣島和平紀念公園與資料館；傍晚逛廣島城門公園（Hiroshima Gate Park）「廣島聖誕市集 2026」（12/19 免費入場）",
-        dinner: "廣島本通商店街吃廣島燒（推薦：お好み村 2F-4F）",
-        eveningTransit: "步行／廣島電鐵返回廣島站",
-        eveningPlan: "欣賞和平大道免費「廣島夢幻燈光秀」（17:30-22:30）或逛飯店樓下 minamoa / ekie",
-        maps: ["廣島站", "原爆圓頂屋", "廣島和平紀念資料館", "ひろしまゲートパーク", "お好み村 廣島"],
-        links: [
-          { label: "🚌 廣島機場利木津巴士（繁中官網）", url: "https://www.hij.airport.jp/tw/" },
-          { label: "🕊️ 和平紀念資料館（WEB購票）", url: "https://hpmmuseum.jp/" },
-          { label: "🎄 廣島夢幻燈光秀官網", url: "https://www.dreamination.com/" }
-        ]
-      },
-      {
-        id: "2026-12-20",
-        date: "12/20",
-        dow: "日",
-        fullDate: "2026/12/20 (Sunday)",
-        passTag: "Pass D1",
-        isPass: true,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "尾道・鞆之浦", lat: 34.4089, lon: 133.2050 },
-        theme: "尾道山城 ＋ 福山鞆之浦夕陽",
-        photos: [
-          { url: "https://cdn.jeepe.jp/uploads/public_image/image/6371/normal_6e0d866a-7ab2-4041-b592-543333e25ffc.jpg", caption: "尾道・千光寺山城海景", emoji: "⛰️" },
-          { url: "https://images.selfguidejapan.com/hero/se/SE003", caption: "鞆之浦・常夜燈夕陽", emoji: "🌅" }
-        ],
-        tip: "💡 12/7-25 尾道千光寺纜車運休，直接於尾道站搭計程車上山頂（約10分）一路下坡最省力；週日太田家住宅與多數尾道拉麵店皆有營業！",
-        morningTransit: "廣島站搭山陽新幹線至福山（約 23-25 分）→ 轉 JR 山陽本線至尾道（約 20 分）；尾道站搭計程車上千光寺山頂（約 10 分）",
-        morningPlan: "千光寺公園頂上展望台 PEAK → 步行下山經文學小路、千光寺、貓之細道、尾道本通商店街",
-        lunch: "尾道拉麵（週日名店多有營業）",
-        afternoonTransit: "約 13:00 由尾道搭 JR 山陽本線回福山站（約 20 分）→ 福山站南口 5 號乘車處搭鞆鐵巴士至鞆之浦／鞆港（約 30 分，¥580-620）",
-        afternoonPlan: "鞆之浦港町散策：福禪寺對潮樓（09:00-17:00）、太田家住宅（10:00-17:00，週日開放）、常夜燈與海景咖啡欣賞瀨戶內海夕陽",
-        dinner: "福山站或廣島站周邊餐廳（例：站前廣場 6F／ekie 廣島燒）",
-        eveningTransit: "約 17:00 搭巴士回福山站 → 搭山陽新幹線返回廣島站（約 23 分）",
-        eveningPlan: "返回飯店休息／逛廣島站 minamoa 或 ekie",
-        maps: ["尾道站", "千光寺頂上展望台 PEAK", "貓之細道 尾道", "福禪寺 對潮樓", "鞆之浦 常夜燈"],
-        links: [
-          { label: "🚌 鞆鐵巴士時刻表（福山↔鞆港）", url: "https://www.tomotetsu.co.jp/" },
-          { label: "🏮 鞆之浦觀光資訊（對潮樓／太田家）", url: "https://tomonoura.life/" },
-          { label: "⛰️ 尾道千光寺纜車官網（運休公告）", url: "https://mt-senkoji-rw.jp/" }
-        ]
-      },
-      {
-        id: "2026-12-21",
-        date: "12/21",
-        dow: "一",
-        fullDate: "2026/12/21 (Monday)",
-        passTag: "Pass D2",
-        isPass: true,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "山口・秋芳洞", lat: 34.1785, lon: 131.4737 },
-        theme: "秋芳洞 ＋ 山口市深度一日遊",
-        photos: [
-          { url: "https://discover-chushi-japan.com/wp-content/uploads/2024/05/%E7%A7%8B%E8%8A%B3%E6%B4%9E%E5%A4%A7-1400x720.jpg", caption: "秋芳洞・日本最大鐘乳洞", emoji: "🪨" },
-          { url: "https://www.visit-jy.com/media/cache/original/tourism_information/spot_images/35203aa0000003833_550448a81f22cafb100dbbb27646d448c49fa7cc.jpeg", caption: "國寶 瑠璃光寺五重塔", emoji: "🏯" }
-        ],
-        tip: "💡 週一 08:45 巴士不開！搭 09:05-09:20 新幹線剛好接 10:05 防長巴士（IC卡 ¥1,170），回程搭 14:24 中國 JR 巴士直達山口市（JR Pass 免費）。",
-        morningTransit: "廣島站搭山陽新幹線（建議 09:05-09:20 發）至新山口站（約 31-35 分）→ 北口 2 號乘車處搭 10:05 防長巴士至秋芳洞（10:40 到，¥1,170）",
-        morningPlan: "秋芳洞（全年無休，12 月 08:30-16:30 入洞，洞內恆溫 17°C）＆搭電梯上秋吉台展望台",
-        lunch: "秋芳洞商店街用餐（14:15 前回到巴士站）",
-        afternoonTransit: "14:24 秋芳洞搭中國 JR 巴士「秋吉線」直達縣廳前／湯田溫泉（約 15:09 湯田溫泉、15:18 縣廳前，Pass 免費）",
-        afternoonPlan: "常榮寺雪舟庭（16:30 閉園）→ 瑠璃光寺五重塔（大修完工，賞日景＋日落點燈至 22:00）→ 傍晚至湯田溫泉泡免費足湯、找白狐雕像",
-        dinner: "湯田溫泉周邊吃山口名物「瓦片蕎麥麵」",
-        eveningTransit: "JR 山口線／巴士回新山口站 → 搭山陽新幹線返回廣島站（約 31-35 分）",
-        eveningPlan: "返回飯店休息",
-        maps: ["新山口站", "秋芳洞", "常榮寺 雪舟庭", "瑠璃光寺 五重塔", "湯田溫泉 足湯"],
-        links: [
-          { label: "🚌 防長巴士時刻表（新山口↔秋芳洞）", url: "https://www.bochobus.co.jp/" },
-          { label: "🚌 中國JR巴士（秋芳洞↔山口秋吉線）", url: "https://www.chugoku-jrbus.co.jp/" },
-          { label: "🪨 秋芳洞・秋吉台官方觀光網", url: "https://karusuto.com/" }
-        ]
-      },
-      {
-        id: "2026-12-22",
-        date: "12/22",
-        dow: "二",
-        fullDate: "2026/12/22 (Tuesday)",
-        passTag: "Pass D3",
-        isPass: true,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "倉敷", lat: 34.5850, lon: 133.7720 },
-        theme: "倉敷美觀地區 ＋ 三井 Outlet",
-        photos: [
-          { url: "https://www.japan-guide.com/g19/5751_01.jpg", caption: "倉敷美觀地區・白壁運河", emoji: "🛶" },
-          { url: "https://place.matcha-jp.com/resize/1280x2000/2024/02/19-18-01-37-1001917491399653a9fe66550faa7442c7a7.webp?w=656", caption: "倉敷川夜間點燈氛圍", emoji: "✨" }
-        ],
-        tip: "💡 週二大原美術館（冬季 14:30 最後入館）與倉敷川遊船皆正常營業！避開平安夜人潮更悠閒，遊船當日券 09:00 開賣建議提前預約。",
-        morningTransit: "廣島站搭山陽新幹線至岡山（約 35-40 分）→ 轉 JR 山陽本線至倉敷站（約 17 分）步行 10 分",
-        morningPlan: "倉敷美觀地區（白壁運河、倉敷川遊船、牛仔布小店）、大原美術館（冬季 09:00-15:00，務必 14:30 前入館）",
-        lunch: "倉敷美觀地區町家餐廳／咖啡館",
-        afternoonTransit: "步行至倉敷站北口（約 10 分）",
-        afternoonPlan: "倉敷美觀地區慢晃補逛 → 三井 OUTLET PARK 倉敷購物（10:00-20:00：BEAMS、UNITED ARROWS、NIKE、mont-bell、COACH 等，旁連通 Ario 倉敷）",
-        dinner: "倉敷或廣島站周邊餐廳",
-        eveningTransit: "倉敷搭 JR 轉新幹線返回廣島站",
-        eveningPlan: "返回飯店休息／整理戰利品",
-        maps: ["倉敷美觀地區", "大原美術館", "倉敷館觀光案內所", "三井アウトレットパーク 倉敷"],
-        links: [
-          { label: "🛶 倉敷觀光網（倉敷川遊船預約）", url: "https://www.kurashiki-tabi.jp/" },
-          { label: "🎨 大原美術館官方網站", url: "https://www.ohara.or.jp/" },
-          { label: "🛍️ 三井 OUTLET PARK 倉敷", url: "https://mitsui-shopping-park.com/mop/kurashiki/" }
-        ]
-      },
-      {
-        id: "2026-12-23",
-        date: "12/23",
-        dow: "三",
-        fullDate: "2026/12/23 (Wednesday)",
-        passTag: "Pass D4",
-        isPass: true,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "吳市", lat: 34.2492, lon: 132.5656 },
-        theme: "吳市軍港 ＋ AEON MALL 廣島府中",
-        photos: [
-          { url: "https://static.gltjp.com/glt/data/directory/13000/12506/20220109_114250_94b09204_w1920.webp", caption: "吳市・鐵鯨館退役潛艦", emoji: "🚢" },
-          { url: "https://www.princehotels.com/hiroshima/wp-content/uploads/sites/19/2019/07/tetsu-no-kujira-kan-grand-prince-hotel-hiroshima.jpg", caption: "海上自衛隊吳史料館", emoji: "⚓" }
-        ],
-        tip: "💡 大和博物館已於 2026/4 重新開幕（可預買 Webket 線上票省排隊）；吳灣艦船巡遊白天班次免預約。AEON 必逛 3COINS 全國最大旗艦店、Workman、Standard Products！",
-        morningTransit: "廣島站搭 JR 吳線快速「安芸路ライナー」至吳站（約 32 分，Pass 免費）",
-        morningPlan: "大和博物館（2026/4 全新重新開幕，09:00-18:00）、海上自衛隊吳史料館（免費進退役潛艦，10:00-18:00）、吳灣艦船巡遊（約 35 分）",
-        lunch: "吳市名物「海自咖哩」（視時間搭巴士順訪 Alley 烏小島公園看潛艦）",
-        afternoonTransit: "約 15:00 搭 JR 吳線回廣島站 → 轉 JR 山陽本線 1 站至「天神川站」（約 3 分，Pass 免費）步行 5 分",
-        afternoonPlan: "AEON MALL 廣島府中（中四國最大室內 Mall：3COINS +plus 旗艦店、#ワークマン女子、Standard Products、UA green label、URBAN RESEARCH DOORS、無印/UQ/GU、超大超市）",
-        dinner: "AEON MALL 廣島府中美食街／餐廳",
-        eveningTransit: "天神川站搭 JR 山陽本線 1 站返回廣島站（或搭接駁巴士）",
-        eveningPlan: "超市採買／回飯店整理戰利品",
-        maps: ["大和博物館 吳市", "海上自衛隊吳史料館 鐵鯨館", "吳中央棧橋", "アレイからすこじま", "イオンモール広島府中"],
-        links: [
-          { label: "🚢 大和博物館官網（線上購票）", url: "https://yamato-museum.com/" },
-          { label: "⚓ 鐵鯨館（海上自衛隊吳史料館）", url: "https://www.jmsdf-kure-museum.go.jp/" },
-          { label: "🛍️ AEON MALL 廣島府中官網", url: "https://hiroshimafuchu-aeonmall.com/" }
-        ]
-      },
-      {
-        id: "2026-12-24",
-        date: "12/24",
-        dow: "四",
-        fullDate: "2026/12/24 (Thursday)",
-        passTag: "Pass D5",
-        isPass: true,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "岩國・廣島", lat: 34.1670, lon: 132.1780 },
-        theme: "岩國錦帶橋 ＋ 縮景園＆廣島平安夜",
-        photos: [
-          { url: "https://www.japan-guide.com/g17/6177_01.jpg", caption: "岩國・日本三大名橋 錦帶橋", emoji: "🌉" },
-          { url: "https://www.japan-guide.com/g21/3403_02.jpg", caption: "廣島・縮景園庭園", emoji: "🌿" }
-        ],
-        tip: "🎄 12/24 平安夜！岩國城纜車週四正常開放，搭 14:20 前こだま返廣島從容逛廣島城二之丸(16:00)與縮景園(16:30)；今晚平安夜晚餐務必提早訂位，還可順逛聖誕市集與和平大道燈光秀！",
-        morningTransit: "廣島站搭山陽新幹線こだま至新岩國（約 13-14 分）→ 轉岩國巴士至錦帶橋（約 15 分）",
-        morningPlan: "錦帶橋（建議買入橋＋纜車＋天守套票）、吉香公園、搭纜車登岩國城天守（週四正常開放）",
-        lunch: "岩國壽司、橋畔特色霜淇淋",
-        afternoonTransit: "巴士回新岩國站 → 搭新幹線こだま返回廣島站（約 14 分，約 13:35-14:35 抵廣島）→ 步行 15 分或路面電車往縮景園／廣島城 → 傍晚往本通",
-        afternoonPlan: "縮景園（09:00-17:00，最後入園 16:30）＆廣島城外觀與二之丸（最後入館 16:00）→ 傍晚悠閒逛本通商店街、袋町獨立咖啡館與選物店、廣島 PARCO（BEAMS/SHIPS 等）",
-        dinner: "廣島市區平安夜餐廳（推薦提早訂位：かき船 かなわ／MABUI／酔心本店）",
-        eveningTransit: "廣島電鐵或步行回廣島站",
-        eveningPlan: "和平大道免費「廣島夢幻燈光秀」＆廣島城門公園聖誕市集（12/24 營業 11:00-21:00）感受平安夜氣氛",
-        maps: ["錦帶橋", "岩國城", "縮景園", "廣島城 二之丸", "廣島PARCO", "ひろしまゲートパーク"],
-        links: [
-          { label: "🚌 岩國巴士時刻表（新岩國↔錦帶橋）", url: "https://www.iwakuni-bus.com/" },
-          { label: "🏯 岩國觀光＆纜車官網", url: "https://kankou.iwakuni-city.net/" },
-          { label: "🌿 縮景園官方網站", url: "https://shukkeien.jp/" },
-          { label: "🏯 廣島城官方網站", url: "https://hiroshimacastle.jp/" }
-        ]
-      },
-      {
-        id: "2026-12-25",
-        date: "12/25",
-        dow: "五",
-        fullDate: "2026/12/25 (Friday)",
-        passTag: "不用Pass",
-        isPass: false,
-        stay: "廣島",
-        hasHotelLink: true,
-        loc: { name: "宮島", lat: 34.2960, lon: 132.3198 },
-        theme: "宮島超高大潮 ＋ 彌山夕陽一日遊",
-        photos: [
-          { url: "https://www.japan-guide.com/g23/3450_01.jpg", caption: "嚴島神社・大潮海上鳥居", emoji: "⛩️" },
-          { url: "https://images.squarespace-cdn.com/content/v1/64203d9600825f68e2488772/c4324aec-cd86-4c8f-9676-213506f63c76/Miyajima-island-japan-bronwyn-townsend-cover-8.jpg", caption: "宮島夕陽・退潮大鳥居", emoji: "🌇" }
-        ],
-        tip: "🌊 今日潮汐：10:46 超高大潮（366cm）拍海上大鳥居 → 16:46 退潮夕陽大鳥居！搭 JR 與渡輪直接刷交通 IC 卡即可。",
-        morningTransit: "廣島站搭 JR 山陽本線至宮島口（約 28 分，¥420）→ 步行 3 分轉 JR 西日本宮島渡輪（約 10 分，¥200＋訪問稅 ¥100）",
-        morningPlan: "09:30 前登島，趁 10:46 超高大潮（366cm）參拜海上嚴島神社、拍海上大鳥居",
-        lunch: "宮島表參道商店街（現烤廣島牡蠣、穴子飯、炸紅葉饅頭）",
-        afternoonTransit: "免費接駁車或步行經紅葉谷公園搭宮島纜車（往返 ¥2,000）",
-        afternoonPlan: "登獅子岩展望台、視體力健行登彌山頂；約 16:15 下山欣賞 16:46 退潮夕陽大鳥居",
-        dinner: "廣島站 minamoa / ekie 餐廳",
-        eveningTransit: "JR 宮島渡輪回宮島口 → JR 山陽本線返回廣島站",
-        eveningPlan: "廣島站 minamoa / ekie 最後伴手禮採買與打包",
-        maps: ["宮島口棧橋", "嚴島神社", "宮島表參道商店街", "宮島纜車 紅葉谷站", "獅子岩展望台"],
-        links: [
-          { label: "🌊 宮島觀光協會（潮汐表）", url: "https://www.miyajima.or.jp/" },
-          { label: "🚠 宮島纜車運轉狀態", url: "https://miyajima-ropeway.info/" },
-          { label: "⛴️ JR 西日本宮島渡輪時刻表", url: "https://jr-miyajimaferry.co.jp/" }
-        ]
-      },
-      {
-        id: "2026-12-26",
-        date: "12/26",
-        dow: "六",
-        fullDate: "2026/12/26 (Saturday)",
-        passTag: "返台",
-        isPass: false,
-        stay: "溫暖的家",
-        hasHotelLink: false,
-        loc: { name: "廣島機場", lat: 34.4361, lon: 132.9194 },
-        theme: "搭機返台（CI113 HIJ → TPE）",
-        flight: {
-          code: "CI113",
-          label: "🛬 回程華航 CI113（11:25 HIJ → 13:25 TPE T2）",
-          fr24: "https://www.flightradar24.com/data/flights/ci113",
-          fa: "https://www.flightaware.com/live/flight/CAL113",
-          google: "https://www.google.com/search?q=CI113+flight+status"
-        },
-        photos: [
-          { url: "https://joyinhiroshima.com/uploads/2021/10/IMG_9522_02.jpg", caption: "廣島市區美景回顧", emoji: "🏙️" },
-          { url: "https://gethiroshima.com/wp-content/uploads/2025/10/okonomiyaki.webp", caption: "難忘的廣島美食記憶", emoji: "✈️" }
-        ],
-        tip: "⚠️ 12/26 為日本年末年始連假首個週六，往機場利木津巴士（新幹線口 5 號乘車處）建議 08:15 前排隊候車，預留客滿等下一班與國際線報到緩衝。",
-        morningTransit: "08:15-08:30 退房，廣島站新幹線口 5 號乘車處搭利木津巴士往廣島機場（約 45-50 分，¥1,500）；CI113 11:25 HIJ → 13:25 TPE T2",
-        morningPlan: "約 09:20 抵達廣島機場辦理登機、免稅店採買，搭機返台",
-        lunch: "機上餐",
-        afternoonTransit: "",
-        afternoonPlan: "13:25 抵達桃園機場第二航廈，圓滿結束 8 天廣島冬旅！",
-        dinner: "",
-        eveningTransit: "",
-        eveningPlan: "",
-        maps: ["廣島站新幹線口", "廣島機場"],
-        links: [
-          { label: "🚌 廣島站→機場利木津巴士（繁中官網）", url: "https://www.hij.airport.jp/tw/" },
-          { label: "📡 CI113 即時航班（Flightradar24）", url: "https://www.flightradar24.com/data/flights/ci113" }
-        ]
-      }
-    ];
-
-    const JR_TRAINS = [
-      {
-        id: "jr1", dayId: "2026-12-20", date: "12/20 (日)", day: "Day 1", dir: "去程",
-        route: "廣島 → 福山", type: "のぞみ / さくら / ひかり",
-        window: "08:00–08:30", duration: "約23–25分", priority: "medium",
-        priorityLabel: "建議預訂",
-        note: "週日早上往尾道；優先選「さくら (2+2寬座)」，抵福山轉 JR 山陽本線至尾道 (20分)。"
-      },
-      {
-        id: "jr2", dayId: "2026-12-20", date: "12/20 (日)", day: "Day 1", dir: "回程",
-        route: "福山 → 廣島", type: "のぞみ / さくら / ひかり",
-        window: "17:40–18:50", duration: "約23–25分", priority: "high",
-        priorityLabel: "★ 強烈建議預訂",
-        note: "配合 16:48 或 17:43 由鞆港搭巴士返福山；週日傍晚尖峰人潮多建議先劃位。"
-      },
-      {
-        id: "jr3", dayId: "2026-12-21", date: "12/21 (一)", day: "Day 2", dir: "去程",
-        route: "廣島 → 新山口", type: "のぞみ / さくら / ひかり",
-        window: "09:05–09:20", duration: "約31–35分", priority: "high",
-        priorityLabel: "★ 強烈建議預訂",
-        note: "週一 08:45 巴士不開！搭此班剛好接新山口北口 2 號 10:05 防長巴士去秋芳洞（10:40 到）。"
-      },
-      {
-        id: "jr4", dayId: "2026-12-21", date: "12/21 (一)", day: "Day 2", dir: "回程",
-        route: "新山口 → 廣島", type: "のぞみ / さくら / ひかり / こだま",
-        window: "19:30–21:00", duration: "約31–35分", priority: "medium",
-        priorityLabel: "建議預訂",
-        note: "湯田溫泉晚餐後返廣島；平日晚間通勤潮，優先選さくら (2+2寬座) 或のぞみ。"
-      },
-      {
-        id: "jr7", dayId: "2026-12-22", date: "12/22 (二)", day: "Day 3", dir: "去程",
-        route: "廣島 → 岡山", type: "のぞみ / みずほ / さくら",
-        window: "08:00–09:00", duration: "約35–40分", priority: "high",
-        priorityLabel: "★ 強烈建議預訂",
-        note: "配合大原美術館冬季 14:30 最後入館＆倉敷川遊船；優先選みずほ/さくら享 2+2 大座位。"
-      },
-      {
-        id: "jr8", dayId: "2026-12-22", date: "12/22 (二)", day: "Day 3", dir: "回程",
-        route: "岡山 → 廣島", type: "のぞみ / みずほ / さくら",
-        window: "18:00–20:30", duration: "約35–40分", priority: "high",
-        priorityLabel: "★ 強烈建議預訂",
-        note: "週二避開平安夜尖峰更舒適！倉敷美觀地區＋三井 Outlet 結束後搭さくら/のぞみ返廣島。"
-      },
-      {
-        id: "jr5", dayId: "2026-12-24", date: "12/24 (四)", day: "Day 5", dir: "去程",
-        route: "廣島 → 新岩國", type: "こだま（僅こだま停靠）",
-        window: "08:00–09:00", duration: "約13–14分", priority: "flex",
-        priorityLabel: "可搭自由席（短程）",
-        note: "車程僅 14 分可省劃位額度；班次約 1 小時 1 班，務必查好時刻避免錯過。"
-      },
-      {
-        id: "jr6", dayId: "2026-12-24", date: "12/24 (四)", day: "Day 5", dir: "回程",
-        route: "新岩國 → 廣島", type: "こだま（僅こだま停靠）",
-        window: "13:20–14:30", duration: "約13–14分", priority: "flex",
-        priorityLabel: "可搭自由席（短程）",
-        note: "直接搭自由席保留彈性；搭 14:20 前班次即可從容接廣島城二之丸、縮景園與廣島平安夜！"
-      }
-    ];
-
-    const LOCAL_JR = [
-      { id: "lj1", dayId: "2026-12-20", date: "12/20 (日) D1", dir: "去程", line: "JR 山陽本線", seg: "福山 → 尾道", window: "待填（例 09:48–10:07）", duration: "約20分", note: "Pass 涵蓋，全自由席免預訂" },
-      { id: "lj2", dayId: "2026-12-20", date: "12/20 (日) D1", dir: "回程", line: "JR 山陽本線", seg: "尾道 → 福山", window: "待填（例 13:00–13:20）", duration: "約20分", note: "抵福山後轉南口 5 號鞆鐵巴士往鞆之浦" },
-      { id: "lj3", dayId: "2026-12-21", date: "12/21 (一) D2", dir: "回程", line: "JR 山口線", seg: "湯田溫泉／山口 → 新山口", window: "待填（晚餐後）", duration: "約20分", note: "Pass 免費（秋芳洞 14:24 有中國JR巴士直達山口市）" },
-      { id: "lj6", dayId: "2026-12-22", date: "12/22 (二) D3", dir: "去程", line: "JR 山陽本線", seg: "岡山 → 倉敷", window: "待填（轉乘）", duration: "約17分", note: "Pass 涵蓋，出站步行 10 分至美觀地區" },
-      { id: "lj7", dayId: "2026-12-22", date: "12/22 (二) D3", dir: "回程", line: "JR 山陽本線", seg: "倉敷 → 岡山", window: "待填（傍晚）", duration: "約17分", note: "Pass 涵蓋，抵岡山轉新幹線回廣島" },
-      { id: "lj4", dayId: "2026-12-23", date: "12/23 (三) D4", dir: "去程", line: "JR 吳線快速 安芸路ライナー", seg: "廣島 → 吳", window: "待填（早上）", duration: "約32分", note: "全自由席，Pass 免費" },
-      { id: "lj5", dayId: "2026-12-23", date: "12/23 (三) D4", dir: "回程", line: "JR 吳線 ＋ 山陽本線", seg: "吳 → 廣島 → 天神川", window: "待填（約15:00）", duration: "約35分", note: "天神川站步行 5 分即達 AEON MALL 廣島府中" },
-      { id: "lj8", dayId: "2026-12-25", date: "12/25 (五) 不用Pass", dir: "去程", line: "JR 山陽本線 ＋ 宮島渡輪", seg: "廣島 → 宮島口 → 宮島", window: "待填（09:30前登島）", duration: "約40分", note: "直接刷 Suica/ICOCA（含渡輪與訪問稅 ¥100）" },
-      { id: "lj9", dayId: "2026-12-25", date: "12/25 (五) 不用Pass", dir: "回程", line: "宮島渡輪 ＋ JR 山陽本線", seg: "宮島 → 宮島口 → 廣島", window: "待填（17:15後）", duration: "約40分", note: "賞完 16:46 退潮夕陽大鳥居後返廣島站" }
-    ];
-
-    const CAT_ICONS = {
-      "餐飲": "🍜",
-      "交通": "🚆",
-      "購物": "🛍️",
-      "門票": "🎟️",
-      "住宿": "🏨",
-      "其他": "📦"
-    };
-
-    const DEFAULT_PRE = [
-      { id: "p1", text: "購買 JR 西日本「岡山＆廣島＆山口地區鐵路周遊券 (5日)」", done: false },
-      { id: "p2", text: "預約 6 段重點新幹線指定席（官網直購可提前 1 個月預約）", done: false },
-      { id: "p3", text: "預購 12/19 廣島和平紀念資料館 WEB 門票（避開排隊／16:30預約制）", done: false },
-      { id: "p4", text: "預約 12/22 倉敷川遊船船票＆ 12/24 廣島平安夜晚餐餐廳", done: false },
-      { id: "p5", text: "準備日本上網（eSIM / SIM 卡）＆ Visit Japan Web 填寫", done: false },
-      { id: "p6", text: "確認手機 Suica / ICOCA 餘額（搭廣電、巴士、宮島渡輪用）", done: false }
-    ];
-
-    const DEFAULT_PACK = [
-      { id: "k1", text: "護照（確認效期 6 個月以上）", done: false },
-      { id: "k2", text: "JR 官網刷卡用的「同一張實體信用卡」（現場領票必備！）", done: false },
-      { id: "k3", text: "日幣現金（お好み村老店、神社、公車、小吃攤備用）", done: false },
-      { id: "k4", text: "行動電源、充電線（冬天耗電快＋常查導航時刻）", done: false },
-      { id: "k5", text: "保暖防風外套、發熱衣、圍巾手套（海邊與山頂風大）", done: false },
-      { id: "k6", text: "好走防滑的步鞋（尾道下坡石階、宮島、秋芳洞微濕地面）", done: false },
-      { id: "k7", text: "折疊傘、保濕護唇膏／護手霜（日本冬季室內暖氣很乾）", done: false }
-    ];
-
-    const DEFAULT_CHECKLISTS = [
-      { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: DEFAULT_PRE },
-      { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: DEFAULT_PACK }
-    ];
-
-    const STORAGE_KEY = "hiroshima_2026_v2";
-    const SYNC_CFG_KEY = "hiroshima_2026_sync_cfg";
-
-    function loadSyncCfg() {
-      try {
-        const raw = localStorage.getItem(SYNC_CFG_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return { url: "", pin: "", lastSync: "" };
-    }
-    let syncCfg = loadSyncCfg();
-    let lastSyncTs = 0;
-    let syncTimer = null;
-    const openJrPanels = new Set();
-    const openLocalPanels = new Set();
-
-    function saveSyncCfg() {
-      try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); } catch (e) {}
-    }
-
-    function isSyncConfigured() {
-      return !!(syncCfg.url && syncCfg.url.startsWith("https://") && syncCfg.pin);
-    }
-
-    function setSyncUi(mode, msg) {
-      const btn = document.getElementById("syncBtn");
-      const box = document.getElementById("syncStatusBox");
-      const quickBtn = document.getElementById("expQuickSyncBtn");
-      const discBtn = document.getElementById("syncDisconnectBtn");
-      const configured = isSyncConfigured();
-      if (quickBtn) quickBtn.style.display = configured ? "inline-flex" : "none";
-      if (discBtn) discBtn.style.display = configured ? "inline-block" : "none";
-
-      btn.className = "sync-btn";
-      if (!configured) {
-        btn.textContent = "☁️";
-        box.textContent = "尚未連線雲端試算表（目前資料僅存於這台裝置的瀏覽器）。";
-        return;
-      }
-      if (mode === "syncing") {
-        btn.classList.add("syncing");
-        btn.textContent = "☁️…";
-        box.textContent = msg || "正在與 Google 試算表同步中...";
-      } else if (mode === "error") {
-        btn.classList.add("error");
-        btn.textContent = "☁️!";
-        box.textContent = msg || "同步失敗，請檢查網址、密碼或網路連線。";
-      } else {
-        btn.classList.add("synced");
-        btn.textContent = "☁️✓";
-        const ts = syncCfg.lastSync ? `（上次同步：${syncCfg.lastSync}）` : "";
-        box.textContent = (msg || "已連線 Google 試算表雲端同步 ✓") + ts;
-      }
-    }
-
-    function isTypingInside(containerId) {
-      const el = document.activeElement;
-      const box = document.getElementById(containerId);
-      if (!el || !box) return false;
-      const tag = (el.tagName || "").toUpperCase();
-      return (tag === "INPUT" || tag === "TEXTAREA") && box.contains(el);
-    }
-
-    function applyCloudData(data) {
-      if (!data) return;
-      if (Array.isArray(data.expenses)) state.expenses = data.expenses;
-      if (data.jr && typeof data.jr === "object" && !isTypingInside("jrList")) state.jr = data.jr;
-      if (data.localJr && typeof data.localJr === "object" && !isTypingInside("localJrList")) state.localJr = data.localJr;
-      if (Array.isArray(data.restaurants)) state.restaurants = data.restaurants;
-      if (data.dayNotes && typeof data.dayNotes === "object" && !isTypingInside("dayContent")) state.dayNotes = data.dayNotes;
-      if (data.dayLinks && typeof data.dayLinks === "object" && !isTypingInside("dayContent")) state.dayLinks = data.dayLinks;
-      if (Array.isArray(data.checklists) && data.checklists.length) {
-        state.checklists = data.checklists;
-      } else if (Array.isArray(data.pre) || Array.isArray(data.pack)) {
-        state.checklists = [
-          { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: Array.isArray(data.pre) ? data.pre : JSON.parse(JSON.stringify(DEFAULT_PRE)) },
-          { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: Array.isArray(data.pack) ? data.pack : JSON.parse(JSON.stringify(DEFAULT_PACK)) }
-        ];
-      }
-      if (typeof data.rate === "number" && data.rate > 0) {
-        state.rate = data.rate;
-        rateInput.value = data.rate;
-      }
-      saveState();
-      if (!isTypingInside("dayContent")) renderDayContent();
-      if (!isTypingInside("jrList") && !isTypingInside("localJrList")) renderJrList();
-      renderRestaurants();
-      renderExpenses();
-      if (!isTypingInside("checklistsContainer")) renderAllChecklists();
-    }
-
-    function nowTimeStr() {
-      const d = new Date();
-      return d.toTimeString().slice(0, 8);
-    }
-
-    async function cloudPull(silent) {
-      if (!isSyncConfigured()) return false;
-      setSyncUi("syncing");
-      try {
-        const sep = syncCfg.url.includes("?") ? "&" : "?";
-        const res = await fetch(`${syncCfg.url}${sep}pin=${encodeURIComponent(syncCfg.pin)}&_t=${Date.now()}`);
-        const json = await res.json();
-        if (!json.ok) {
-          const errMsg = json.error === "INVALID_PIN" ? "密碼錯誤（與 Code.gs 的 SECRET_PIN 不符）" : ("錯誤：" + json.error);
-          setSyncUi("error", errMsg);
-          if (!silent) showToast(errMsg);
-          return false;
-        }
-        applyCloudData(json.data);
-        syncCfg.lastSync = nowTimeStr();
-        lastSyncTs = Date.now();
-        saveSyncCfg();
-        setSyncUi("synced");
-        if (!silent) showToast("已同步最新雲端資料 ✓");
-        return true;
-      } catch (err) {
-        setSyncUi("error", "連線失敗：請確認 Apps Script 已部署為「所有人可存取」且網址正確。");
-        if (!silent) showToast("雲端同步失敗，請檢查設定");
-        return false;
-      }
-    }
-
-    async function cloudPost(payload, silent) {
-      if (!isSyncConfigured()) return false;
-      setSyncUi("syncing");
-      try {
-        const res = await fetch(syncCfg.url, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(Object.assign({ pin: syncCfg.pin, rate: state.rate }, payload))
-        });
-        const json = await res.json();
-        if (!json.ok) {
-          const errMsg = json.error === "INVALID_PIN" ? "密碼錯誤（請檢查設定）" : ("同步錯誤：" + json.error);
-          setSyncUi("error", errMsg);
-          if (!silent) showToast(errMsg);
-          return false;
-        }
-        if (json.data) {
-          if (payload.action === "add_expense" || payload.action === "delete_expense") {
-            if (Array.isArray(json.data.expenses)) {
-              state.expenses = json.data.expenses;
-              saveState();
-              renderExpenses();
-            }
-          } else if (payload.action === "push_all") {
-            applyCloudData(json.data);
-          }
-        }
-        syncCfg.lastSync = nowTimeStr();
-        lastSyncTs = Date.now();
-        saveSyncCfg();
-        setSyncUi("synced");
-        return true;
-      } catch (err) {
-        setSyncUi("error", "上傳失敗（已暫存於本機瀏覽器），稍後可重試同步。");
-        if (!silent) showToast("雲端上傳失敗，已暫存本機");
-        return false;
-      }
-    }
-
-    function flushStateSync() {
-      if (!isSyncConfigured()) return;
-      clearTimeout(syncTimer);
-      cloudPost({
-        action: "save_state",
-        jr: state.jr,
-        localJr: state.localJr,
-        restaurants: state.restaurants,
-        dayNotes: state.dayNotes,
-        dayLinks: state.dayLinks,
-        checklists: state.checklists,
-        rate: state.rate
-      }, true);
-    }
-
-    function scheduleStateSync() {
-      if (!isSyncConfigured()) return;
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(flushStateSync, 1500);
-    }
-
-    // Check #sync= auto-config hash on load
-    function checkSyncHash() {
-      const hash = window.location.hash || "";
-      if (!hash.startsWith("#sync=")) return false;
-      try {
-        const b64 = decodeURIComponent(hash.slice(6));
-        const decoded = JSON.parse(decodeURIComponent(escape(atob(b64))));
-        if (decoded && decoded.url && decoded.pin) {
-          syncCfg.url = String(decoded.url).trim();
-          syncCfg.pin = String(decoded.pin).trim();
-          saveSyncCfg();
-          history.replaceState(null, "", window.location.pathname + window.location.search);
-          showToast("已自動套用雲端同步設定 ✓");
-          return true;
-        }
-      } catch (e) {}
-      return false;
-    }
-
-    function defaultState() {
-      return {
-        theme: "light",
-        selectedDay: 0,
-        jr: {},
-        localJr: {},
-        restaurants: [],
-        restFilter: "全部",
-        dayNotes: {},
-        dayLinks: {},
-        expenses: [],
-        expFilter: "全部",
-        checklists: JSON.parse(JSON.stringify(DEFAULT_CHECKLISTS)),
-        rate: 0.215
-      };
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("hiroshima_2026_v1");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const merged = Object.assign(defaultState(), parsed);
-          if (!Array.isArray(parsed.checklists) && (Array.isArray(parsed.pre) || Array.isArray(parsed.pack))) {
-            merged.checklists = [
-              { id: "cl_pre", icon: "🎟️", title: "行前預訂與準備", items: Array.isArray(parsed.pre) ? parsed.pre : JSON.parse(JSON.stringify(DEFAULT_PRE)) },
-              { id: "cl_pack", icon: "🧳", title: "冬季打包清單", items: Array.isArray(parsed.pack) ? parsed.pack : JSON.parse(JSON.stringify(DEFAULT_PACK)) }
-            ];
-          }
-          return merged;
-        }
-      } catch (e) {}
-      return defaultState();
-    }
-
-    let state = loadState();
-    let selectedCat = "餐飲";
-
-    function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-
-    // Theme
-    function applyTheme() {
-      const isDark = state.theme === "dark";
-      document.body.classList.toggle("dark", isDark);
-      document.getElementById("themeBtn").textContent = isDark ? "☀️" : "🌙";
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", isDark ? "#12151C" : "#FAF7F2");
-    }
-    document.getElementById("themeBtn").addEventListener("click", () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      applyTheme();
-      saveState();
-    });
-
-    // Countdown
-    function renderCountdown() {
-      const now = new Date();
-      const start = new Date("2026-12-19T00:00:00+08:00");
-      const end = new Date("2026-12-26T23:59:59+08:00");
-      const pill = document.getElementById("countdownPill");
-      if (now < start) {
-        const diff = Math.ceil((start - now) / (1000 * 60 * 60 * 24));
-        pill.textContent = `倒數 ${diff} 天`;
-      } else if (now <= end) {
-        const dayNum = Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1;
-        pill.textContent = `Day ${dayNum}`;
-      } else {
-        pill.textContent = "美好回憶 ✨";
-      }
-    }
-
-    // Tabs
-    function switchTab(target) {
-      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
-      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + target));
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      if (target === "itinerary") renderDayContent();
-      if (target === "weather" && !weatherLoaded) loadAllWeather(false);
-      if ((target === "expenses" || target === "jr" || target === "restaurants") && isSyncConfigured() && Date.now() - lastSyncTs > 15000) {
-        cloudPull(true);
-      }
-    }
-    document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
-
-    // Cloud Sync Modal Controls
-    const syncModal = document.getElementById("syncModal");
-    const syncUrlInput = document.getElementById("syncUrlInput");
-    const syncPinInput = document.getElementById("syncPinInput");
-
-    document.getElementById("syncBtn").addEventListener("click", () => {
-      syncUrlInput.value = syncCfg.url || "";
-      syncPinInput.value = syncCfg.pin || "";
-      setSyncUi(isSyncConfigured() ? "synced" : "idle");
-      syncModal.classList.add("open");
-    });
-    document.getElementById("syncCloseBtn").addEventListener("click", () => syncModal.classList.remove("open"));
-    syncModal.addEventListener("click", e => { if (e.target === syncModal) syncModal.classList.remove("open"); });
-
-    document.getElementById("expQuickSyncBtn").addEventListener("click", () => cloudPull(false));
-
-    document.getElementById("syncSavePullBtn").addEventListener("click", async () => {
-      const url = syncUrlInput.value.trim();
-      const pin = syncPinInput.value.trim();
-      if (!url.startsWith("https://") || !pin) {
-        showToast("請輸入正確的 Apps Script 網址與密碼");
-        return;
-      }
-      syncCfg.url = url;
-      syncCfg.pin = pin;
-      saveSyncCfg();
-      const ok = await cloudPull(false);
-      if (ok) syncModal.classList.remove("open");
-    });
-
-    document.getElementById("syncPushAllBtn").addEventListener("click", async () => {
-      const url = syncUrlInput.value.trim();
-      const pin = syncPinInput.value.trim();
-      if (!url.startsWith("https://") || !pin) {
-        showToast("請先填寫 Apps Script 網址與密碼");
-        return;
-      }
-      if (!confirm("確定要把目前這台裝置的記帳、JR班次、筆記與清單上傳覆蓋到 Google 試算表嗎？")) return;
-      syncCfg.url = url;
-      syncCfg.pin = pin;
-      saveSyncCfg();
-      const ok = await cloudPost({
-        action: "push_all",
-        expenses: state.expenses,
-        jr: state.jr,
-        localJr: state.localJr,
-        restaurants: state.restaurants,
-        dayNotes: state.dayNotes,
-        dayLinks: state.dayLinks,
-        checklists: state.checklists,
-        rate: state.rate
-      }, false);
-      if (ok) {
-        showToast("已將本機資料全部上傳至試算表 ✓");
-        syncModal.classList.remove("open");
-      }
-    });
-
-    document.getElementById("syncShareBtn").addEventListener("click", () => {
-      const url = syncUrlInput.value.trim() || syncCfg.url;
-      const pin = syncPinInput.value.trim() || syncCfg.pin;
-      if (!url || !pin) {
-        showToast("請先填寫網址與密碼");
-        return;
-      }
-      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify({ url, pin }))));
-      const base = window.location.origin + window.location.pathname;
-      const shareUrl = `${base}#sync=${encodeURIComponent(b64)}`;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(shareUrl).then(() => showToast("已複製設定連結，私訊傳給手機或旅伴點開即可！"));
-      } else {
-        prompt("複製以下設定連結並私訊傳給另一台裝置：", shareUrl);
-      }
-    });
-
-    document.getElementById("syncDisconnectBtn").addEventListener("click", () => {
-      if (!confirm("確定要中斷這台裝置的雲端同步嗎？（試算表內的資料不會被刪除）")) return;
-      syncCfg = { url: "", pin: "", lastSync: "" };
-      saveSyncCfg();
-      syncUrlInput.value = "";
-      syncPinInput.value = "";
-      setSyncUi("idle");
-      showToast("已中斷雲端同步");
-    });
-
-    // Lightbox
-    const lightbox = document.getElementById("lightbox");
-    const lightboxImg = document.getElementById("lightboxImg");
-    const lightboxCap = document.getElementById("lightboxCap");
-    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
-
-    function openLightbox(url, cap) {
-      lightboxImg.src = url;
-      lightboxImg.alt = cap;
-      lightboxCap.textContent = cap;
-      lightbox.classList.add("open");
-    }
-
-    // Itinerary
-    function renderDayStrip() {
-      const strip = document.getElementById("dayStrip");
-      strip.innerHTML = DAYS.map((d, idx) => `
-        <button class="day-pill ${idx === state.selectedDay ? "active" : ""}" data-idx="${idx}" role="tab" aria-selected="${idx === state.selectedDay}">
-          <span class="dp-date">${d.date}</span>
-          <span class="dp-dow">週${d.dow}</span>
-          <span class="dp-tag ${d.isPass ? "" : "nopass"}">${d.passTag}</span>
-        </button>
-      `).join("");
-
-      strip.querySelectorAll(".day-pill").forEach(el => {
-        el.addEventListener("click", () => {
-          state.selectedDay = Number(el.dataset.idx);
-          saveState();
-          renderDayStrip();
-          renderDayContent();
-        });
-      });
-    }
-
-    function mapUrl(q) {
-      return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
-    }
-
-    function renderDayContent() {
-      const d = DAYS[state.selectedDay];
-      const container = document.getElementById("dayContent");
-      const savedNote = state.dayNotes[d.id] || "";
-
-      const stayBadge = d.hasHotelLink
-        ? `<a class="badge badge-glass-link" target="_blank" rel="noopener" href="${HOTEL_MAP_URL}">🏨 住宿導航 ↗</a>`
-        : `<span class="badge badge-glass">🏠 ${escapeHtml(d.stay)}</span>`;
-
-      const wBadge = weatherCache[d.id]
-        ? `<span class="badge badge-glass">${weatherCache[d.id].icon} ${escapeHtml(d.loc.name)} ${weatherCache[d.id].shortText}</span>`
-        : `<span class="badge badge-glass">🌇 12月日落約 17:05</span>`;
-
-      let html = `
-        <div class="card hero-card">
-          <div class="hero-day-label">DAY ${state.selectedDay + 1} ・ ${d.fullDate}</div>
-          <div class="hero-title">${escapeHtml(d.theme)}</div>
-          <div class="hero-badges">
-            <span class="badge badge-glass">🎫 ${escapeHtml(d.passTag)}</span>
-            ${stayBadge}
-            ${wBadge}
-          </div>
-          ${d.tip ? `<div class="alert-box">${escapeHtml(d.tip)}</div>` : ""}
-        </div>
-      `;
-
-      // Scenic Photos
-      if (d.photos && d.photos.length) {
-        html += `<div class="photo-grid">`;
-        d.photos.forEach((p, i) => {
-          html += `
-            <div class="photo-card" data-photo-idx="${i}">
-              <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.caption)}" loading="lazy" referrerpolicy="no-referrer" />
-              <div class="photo-caption">${escapeHtml(p.caption)}</div>
-            </div>
-          `;
-        });
-        html += `</div>`;
-      }
-
-      // Flight tracker bar on Day 1 & Day 8
-      if (d.flight) {
-        html += `
-          <div class="flight-banner">
-            <div class="flight-banner-head"><span>${escapeHtml(d.flight.label)}</span></div>
-            <div class="tracker-links">
-              <a class="tracker-btn" target="_blank" rel="noopener" href="${d.flight.fr24}">📡 Flightradar24</a>
-              <a class="tracker-btn" target="_blank" rel="noopener" href="${d.flight.fa}">✈️ FlightAware</a>
-              <a class="tracker-btn" target="_blank" rel="noopener" href="${d.flight.google}">🔍 Google 即時動態</a>
-            </div>
-          </div>
-        `;
-      }
-
-      // Daily JR Timetable Reference Card (shows confirmed/booked Shinkansen & Local JR times)
-      const dayShinkansen = JR_TRAINS.filter(t => t.dayId === d.id);
-      const dayLocals = LOCAL_JR.filter(l => l.dayId === d.id);
-      const refRows = [];
-      dayShinkansen.forEach(t => {
-        const rec = state.jr[t.id] || {};
-        const isConfirmed = !!(
-          (rec.window && rec.window.trim()) ||
-          (rec.type && rec.type.trim()) ||
-          (rec.seat && rec.seat.trim()) ||
-          rec.status === "已網路預訂" ||
-          rec.status === "已領取實體票"
-        );
-        const timeStr = (rec.window && rec.window.trim()) ? rec.window.trim() : t.window;
-        const trainStr = (rec.type && rec.type.trim()) ? rec.type.trim() : t.type;
-        const seatStr = (rec.seat && rec.seat.trim()) ? `・${rec.seat.trim()}` : "";
-        const statusTag = rec.status && rec.status !== "未預訂" ? rec.status : (isConfirmed ? "已填時刻" : "參考時段");
-        refRows.push({
-          confirmed: isConfirmed,
-          title: `🚄 ${t.dir}｜${t.route}`,
-          sub: `${trainStr}${seatStr}（${statusTag}）`,
-          time: timeStr
-        });
-      });
-      dayLocals.forEach(l => {
-        const rec = (state.localJr && state.localJr[l.id]) || {};
-        const hasCustom = !!((rec.window && rec.window.trim()) || (rec.line && rec.line.trim()));
-        if (!hasCustom && dayShinkansen.length > 0) return; // keep card concise unless user filled local time or day is local-only
-        const timeStr = (rec.window && rec.window.trim()) ? rec.window.trim() : l.window;
-        const lineStr = (rec.line && rec.line.trim()) ? rec.line.trim() : l.line;
-        const noteStr = (rec.note && rec.note.trim()) ? `・${rec.note.trim()}` : "";
-        refRows.push({
-          confirmed: hasCustom,
-          title: `🚃 ${l.dir}｜${l.seg}`,
-          sub: `${lineStr}${noteStr}${hasCustom ? "（已填時刻）" : "（自由席）"}`,
-          time: timeStr
-        });
-      });
-
-      if (refRows.length) {
-        const confirmedCnt = refRows.filter(r => r.confirmed).length;
-        html += `
-          <div class="jr-ref-card">
-            <div class="jr-ref-head">
-              <span class="jr-ref-title">🚅 今日 JR 時刻參照 ${confirmedCnt ? `（已確認 ${confirmedCnt} 段）` : ""}</span>
-              <button type="button" id="goJrTabBtn" class="jr-edit-toggle">編輯時刻 ↗</button>
-            </div>
-            ${refRows.map(r => `
-              <div class="jr-ref-row ${r.confirmed ? "confirmed" : ""}">
-                <div style="min-width:0;">
-                  <div style="font-weight:700;">${escapeHtml(r.title)}</div>
-                  <div class="jr-ref-sub">${escapeHtml(r.sub)}</div>
-                </div>
-                <div class="jr-ref-time">${r.confirmed ? "✅ " : "🕒 "}${escapeHtml(r.time)}</div>
-              </div>
-            `).join("")}
-          </div>
-        `;
-      }
-
-      // Morning
-      html += `
-        <div class="slot-card">
-          <div class="slot-head"><span class="slot-label">🌅 早上</span></div>
-          ${d.morningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.morningTransit)}</div>` : ""}
-          <p class="slot-body">${escapeHtml(d.morningPlan)}</p>
-        </div>
-      `;
-
-      // Helper for inline restaurants matched to this day & meal
-      const allDayRests = (state.restaurants || []).filter(r => r.day === d.date);
-      function renderMealRestsHtml(meals) {
-        const matched = allDayRests.filter(r => meals.includes(r.meal));
-        if (!matched.length) return "";
-        return `
-          <div class="rest-inline-list">
-            ${matched.map(r => {
-              const href = (r.url && r.url.trim()) ? r.url.trim() : mapUrl(r.name + " 日本");
-              const timeTag = r.time ? ` ${r.time}` : "";
-              const stTag = r.status === "已訂位" ? "✅已訂位" : r.status === "尚未訂位" ? "📝待訂位" : "🚶現場";
-              return `
-                <div class="rest-inline-item">
-                  <div style="min-width:0;">
-                    <div style="font-weight:700;">🍽️ ${escapeHtml(r.name)}<span class="small-muted">${escapeHtml(timeTag)}</span></div>
-                    ${r.note ? `<div class="small-muted">${escapeHtml(r.note)}</div>` : ""}
-                  </div>
-                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                    <span class="badge ${r.status === "已訂位" ? "badge-teal" : "badge-amber"}" style="font-size:10.5px;padding:2px 6px;">${stTag}</span>
-                    <a class="map-chip" style="padding:3px 8px;font-size:11px;" target="_blank" rel="noopener" href="${escapeHtml(href)}">導航 ↗</a>
-                  </div>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        `;
-      }
-
-      // Lunch
-      if (d.lunch || allDayRests.some(r => r.meal === "午餐" || r.meal === "早餐")) {
-        html += `
-          <div class="meal-card">
-            <div class="meal-icon">🍜</div>
-            <div style="flex:1;min-width:0;">
-              <div class="meal-title">午餐</div>
-              <div class="meal-text">${escapeHtml(d.lunch || "尚未安排")}</div>
-              ${renderMealRestsHtml(["早餐", "午餐"])}
-            </div>
-          </div>
-        `;
-      }
-
-      // Afternoon
-      if (d.afternoonTransit || d.afternoonPlan) {
-        html += `
-          <div class="slot-card">
-            <div class="slot-head"><span class="slot-label">☀️ 下午</span></div>
-            ${d.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.afternoonTransit)}</div>` : ""}
-            <p class="slot-body">${escapeHtml(d.afternoonPlan)}</p>
-            ${renderMealRestsHtml(["下午茶"])}
-          </div>
-        `;
-      }
-
-      // Dinner
-      if (d.dinner || allDayRests.some(r => r.meal === "晚餐" || r.meal === "宵夜")) {
-        html += `
-          <div class="meal-card">
-            <div class="meal-icon">🍻</div>
-            <div style="flex:1;min-width:0;">
-              <div class="meal-title">晚餐</div>
-              <div class="meal-text">${escapeHtml(d.dinner || "尚未安排")}</div>
-              ${renderMealRestsHtml(["晚餐", "宵夜"])}
-            </div>
-          </div>
-        `;
-      }
-
-      // Evening
-      if (d.eveningTransit || d.eveningPlan) {
-        html += `
-          <div class="slot-card">
-            <div class="slot-head"><span class="slot-label">🌙 晚上</span></div>
-            ${d.eveningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(d.eveningTransit)}</div>` : ""}
-            <p class="slot-body">${escapeHtml(d.eveningPlan)}</p>
-          </div>
-        `;
-      }
-
-      // Quick Maps (including Hotel link)
-      html += `
-        <div class="card">
-          <div style="font-size:13px;font-weight:800;margin-bottom:4px;">📍 本日景點＆飯店一鍵導航</div>
-          <div class="map-chips">
-            <a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${HOTEL_MAP_URL}">🏨 回飯店 (Maps)</a>
-            ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
-          </div>
-        </div>
-      `;
-
-      // Useful Links (Curated + Custom)
-      const customLinks = (state.dayLinks && state.dayLinks[d.id]) ? state.dayLinks[d.id] : [];
-      html += `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-            <span style="font-size:13px;font-weight:800;">🔗 本日實用連結（時刻表／訂票／官網）</span>
-            <button type="button" id="dayLinkToggleBtn" class="jr-edit-toggle">➕ 新增連結</button>
-          </div>
-          <div class="map-chips">
-            ${(d.links || []).map(lk => `<a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(lk.url)}">${escapeHtml(lk.label)} ↗</a>`).join("")}
-            ${customLinks.map((lk, ci) => `
-              <span class="map-chip link-chip" style="padding-right:6px;">
-                <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">🔗 ${escapeHtml(lk.label)} ↗</a>
-                <button type="button" class="link-del" data-del-link="${ci}" title="刪除" aria-label="刪除">✕</button>
-              </span>
-            `).join("")}
-          </div>
-          <div id="dayLinkPanel" class="link-add-panel">
-            <div style="margin-bottom:6px;">
-              <input id="customLinkLabel" class="jr-input" type="text" placeholder="連結名稱（例：尾道拉麵 Tabelog、餐廳訂位）" />
-            </div>
-            <div class="add-row" style="margin-top:0;">
-              <input id="customLinkUrl" class="jr-input" type="url" placeholder="貼上網址 https://..." />
-              <button type="button" id="customLinkAddBtn" class="add-btn">加入</button>
-            </div>
-          </div>
-        </div>
-      `;
-
-      // Personal note
-      html += `
-        <div class="card note-box">
-          <div style="font-size:13px;font-weight:800;">📝 今日隨手筆記（自動存在手機）</div>
-          <textarea id="dayNoteInput" placeholder="可記錄餐廳口袋名單、購物備忘或集合時間...">${escapeHtml(savedNote)}</textarea>
-        </div>
-      `;
-
-      container.innerHTML = html;
-
-      // Bind go to JR Timetable tab button
-      const goJrBtn = document.getElementById("goJrTabBtn");
-      if (goJrBtn) {
-        goJrBtn.addEventListener("click", () => switchTab("jr"));
-      }
-
-      // Bind photo lightbox + graceful fallback
-      container.querySelectorAll(".photo-card").forEach(card => {
-        const idx = Number(card.dataset.photoIdx);
-        const p = d.photos[idx];
-        const img = card.querySelector("img");
-        img.addEventListener("error", () => {
-          card.innerHTML = `<div class="photo-fallback"><span style="font-size:26px;">${p.emoji || "📷"}</span><span>${escapeHtml(p.caption)}</span></div>`;
-        });
-        card.addEventListener("click", () => {
-          if (card.querySelector("img")) openLightbox(p.url, p.caption);
-        });
-      });
-
-      const noteEl = document.getElementById("dayNoteInput");
-      if (noteEl) {
-        noteEl.addEventListener("input", () => {
-          state.dayNotes[d.id] = noteEl.value;
-          saveState();
-          scheduleStateSync();
-        });
-      }
-
-      // Bind custom daily links
-      const linkToggle = document.getElementById("dayLinkToggleBtn");
-      const linkPanel = document.getElementById("dayLinkPanel");
-      if (linkToggle && linkPanel) {
-        linkToggle.addEventListener("click", () => {
-          const isOpen = linkPanel.classList.toggle("open");
-          linkToggle.textContent = isOpen ? "收起" : "➕ 新增連結";
-        });
-      }
-      const addLinkBtn = document.getElementById("customLinkAddBtn");
-      if (addLinkBtn) {
-        addLinkBtn.addEventListener("click", () => {
-          const lbl = document.getElementById("customLinkLabel").value.trim();
-          let url = document.getElementById("customLinkUrl").value.trim();
-          if (!lbl || !url) { showToast("請輸入連結名稱與網址"); return; }
-          if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-          if (!state.dayLinks) state.dayLinks = {};
-          if (!state.dayLinks[d.id]) state.dayLinks[d.id] = [];
-          state.dayLinks[d.id].push({ label: lbl, url });
-          saveState();
-          scheduleStateSync();
-          renderDayContent();
-          showToast("已新增本日連結 ✓");
-        });
-      }
-      container.querySelectorAll("[data-del-link]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const idx = Number(btn.dataset.delLink);
-          if (state.dayLinks && state.dayLinks[d.id]) {
-            state.dayLinks[d.id].splice(idx, 1);
-            saveState();
-            scheduleStateSync();
-            renderDayContent();
-          }
-        });
-      });
-    }
-
-    // JR Trains
-    function updateJrProgress() {
-      const targetIds = JR_TRAINS.filter(t => t.priority !== "flex").map(t => t.id);
-      const bookedCount = targetIds.filter(id => {
-        const st = (state.jr[id] && state.jr[id].status) || "未預訂";
-        return st === "已網路預訂" || st === "已領取實體票";
-      }).length;
-      document.getElementById("jrProgressBadge").textContent = `${bookedCount} / ${targetIds.length} 建議段已劃`;
-      document.getElementById("jrProgressFill").style.width = `${Math.round((bookedCount / targetIds.length) * 100)}%`;
-    }
-
-    function renderJrList() {
-      const list = document.getElementById("jrList");
-      list.innerHTML = JR_TRAINS.map(t => {
-        const rec = state.jr[t.id] || { status: "未預訂", seat: "" };
-        const dispType = rec.type && rec.type.trim() ? rec.type : t.type;
-        const dispWindow = rec.window && rec.window.trim() ? rec.window : t.window;
-        const dispDuration = rec.duration && rec.duration.trim() ? rec.duration : t.duration;
-        const isEdited = !!(rec.type || rec.window || rec.duration);
-        const badgeCls = t.priority === "high" ? "badge-red" : t.priority === "medium" ? "badge-amber" : "badge-teal";
-        const selCls = rec.status === "已領取實體票" ? "status-done" : rec.status === "已網路預訂" ? "status-booked" : "";
-        return `
-          <div class="jr-card" data-jr-card="${t.id}">
-            <div class="jr-top">
-              <span class="badge badge-navy">${t.date}・${t.day}・${t.dir}</span>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span class="badge ${badgeCls}">${t.priorityLabel}</span>
-                <button type="button" class="jr-edit-toggle" data-jr-edit-btn="${t.id}">${openJrPanels.has(t.id) ? "完成" : "✏️ 改班次"}</button>
-              </div>
-            </div>
-            <div class="jr-route">${t.route}</div>
-            <div class="jr-meta">
-              <span data-disp-type="${t.id}">🚄 ${escapeHtml(dispType)}</span>
-              <span data-disp-window="${t.id}">🕒 ${escapeHtml(dispWindow)}</span>
-              <span data-disp-duration="${t.id}">⏱️ ${escapeHtml(dispDuration)}</span>
-            </div>
-            <div class="jr-note">${t.note}</div>
-            <div class="jr-controls">
-              <select class="jr-select ${selCls}" data-jr-status="${t.id}">
-                ${["未預訂", "已網路預訂", "已領取實體票", "改搭自由席"].map(opt =>
-                  `<option value="${opt}" ${rec.status === opt ? "selected" : ""}>${opt}</option>`
-                ).join("")}
-              </select>
-              <input class="jr-input" type="text" data-jr-seat="${t.id}" placeholder="車廂／座位 (例: 6號車 10E)" value="${escapeHtml(rec.seat || "")}" />
-            </div>
-            <div class="jr-edit-panel ${openJrPanels.has(t.id) ? "open" : ""}" data-jr-panel="${t.id}">
-              <div style="margin-bottom:7px;">
-                <label class="jr-field-lbl">🚄 車種／實際班次</label>
-                <input class="jr-input" type="text" data-jr-field="type" data-jr-id="${t.id}" placeholder="${escapeHtml(t.type)}" value="${escapeHtml(rec.type || "")}" />
-              </div>
-              <div class="jr-edit-grid">
-                <div>
-                  <label class="jr-field-lbl">🕒 出發–抵達時間</label>
-                  <input class="jr-input" type="text" data-jr-field="window" data-jr-id="${t.id}" placeholder="例：09:18–09:41" value="${escapeHtml(rec.window || "")}" />
-                </div>
-                <div>
-                  <label class="jr-field-lbl">⏱️ 車程</label>
-                  <input class="jr-input" type="text" data-jr-field="duration" data-jr-id="${t.id}" placeholder="例：23分" value="${escapeHtml(rec.duration || "")}" />
-                </div>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="small-muted">${isEdited ? "✓ 已套用自訂班次（自動存檔）" : "留空則顯示預設建議"}</span>
-                <button type="button" class="preset-btn" data-jr-reset="${t.id}">↺ 恢復預設</button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      list.querySelectorAll("[data-jr-edit-btn]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.jrEditBtn;
-          const panel = list.querySelector(`[data-jr-panel="${id}"]`);
-          const open = panel.classList.toggle("open");
-          if (open) openJrPanels.add(id);
-          else {
-            openJrPanels.delete(id);
-            flushStateSync();
-          }
-          btn.textContent = open ? "完成" : "✏️ 改班次";
-        });
-      });
-
-      list.querySelectorAll("[data-jr-field]").forEach(inp => {
-        inp.addEventListener("input", () => {
-          const id = inp.dataset.jrId;
-          const field = inp.dataset.jrField;
-          const def = JR_TRAINS.find(x => x.id === id);
-          if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
-          state.jr[id][field] = inp.value;
-          saveState();
-          scheduleStateSync();
-          const val = inp.value.trim() || def[field];
-          const icon = field === "type" ? "🚄 " : field === "window" ? "🕒 " : "⏱️ ";
-          const dispEl = list.querySelector(`[data-disp-${field}="${id}"]`);
-          if (dispEl) dispEl.textContent = icon + val;
-        });
-      });
-
-      list.querySelectorAll("[data-jr-reset]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.jrReset;
-          if (state.jr[id]) {
-            delete state.jr[id].type;
-            delete state.jr[id].window;
-            delete state.jr[id].duration;
-            saveState();
-            scheduleStateSync();
-          }
-          renderJrList();
-          showToast("已恢復該段預設班次");
-        });
-      });
-
-      list.querySelectorAll("[data-jr-status]").forEach(sel => {
-        sel.addEventListener("change", () => {
-          const id = sel.dataset.jrStatus;
-          if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
-          state.jr[id].status = sel.value;
-          sel.className = "jr-select " + (sel.value === "已領取實體票" ? "status-done" : sel.value === "已網路預訂" ? "status-booked" : "");
-          saveState();
-          scheduleStateSync();
-          updateJrProgress();
-        });
-      });
-
-      list.querySelectorAll("[data-jr-seat]").forEach(inp => {
-        inp.addEventListener("input", () => {
-          const id = inp.dataset.jrSeat;
-          if (!state.jr[id]) state.jr[id] = { status: "未預訂", seat: "" };
-          state.jr[id].seat = inp.value;
-          saveState();
-          scheduleStateSync();
-        });
-      });
-
-      const localBox = document.getElementById("localJrList");
-      localBox.innerHTML = LOCAL_JR.map(item => {
-        const rec = (state.localJr && state.localJr[item.id]) || {};
-        const dispLine = (rec.line && rec.line.trim()) ? rec.line : item.line;
-        const dispWin = (rec.window && rec.window.trim()) ? rec.window : item.window;
-        const dispDur = (rec.duration && rec.duration.trim()) ? rec.duration : item.duration;
-        const dispNote = (rec.note && rec.note.trim()) ? rec.note : item.note;
-        const isEdited = !!(rec.line || rec.window || rec.duration || rec.note);
-        const isOpen = openLocalPanels.has(item.id);
-        return `
-          <div class="local-jr-card">
-            <div class="jr-top" style="margin-bottom:4px;">
-              <span class="badge badge-teal">${item.date}・${item.dir}</span>
-              <button type="button" class="jr-edit-toggle" data-lj-edit-btn="${item.id}">${isOpen ? "完成" : "✏️ 填時刻"}</button>
-            </div>
-            <div style="font-size:15px;font-weight:800;margin-bottom:4px;">${escapeHtml(item.seg)}</div>
-            <div class="jr-meta" style="margin-bottom:4px;">
-              <span data-lj-disp-line="${item.id}">🚃 ${escapeHtml(dispLine)}</span>
-              <span data-lj-disp-window="${item.id}">🕒 ${escapeHtml(dispWin)}</span>
-              <span data-lj-disp-duration="${item.id}">⏱️ ${escapeHtml(dispDur)}</span>
-            </div>
-            <div class="small-muted" data-lj-disp-note="${item.id}">${escapeHtml(dispNote)}</div>
-            <div class="jr-edit-panel ${isOpen ? "open" : ""}" data-lj-panel="${item.id}">
-              <div style="margin-bottom:7px;">
-                <label class="jr-field-lbl">🚃 班次／路線名稱</label>
-                <input class="jr-input" type="text" data-lj-field="line" data-lj-id="${item.id}" placeholder="${escapeHtml(item.line)}" value="${escapeHtml(rec.line || "")}" />
-              </div>
-              <div class="jr-edit-grid">
-                <div>
-                  <label class="jr-field-lbl">🕒 出發–抵達時間</label>
-                  <input class="jr-input" type="text" data-lj-field="window" data-lj-id="${item.id}" placeholder="例：09:48–10:07" value="${escapeHtml(rec.window || "")}" />
-                </div>
-                <div>
-                  <label class="jr-field-lbl">⏱️ 車程</label>
-                  <input class="jr-input" type="text" data-lj-field="duration" data-lj-id="${item.id}" placeholder="${escapeHtml(item.duration)}" value="${escapeHtml(rec.duration || "")}" />
-                </div>
-              </div>
-              <div style="margin-bottom:7px;">
-                <label class="jr-field-lbl">📝 備註（月台／轉乘提醒）</label>
-                <input class="jr-input" type="text" data-lj-field="note" data-lj-id="${item.id}" placeholder="${escapeHtml(item.note)}" value="${escapeHtml(rec.note || "")}" />
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="small-muted">${isEdited ? "✓ 已填寫（自動顯示在每日行程）" : "填好時間後會自動顯示在對應日期行程！"}</span>
-                <button type="button" class="preset-btn" data-lj-reset="${item.id}">↺ 恢復預設</button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      localBox.querySelectorAll("[data-lj-edit-btn]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.ljEditBtn;
-          const panel = localBox.querySelector(`[data-lj-panel="${id}"]`);
-          const open = panel.classList.toggle("open");
-          if (open) openLocalPanels.add(id);
-          else {
-            openLocalPanels.delete(id);
-            flushStateSync();
-          }
-          btn.textContent = open ? "完成" : "✏️ 填時刻";
-        });
-      });
-
-      localBox.querySelectorAll("[data-lj-field]").forEach(inp => {
-        inp.addEventListener("input", () => {
-          const id = inp.dataset.ljId;
-          const field = inp.dataset.ljField;
-          const def = LOCAL_JR.find(x => x.id === id);
-          if (!state.localJr) state.localJr = {};
-          if (!state.localJr[id]) state.localJr[id] = {};
-          state.localJr[id][field] = inp.value;
-          saveState();
-          scheduleStateSync();
-          const val = inp.value.trim() || def[field];
-          const prefix = field === "line" ? "🚃 " : field === "window" ? "🕒 " : field === "duration" ? "⏱️ " : "";
-          const dispEl = localBox.querySelector(`[data-lj-disp-${field}="${id}"]`);
-          if (dispEl) dispEl.textContent = prefix + val;
-        });
-      });
-
-      localBox.querySelectorAll("[data-lj-reset]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.ljReset;
-          if (state.localJr && state.localJr[id]) {
-            delete state.localJr[id];
-            saveState();
-            flushStateSync();
-          }
-          renderJrList();
-          showToast("已恢復該段預設資訊");
-        });
-      });
-
-      updateJrProgress();
-    }
-
-    // Restaurants Tab Logic
-    const MEAL_ICONS = { "早餐": "🥐", "午餐": "🍜", "下午茶": "☕", "晚餐": "🍻", "宵夜": "🍢" };
-    const DAY_ORDER = { "12/19": 1, "12/20": 2, "12/21": 3, "12/22": 4, "12/23": 5, "12/24": 6, "12/25": 7, "12/26": 8, "備用": 9 };
-    const MEAL_ORDER = { "早餐": 1, "午餐": 2, "下午茶": 3, "晚餐": 4, "宵夜": 5 };
-
-    function renderRestaurants() {
-      const all = state.restaurants || [];
-      document.getElementById("restCountBadge").textContent = `${all.length} 間`;
-
-      const filters = ["全部", "12/19", "12/20", "12/21", "12/22", "12/23", "12/24", "12/25", "12/26", "備用"];
-      const bar = document.getElementById("restFilterBar");
-      bar.innerHTML = filters.map(f => `
-        <button class="filter-pill ${state.restFilter === f ? "active" : ""}" data-rf="${f}">${f}</button>
-      `).join("");
-      bar.querySelectorAll(".filter-pill").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.restFilter = btn.dataset.rf;
-          saveState();
-          renderRestaurants();
-        });
-      });
-
-      const listEl = document.getElementById("restList");
-      const filtered = (state.restFilter === "全部" ? all : all.filter(r => r.day === state.restFilter))
-        .slice()
-        .sort((a, b) => (DAY_ORDER[a.day] || 99) - (DAY_ORDER[b.day] || 99) || (MEAL_ORDER[a.meal] || 9) - (MEAL_ORDER[b.meal] || 9));
-
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px 0;">還沒有加入餐廳，上方選擇日期與午／晚餐就能開始建立美食清單！</div>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(r => {
-        const href = (r.url && r.url.trim()) ? r.url.trim() : mapUrl(r.name + " 日本");
-        const mealCls = r.meal === "午餐" ? "badge-amber" : r.meal === "晚餐" ? "badge-navy" : r.meal === "下午茶" ? "badge-purple" : "badge-teal";
-        const selCls = r.status === "已訂位" ? "status-done" : r.status === "尚未訂位" ? "status-booked" : "";
-        return `
-          <div class="rest-card">
-            <div class="rest-top">
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                <span class="badge badge-navy">${escapeHtml(r.day)}</span>
-                <span class="badge ${mealCls}">${MEAL_ICONS[r.meal] || "🍽️"} ${escapeHtml(r.meal)}${r.time ? " " + escapeHtml(r.time) : ""}</span>
-              </div>
-              <button class="del-btn" data-rest-del="${r.id}" title="刪除" aria-label="刪除">✕</button>
-            </div>
-            <div class="rest-name">${escapeHtml(r.name)}</div>
-            ${r.note ? `<div class="small-muted" style="margin-bottom:8px;">📝 ${escapeHtml(r.note)}</div>` : ""}
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
-              <select class="jr-select ${selCls}" style="width:auto;min-width:120px;padding:6px 10px;" data-rest-status="${r.id}">
-                ${["現場排隊", "尚未訂位", "已訂位"].map(st => `<option value="${st}" ${r.status === st ? "selected" : ""}>${st === "已訂位" ? "✅ 已訂位" : st === "尚未訂位" ? "📝 尚未訂位" : "🚶 現場排隊"}</option>`).join("")}
-              </select>
-              <a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(href)}">${r.url ? "🔗 開啟連結 ↗" : "🗺️ Google Maps ↗"}</a>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      listEl.querySelectorAll("[data-rest-status]").forEach(sel => {
-        sel.addEventListener("change", () => {
-          const item = state.restaurants.find(x => x.id === sel.dataset.restStatus);
-          if (item) {
-            item.status = sel.value;
-            saveState();
-            flushStateSync();
-            renderRestaurants();
-          }
-        });
-      });
-
-      listEl.querySelectorAll("[data-rest-del]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.restaurants = state.restaurants.filter(x => x.id !== btn.dataset.restDel);
-          saveState();
-          flushStateSync();
-          renderRestaurants();
-          showToast("已刪除該餐廳");
-        });
-      });
-    }
-
-    document.getElementById("restAddBtn").addEventListener("click", () => {
-      const nameEl = document.getElementById("restName");
-      const timeEl = document.getElementById("restTime");
-      const urlEl = document.getElementById("restUrl");
-      const noteEl = document.getElementById("restNote");
-      const name = nameEl.value.trim();
-      if (!name) { showToast("請輸入餐廳名稱"); return; }
-      let url = urlEl.value.trim();
-      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-      if (!state.restaurants) state.restaurants = [];
-      state.restaurants.push({
-        id: "r_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-        day: document.getElementById("restDay").value,
-        meal: document.getElementById("restMeal").value,
-        status: document.getElementById("restStatus").value,
-        time: timeEl.value.trim(),
-        name,
-        url,
-        note: noteEl.value.trim()
-      });
-      nameEl.value = "";
-      timeEl.value = "";
-      urlEl.value = "";
-      noteEl.value = "";
-      saveState();
-      flushStateSync();
-      renderRestaurants();
-      showToast("已加入餐廳清單 ✓");
-    });
-
-    // Expense Tracker Logic
-    document.querySelectorAll("#catSelector .cat-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        selectedCat = btn.dataset.cat;
-        document.querySelectorAll("#catSelector .cat-btn").forEach(b => b.classList.toggle("active", b === btn));
-      });
-    });
-
-    function toTwd(exp) {
-      const rate = parseFloat(state.rate) || 0.215;
-      return exp.currency === "JPY" ? exp.amount * rate : exp.amount;
-    }
-
-    function fmtNum(n) {
-      return Math.round(n).toLocaleString("zh-TW");
-    }
-
-    function renderExpenses() {
-      const rate = parseFloat(state.rate) || 0.215;
-      document.getElementById("expRateLabel").textContent = rate;
-      const all = state.expenses || [];
-
-      let sumJpy = 0;
-      let sumOnlyTwd = 0;
-      let grandTwd = 0;
-      const catSums = {};
-
-      all.forEach(e => {
-        const twd = toTwd(e);
-        grandTwd += twd;
-        if (e.currency === "JPY") sumJpy += e.amount;
-        else sumOnlyTwd += e.amount;
-        catSums[e.cat] = (catSums[e.cat] || 0) + twd;
-      });
-
-      document.getElementById("expCountBadge").textContent = `${all.length} 筆`;
-      document.getElementById("expTotalTwd").textContent = `NT$ ${fmtNum(grandTwd)}`;
-      document.getElementById("expTotalJpy").textContent = `¥ ${fmtNum(sumJpy)}`;
-      document.getElementById("expOnlyTwd").textContent = `NT$ ${fmtNum(sumOnlyTwd)}`;
-
-      // Category breakdown
-      const bdCard = document.getElementById("expBreakdownCard");
-      const bdEl = document.getElementById("expBreakdown");
-      const entries = Object.entries(catSums).sort((a, b) => b[1] - a[1]);
-      if (entries.length) {
-        bdCard.style.display = "block";
-        bdEl.innerHTML = entries.map(([cat, val]) => {
-          const pct = grandTwd > 0 ? Math.round((val / grandTwd) * 100) : 0;
-          return `
-            <div class="cat-bar-row">
-              <div class="cat-bar-head">
-                <span><b>${CAT_ICONS[cat] || "📦"} ${cat}</b> (${pct}%)</span>
-                <span><b>NT$ ${fmtNum(val)}</b></span>
-              </div>
-              <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
-            </div>
-          `;
-        }).join("");
-      } else {
-        bdCard.style.display = "none";
-      }
-
-      // Filter pills
-      const dayFilters = ["全部", "行前", "12/19", "12/20", "12/21", "12/22", "12/23", "12/24", "12/25", "12/26"];
-      const filterBar = document.getElementById("expFilterBar");
-      filterBar.innerHTML = dayFilters.map(f => `
-        <button class="filter-pill ${state.expFilter === f ? "active" : ""}" data-ef="${f}">${f}</button>
-      `).join("");
-      filterBar.querySelectorAll(".filter-pill").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.expFilter = btn.dataset.ef;
-          saveState();
-          renderExpenses();
-        });
-      });
-
-      // List
-      const filtered = state.expFilter === "全部" ? all : all.filter(e => e.day === state.expFilter);
-      const listEl = document.getElementById("expList");
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px 0;">尚無支出紀錄，上方填入金額就能開始記帳！</div>`;
-      } else {
-        listEl.innerHTML = filtered.slice().reverse().map(e => {
-          const origStr = e.currency === "JPY" ? `¥ ${fmtNum(e.amount)}` : `NT$ ${fmtNum(e.amount)}`;
-          const subStr = e.currency === "JPY" ? `≈ NT$ ${fmtNum(toTwd(e))}` : "台幣";
-          return `
-            <div class="exp-item">
-              <div class="exp-left">
-                <div class="exp-title">${CAT_ICONS[e.cat] || "📦"} ${escapeHtml(e.title)}</div>
-                <div class="exp-meta">${escapeHtml(e.day)}・${escapeHtml(e.cat)}・${escapeHtml(e.pay)}</div>
-              </div>
-              <div class="exp-right">
-                <div>
-                  <div class="exp-amt">${origStr}</div>
-                  <div class="exp-twd">${subStr}</div>
-                </div>
-                <button class="del-btn" data-exp-del="${e.id}" title="刪除" aria-label="刪除">✕</button>
-              </div>
-            </div>
-          `;
-        }).join("");
-
-        listEl.querySelectorAll("[data-exp-del]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const delId = btn.dataset.expDel;
-            state.expenses = state.expenses.filter(x => x.id !== delId);
-            saveState();
-            renderExpenses();
-            showToast("已刪除該筆花費");
-            if (isSyncConfigured()) cloudPost({ action: "delete_expense", id: delId }, true);
-          });
-        });
-      }
-    }
-
-    document.getElementById("expAddBtn").addEventListener("click", () => {
-      const titleEl = document.getElementById("expTitle");
-      const amtEl = document.getElementById("expAmount");
-      const title = titleEl.value.trim();
-      const amount = parseFloat(amtEl.value);
-      if (!title || isNaN(amount) || amount <= 0) {
-        showToast("請輸入項目名稱與正確金額");
-        return;
-      }
-      const newExp = {
-        id: "e_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-        day: document.getElementById("expDay").value,
-        pay: document.getElementById("expPay").value,
-        cat: selectedCat,
-        title,
-        amount,
-        currency: document.getElementById("expCurrency").value
-      };
-      state.expenses.push(newExp);
-      titleEl.value = "";
-      amtEl.value = "";
-      saveState();
-      renderExpenses();
-      showToast(isSyncConfigured() ? "已記帳並同步至試算表 ✓" : "已新增花費紀錄 ✓");
-      if (isSyncConfigured()) cloudPost({ action: "add_expense", expense: newExp }, true);
-    });
-
-    document.getElementById("expCopyBtn").addEventListener("click", () => {
-      if (!state.expenses.length) { showToast("目前還沒有記帳資料"); return; }
-      const rate = parseFloat(state.rate) || 0.215;
-      let totalTwd = 0;
-      const lines = ["【2026 廣島冬旅 支出明細】"];
-      state.expenses.forEach(e => {
-        const twd = Math.round(toTwd(e));
-        totalTwd += twd;
-        const orig = e.currency === "JPY" ? `¥${fmtNum(e.amount)} (約NT$${fmtNum(twd)})` : `NT$${fmtNum(e.amount)}`;
-        lines.push(`• [${e.day}] ${e.cat}｜${e.title}：${orig}（${e.pay}）`);
-      });
-      lines.push(`——————`);
-      lines.push(`總計約：NT$ ${fmtNum(totalTwd)}（匯率 ${rate}）`);
-      const text = lines.join("\n");
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast("已複製花費摘要！")).catch(() => showToast("複製失敗，請改用匯出 CSV"));
-      } else {
-        showToast("瀏覽器不支援自動複製，請使用匯出 CSV");
-      }
-    });
-
-    document.getElementById("expCsvBtn").addEventListener("click", () => {
-      if (!state.expenses.length) { showToast("目前還沒有記帳資料"); return; }
-      const header = ["日期", "分類", "項目", "金額", "幣別", "約略台幣", "付款方式"];
-      const rows = state.expenses.map(e => [
-        e.day, e.cat, `"${String(e.title).replace(/"/g, '""')}"`, e.amount, e.currency, Math.round(toTwd(e)), e.pay
-      ].join(","));
-      const csv = "\uFEFF" + [header.join(","), ...rows].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "hiroshima_2026_expenses.csv";
-      a.click();
-      URL.revokeObjectURL(a.href);
-      showToast("已匯出 CSV 檔案 ✓");
-    });
-
-    // Currency Converter
-    const rateInput = document.getElementById("rateInput");
-    const jpyInput = document.getElementById("jpyInput");
-    const twdInput = document.getElementById("twdInput");
-
-    rateInput.value = state.rate || 0.215;
-    function syncFromJpy() {
-      const rate = parseFloat(rateInput.value) || 0.215;
-      const val = parseFloat(jpyInput.value);
-      twdInput.value = isNaN(val) ? "" : Math.round(val * rate);
-    }
-    function syncFromTwd() {
-      const rate = parseFloat(rateInput.value) || 0.215;
-      const val = parseFloat(twdInput.value);
-      jpyInput.value = isNaN(val) ? "" : Math.round(val / rate);
-    }
-    jpyInput.addEventListener("input", syncFromJpy);
-    twdInput.addEventListener("input", syncFromTwd);
-    rateInput.addEventListener("input", () => {
-      state.rate = parseFloat(rateInput.value) || 0.215;
-      saveState();
-      if (jpyInput.value) syncFromJpy();
-      renderExpenses();
-      scheduleStateSync();
-    });
-    document.querySelectorAll("[data-jpy]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        jpyInput.value = btn.dataset.jpy;
-        syncFromJpy();
-      });
-    });
-
-    // Weather (Open-Meteo Free Keyless API)
-    let weatherLoaded = false;
-    let weatherCache = {};
-    let gpsOverride = null;
-
-    function wmoInfo(code) {
-      if (code === 0) return { icon: "☀️", text: "晴朗" };
-      if (code === 1 || code === 2) return { icon: "🌤️", text: "多雲時晴" };
-      if (code === 3) return { icon: "☁️", text: "陰天" };
-      if (code === 45 || code === 48) return { icon: "🌫️", text: "起霧" };
-      if (code >= 51 && code <= 57) return { icon: "🌦️", text: "毛毛雨" };
-      if (code >= 61 && code <= 67) return { icon: "🌧️", text: "下雨" };
-      if (code >= 71 && code <= 77) return { icon: "❄️", text: "降雪" };
-      if (code >= 80 && code <= 82) return { icon: "🌧️", text: "陣雨" };
-      if (code >= 85 && code <= 86) return { icon: "🌨️", text: "陣雪" };
-      if (code >= 95) return { icon: "⛈️", text: "雷雨" };
-      return { icon: "🌡️", text: "多雲" };
-    }
-
-    function dressTip(tMin, tMax, rain, wind) {
-      const tips = [];
-      if (tMin <= 5) tips.push("早晚偏冷建議發熱衣＋保暖外套");
-      else if (tMax <= 12) tips.push("微冷建議洋蔥式防風穿搭");
-      else tips.push("白天氣溫舒適");
-      if (rain >= 40) tips.push("建議帶摺疊傘");
-      if (wind >= 20) tips.push("海邊／山頂風較大注意防風");
-      return tips.join("・");
-    }
-
-    function getTodayIso() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    }
-
-    async function fetchLocationWeather(lat, lon) {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunset&timezone=Asia%2FTokyo&forecast_days=16`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return await res.json();
-    }
-
-    async function loadAllWeather(forceGps) {
-      const curBox = document.getElementById("wCurrentBox");
-      const listBox = document.getElementById("wDaysList");
-      const todayIso = getTodayIso();
-      if (!weatherLoaded) {
-        listBox.innerHTML = `<div class="card small-muted" style="text-align:center;">正在抓取 8 個景點城市的即時天氣與 16 天預報...</div>`;
-      }
-
-      try {
-        // Determine primary "current" target: GPS override > today's itinerary city > Hiroshima
-        const todayDay = DAYS.find(d => d.id === todayIso);
-        const curTarget = gpsOverride
-          ? { name: "目前 GPS 位置", lat: gpsOverride.lat, lon: gpsOverride.lon, sub: "已透過手機定位對齊" }
-          : todayDay
-            ? { name: todayDay.loc.name, lat: todayDay.loc.lat, lon: todayDay.loc.lon, sub: `自動對齊今日行程（${todayDay.date}）` }
-            : { name: "廣島市區", lat: 34.3853, lon: 132.4553, sub: "出發前預設顯示廣島即時天氣" };
-
-        document.getElementById("wNowLabel").textContent = `📍 ${curTarget.name}（${curTarget.sub}）`;
-
-        const uniqueCoords = new Map();
-        const keyOf = (lat, lon) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
-        uniqueCoords.set(keyOf(curTarget.lat, curTarget.lon), { lat: curTarget.lat, lon: curTarget.lon });
-        DAYS.forEach(d => uniqueCoords.set(keyOf(d.loc.lat, d.loc.lon), { lat: d.loc.lat, lon: d.loc.lon }));
-
-        const results = {};
-        await Promise.all(Array.from(uniqueCoords.entries()).map(async ([k, c]) => {
-          results[k] = await fetchLocationWeather(c.lat, c.lon);
-        }));
-
-        // Render Current Hero
-        const curData = results[keyOf(curTarget.lat, curTarget.lon)];
-        const cw = curData.current;
-        const ci = wmoInfo(cw.weather_code);
-        const todayMax = curData.daily && curData.daily.temperature_2m_max ? Math.round(curData.daily.temperature_2m_max[0]) : "--";
-        const todayMin = curData.daily && curData.daily.temperature_2m_min ? Math.round(curData.daily.temperature_2m_min[0]) : "--";
-        const todayRain = curData.daily && curData.daily.precipitation_probability_max ? (curData.daily.precipitation_probability_max[0] ?? 0) : 0;
-        curBox.innerHTML = `
-          <div class="weather-big">
-            <div>
-              <div class="weather-temp">${Math.round(cw.temperature_2m)}°C</div>
-              <div style="font-size:13px;opacity:0.92;margin-top:4px;">體感 ${Math.round(cw.apparent_temperature)}°C・今日 ${todayMin}°–${todayMax}°C</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:38px;line-height:1;">${ci.icon}</div>
-              <div style="font-size:13px;font-weight:700;margin-top:4px;">${ci.text}・降雨 ${todayRain}%・風速 ${Math.round(cw.wind_speed_10m)} km/h</div>
-            </div>
-          </div>
-        `;
-
-        // Render 8 Trip Days aligned to each day's city
-        let rowsHtml = "";
-        DAYS.forEach(d => {
-          const data = results[keyOf(d.loc.lat, d.loc.lon)];
-          const idx = data.daily && Array.isArray(data.daily.time) ? data.daily.time.indexOf(d.id) : -1;
-          const isToday = d.id === todayIso;
-          if (idx >= 0) {
-            const wi = wmoInfo(data.daily.weather_code[idx]);
-            const tMax = Math.round(data.daily.temperature_2m_max[idx]);
-            const tMin = Math.round(data.daily.temperature_2m_min[idx]);
-            const rain = data.daily.precipitation_probability_max[idx] ?? 0;
-            const wind = Math.round(data.daily.wind_speed_10m_max[idx] ?? 0);
-            const sunset = data.daily.sunset && data.daily.sunset[idx] ? data.daily.sunset[idx].slice(11, 16) : "17:05";
-            weatherCache[d.id] = { icon: wi.icon, shortText: `${tMin}°–${tMax}°C・雨${rain}%` };
-            rowsHtml += `
-              <div class="weather-day-row ${isToday ? "today-hl" : ""}">
-                <div class="wd-left">
-                  <div class="wd-title">${d.date} (週${d.dow})｜${escapeHtml(d.loc.name)} ${isToday ? '<span class="badge badge-red" style="font-size:10px;padding:1px 6px;">今天</span>' : ""}</div>
-                  <div class="wd-sub">${wi.icon} ${wi.text}・日落 ${sunset}・風速 ${wind} km/h</div>
-                  <div class="wd-sub" style="color:var(--teal);">${dressTip(tMin, tMax, rain, wind)}</div>
-                </div>
-                <div class="wd-right">
-                  <div class="wd-temps">${tMin}° / ${tMax}°</div>
-                  <div class="wd-rain">☔ ${rain}%</div>
-                </div>
-              </div>
-            `;
-          } else {
-            const cur = data.current;
-            const wi = wmoInfo(cur.weather_code);
-            weatherCache[d.id] = { icon: wi.icon, shortText: `目前 ${Math.round(cur.temperature_2m)}°C` };
-            rowsHtml += `
-              <div class="weather-day-row">
-                <div class="wd-left">
-                  <div class="wd-title">${d.date} (週${d.dow})｜${escapeHtml(d.loc.name)}</div>
-                  <div class="wd-sub">尚未進入 16 天預報期（目前當地：${wi.icon} ${wi.text} ${Math.round(cur.temperature_2m)}°C）</div>
-                </div>
-                <div class="wd-right">
-                  <div class="wd-temps">${Math.round(cur.temperature_2m)}°C</div>
-                  <div class="wd-rain">即時參考</div>
-                </div>
-              </div>
-            `;
-          }
-        });
-        listBox.innerHTML = rowsHtml;
-        weatherLoaded = true;
-        if (!isTypingInside("dayContent")) renderDayContent();
-        if (forceGps) showToast("已更新最新天氣 ✓");
-      } catch (err) {
-        curBox.innerHTML = `<div style="font-size:13px;">無法載入天氣（可能離線或瀏覽器限制），請在有網路時按右上角「🔄 更新」。</div>`;
-        listBox.innerHTML = `<div class="card small-muted" style="text-align:center;">暫時無法取得預報資料，請確認網路連線後重試。</div>`;
-      }
-    }
-
-    document.getElementById("wRefreshBtn").addEventListener("click", () => loadAllWeather(true));
-    document.getElementById("wGpsBtn").addEventListener("click", () => {
-      if (!navigator.geolocation) { showToast("此裝置不支援 GPS 定位"); return; }
-      showToast("正在取得 GPS 定位...");
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          gpsOverride = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-          loadAllWeather(true);
-        },
-        () => showToast("無法取得定位權限，改用當日行程地點")
-      );
-    });
-
-    // Flexible Checklists
-    function renderAllChecklists() {
-      const container = document.getElementById("checklistsContainer");
-      const groups = state.checklists || [];
-      if (!groups.length) {
-        container.innerHTML = `<div class="card small-muted" style="text-align:center;padding:18px;">目前沒有任何清單分類，請從上方建立一個！</div>`;
-        return;
-      }
-      container.innerHTML = groups.map(g => {
-        const items = g.items || [];
-        const doneCount = items.filter(i => i.done).length;
-        return `
-          <div class="card" data-cl-group="${g.id}">
-            <div class="sec-title" style="margin:0 0 6px;">
-              <span>${escapeHtml(g.icon || "✅")} ${escapeHtml(g.title)}</span>
-              <div class="cl-head-actions">
-                <span class="badge badge-teal">${doneCount} / ${items.length}</span>
-                <button type="button" class="jr-edit-toggle" data-cl-rename="${g.id}" title="重新命名">✏️</button>
-                <button type="button" class="del-btn" data-cl-del-group="${g.id}" title="刪除分類" aria-label="刪除分類">🗑️</button>
-              </div>
-            </div>
-            <div>
-              ${items.length ? items.map(item => `
-                <div class="check-item ${item.done ? "checked" : ""}">
-                  <input type="checkbox" data-cl-toggle="${g.id}" data-cl-item="${item.id}" ${item.done ? "checked" : ""} />
-                  <span class="check-text">${escapeHtml(item.text)}</span>
-                  <button type="button" class="del-btn" data-cl-del-item="${g.id}" data-cl-item-id="${item.id}" title="刪除" aria-label="刪除">✕</button>
-                </div>
-              `).join("") : `<div class="small-muted" style="padding:8px 2px;">尚無項目，從下方新增吧！</div>`}
-            </div>
-            <div class="add-row">
-              <input class="jr-input" type="text" data-cl-input="${g.id}" placeholder="新增項目到「${escapeHtml(g.title)}」..." />
-              <button type="button" class="add-btn" data-cl-add="${g.id}">新增</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      container.querySelectorAll("[data-cl-toggle]").forEach(cb => {
-        cb.addEventListener("change", () => {
-          const g = state.checklists.find(x => x.id === cb.dataset.clToggle);
-          const it = g && g.items.find(x => x.id === cb.dataset.clItem);
-          if (it) it.done = cb.checked;
-          saveState();
-          flushStateSync();
-          renderAllChecklists();
-        });
-      });
-
-      container.querySelectorAll("[data-cl-del-item]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const g = state.checklists.find(x => x.id === btn.dataset.clDelItem);
-          if (g) g.items = g.items.filter(x => x.id !== btn.dataset.clItemId);
-          saveState();
-          flushStateSync();
-          renderAllChecklists();
-        });
-      });
-
-      container.querySelectorAll("[data-cl-add]").forEach(btn => {
-        const gid = btn.dataset.clAdd;
-        const inp = container.querySelector(`[data-cl-input="${gid}"]`);
-        const add = () => {
-          const text = inp.value.trim();
-          if (!text) return;
-          const g = state.checklists.find(x => x.id === gid);
-          if (g) g.items.push({ id: "ci_" + Date.now() + "_" + Math.floor(Math.random() * 1000), text, done: false });
-          saveState();
-          flushStateSync();
-          renderAllChecklists();
-        };
-        btn.addEventListener("click", add);
-        if (inp) inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
-      });
-
-      container.querySelectorAll("[data-cl-rename]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const g = state.checklists.find(x => x.id === btn.dataset.clRename);
-          if (!g) return;
-          const next = prompt("修改清單分類名稱：", g.title);
-          if (next && next.trim()) {
-            g.title = next.trim();
-            saveState();
-            flushStateSync();
-            renderAllChecklists();
-          }
-        });
-      });
-
-      container.querySelectorAll("[data-cl-del-group]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const g = state.checklists.find(x => x.id === btn.dataset.clDelGroup);
-          if (!g) return;
-          if (!confirm(`確定要刪除「${g.title}」整個分類與裡面所有項目嗎？`)) return;
-          state.checklists = state.checklists.filter(x => x.id !== g.id);
-          saveState();
-          flushStateSync();
-          renderAllChecklists();
-          showToast("已刪除清單分類");
-        });
-      });
-    }
-
-    document.getElementById("addClGroupBtn").addEventListener("click", () => {
-      const titleEl = document.getElementById("newClTitle");
-      const title = titleEl.value.trim();
-      if (!title) { showToast("請輸入新的清單分類名稱"); return; }
-      const icon = document.getElementById("newClIcon").value;
-      if (!state.checklists) state.checklists = [];
-      state.checklists.push({ id: "cl_" + Date.now(), icon, title, items: [] });
-      titleEl.value = "";
-      saveState();
-      flushStateSync();
-      renderAllChecklists();
-      showToast(`已新增「${title}」分類 ✓`);
-    });
-
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      if (!confirm("確定要重置所有記帳、餐廳、時刻紀錄、筆記與清單勾選狀態嗎？")) return;
-      const keepTheme = state.theme;
-      state = defaultState();
-      state.theme = keepTheme;
-      saveState();
-      renderDayStrip();
-      renderDayContent();
-      renderJrList();
-      renderRestaurants();
-      renderExpenses();
-      renderAllChecklists();
-      showToast("已全部重置");
-    });
-
-    // Init
-    applyTheme();
-    renderCountdown();
-    renderDayStrip();
-    renderDayContent();
-    renderJrList();
-    renderRestaurants();
-    renderExpenses();
-    renderAllChecklists();
-    checkSyncHash();
-    setSyncUi(isSyncConfigured() ? "synced" : "idle");
-    if (isSyncConfigured()) cloudPull(true);
-    loadAllWeather(false);
-  </script>
+  <script src="./trip-data.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

@@ -1,0 +1,32 @@
+{
+  "name": "2026 廣島冬旅｜8 天 7 夜行程手冊",
+  "short_name": "廣島冬旅",
+  "description": "2026/12/19–12/26 廣島 8 天 7 夜自助旅遊手冊：每日行程、JR 時刻表、美食清單、旅費記帳與分帳、即時天氣、日文大字卡與離線使用。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1B365D",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
