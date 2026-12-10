@@ -174,7 +174,21 @@ html, body {
   border: none;
 }
 body.dark .card.hub-hero { background: linear-gradient(135deg, #1F3558 0%, #154E46 100%); }
-.hub-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hub-stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.hub-stat-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 11px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: #FFFFFF;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease;
+}
+.hub-stat-btn:active { background: rgba(255, 255, 255, 0.24); }
+.hub-stat-btn b { display: block; font-size: 16px; margin-top: 2px; }
 
 .trip-card {
   background: var(--surface);
@@ -579,6 +593,14 @@ body.dark .jp-card-jp { color: #E2E8F0; }
 body.dark .card.weather-hero { background: linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%); }
 
 /* Coupon / Barcode Wallet & High-Contrast Scanner Overlay */
+.card.coupon-hero {
+  background: linear-gradient(135deg, #B91C1C 0%, #D97706 100%);
+  color: #FFFFFF;
+  border: none;
+}
+body.dark .card.coupon-hero {
+  background: linear-gradient(135deg, #7F1D1D 0%, #92400E 100%);
+}
 .coupon-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -587,6 +609,26 @@ body.dark .card.weather-hero { background: linear-gradient(135deg, #1E3A5F 0%, #
   padding: 13px 14px;
   margin-bottom: 10px;
   box-shadow: var(--shadow);
+  position: relative;
+}
+.coupon-card.type-elec { border-left-color: #2563EB; }
+.coupon-card.type-drug { border-left-color: #059669; }
+.coupon-card.type-donki { border-left-color: #D97706; }
+.coupon-card.type-mall { border-left-color: #7C3AED; }
+.coupon-card.type-food { border-left-color: #EA580C; }
+.coupon-card.type-transit { border-left-color: #0891B2; }
+
+.filter-group-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 8px 0 4px;
+  letter-spacing: 0.03em;
+}
+.coupon-divider {
+  border: none;
+  border-top: 1px dashed var(--border);
+  margin: 9px 0;
 }
 .coupon-code-pill {
   display: inline-flex;
@@ -666,6 +708,7 @@ body.dark .card.weather-hero { background: linear-gradient(135deg, #1E3A5F 0%, #
   padding: 6px 6px calc(8px + env(safe-area-inset-bottom)); gap: 4px; z-index: 40;
 }
 .bottom-nav.bottom-nav-3 { grid-template-columns: repeat(3, 1fr); }
+.bottom-nav.bottom-nav-4 { grid-template-columns: repeat(4, 1fr); }
 .nav-btn {
   border: none; background: transparent; color: var(--muted);
   display: flex; flex-direction: column; align-items: center; gap: 2px;

@@ -42,7 +42,13 @@
   let editingPlaceId = null;
   let editingHubPlaceId = null;
   let editingCouponId = null;
+  let editingHubCouponId = null;
   let couponFilter = "全部";
+  let couponRegionFilter = "全部";
+  let hubCpQuery = "";
+  let hubCpCountry = "全部";
+  let hubCpRegion = "全部";
+  let hubCpType = "全部";
   let editingExpId = null;
   let editingClGroupId = null;
   let editingClItemKey = null;
@@ -136,8 +142,64 @@
     return (DB.store.places || []).filter(p => p.trip_id === tripId && p.category !== "優惠券");
   }
 
+  function getAllCoupons() {
+    return (DB.store.places || []).filter(p => p.category === "優惠券");
+  }
+
+  function parseCouponMeta(c) {
+    const rawCity = String(c.city || "").trim();
+    const rawMeal = String(c.meal || "").trim();
+    // Backward compatibility: older coupons stored storeType in `city` and "不限" in `meal`
+    const isOldTypeInCity = rawCity && /^[⚡💊🐧🛍️🍽️🚆🏷️]/.test(rawCity);
+    let country = "日本";
+    let region = "全國連鎖";
+    let storeType = "🏷️ 其他";
+    if (isOldTypeInCity) {
+      storeType = rawCity;
+    } else {
+      if (rawCity.includes("/")) {
+        const parts = rawCity.split("/").map(s => s.trim());
+        country = parts[0] || "日本";
+        region = parts[1] || "全國連鎖";
+      } else if (rawCity) {
+        country = rawCity;
+      }
+      storeType = (rawMeal && rawMeal !== "不限") ? rawMeal : "🏷️ 其他";
+    }
+    const expiry = (c.visit_status && c.visit_status !== "可用" && c.visit_status !== "想去") ? c.visit_status : "";
+    return { country, region, storeType, expiry };
+  }
+
+  function encodeCouponCity(country, region) {
+    const c = (country || "日本").trim();
+    const r = (region || "全國連鎖").trim();
+    return `${c} / ${r}`;
+  }
+
+  function countryFlag(country) {
+    const map = { "日本": "🇯🇵", "韓國": "🇰🇷", "台灣": "🇹🇼", "泰國": "🇹🇭", "歐洲": "🇪🇺", "美國": "🇺🇸", "香港": "🇭🇰", "新加坡": "🇸🇬" };
+    return map[country] ? `${map[country]} ${country}` : `🌍 ${country || "其他"}`;
+  }
+
+  function couponAccentClass(storeType) {
+    if (storeType.includes("電器")) return "type-elec";
+    if (storeType.includes("藥妝")) return "type-drug";
+    if (storeType.includes("唐吉")) return "type-donki";
+    if (storeType.includes("百貨") || storeType.includes("Outlet")) return "type-mall";
+    if (storeType.includes("餐飲")) return "type-food";
+    if (storeType.includes("交通")) return "type-transit";
+    return "";
+  }
+
   function getCouponsForTrip(tripId) {
-    return (DB.store.places || []).filter(p => p.category === "優惠券" && (!p.trip_id || p.trip_id === tripId));
+    const trip = (DB.store.trips || []).find(t => t.id === tripId);
+    const tripCountry = (trip && trip.country) ? trip.country.trim() : "";
+    return getAllCoupons().filter(p => {
+      if (p.trip_id === tripId) return true;
+      if (p.trip_id) return false; // belongs exclusively to another trip
+      const meta = parseCouponMeta(p);
+      return !tripCountry || meta.country === tripCountry;
+    });
   }
 
   function getTripExpenses(tripId) {
@@ -217,7 +279,8 @@
   let activeOverlayCouponCode = "";
   function openCouponOverlay(cp) {
     if (!cp) return;
-    document.getElementById("cpFullBadge").textContent = cp.city || "🏷️ 優惠券";
+    const meta = parseCouponMeta(cp);
+    document.getElementById("cpFullBadge").textContent = `${countryFlag(meta.country)}・${meta.region}｜${meta.storeType}`;
     document.getElementById("cpFullTitle").textContent = cp.name || "";
     const code = (cp.visit_time || "").trim();
     activeOverlayCouponCode = code;
@@ -515,6 +578,7 @@
       switchHubTab(pref.hubTab || "trips");
       renderHubTrips();
       renderHubPlaces();
+      renderHubCoupons();
       renderHubAnalytics();
     }
   }
@@ -554,9 +618,11 @@
     document.querySelectorAll("#hubShell .view").forEach(v => v.classList.toggle("active", v.id === "hub-" + tab));
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "places") renderHubPlaces();
+    if (tab === "coupons") renderHubCoupons();
     if (tab === "analytics") renderHubAnalytics();
   }
   document.querySelectorAll("[data-hub-tab]").forEach(b => b.addEventListener("click", () => switchHubTab(b.dataset.hubTab)));
+  document.querySelectorAll("[data-stat-jump]").forEach(b => b.addEventListener("click", () => switchHubTab(b.dataset.statJump)));
 
   // Trip Tabs & More Sub-tabs
   function switchMoreSub(sub) {
@@ -601,6 +667,7 @@
 
     document.getElementById("statTrips").textContent = trips.length;
     document.getElementById("statPlaces").textContent = places.length;
+    document.getElementById("statCoupons").textContent = getAllCoupons().length;
     document.getElementById("statSpend").textContent = `NT$ ${fmtNum(grandTwd)}`;
 
     const filtered = hubTripFilter === "all" ? trips : trips.filter(t => (t.status || "planned") === hubTripFilter);
@@ -2911,111 +2978,104 @@
     navigator.geolocation.getCurrentPosition(pos => { gpsOverride = { lat: pos.coords.latitude, lon: pos.coords.longitude }; loadTripWeather(true); }, () => showToast("無法取得 GPS 定位"));
   });
 
-  // ---- Shopping Coupons & Barcodes Wallet (Zero-SQL Cross-Trip Cloud Storage!) ----
-  const COUPON_TYPES = ["⚡ 電器", "💊 藥妝", "🐧 唐吉訶德", "🛍️ 百貨Outlet", "🍽️ 餐飲", "🏷️ 其他"];
+  // ---- Shopping Coupons & Barcodes Hub + Auto-Synced Trip Wallet ----
+  const COUPON_TYPES = ["⚡ 電器", "💊 藥妝", "🐧 唐吉訶德", "🛍️ 百貨Outlet", "🍽️ 餐飲", "🚆 交通票券", "🏷️ 其他"];
+  const COUPON_COUNTRIES = ["日本", "韓國", "台灣", "泰國", "歐洲", "其他"];
   const QUICK_COUPON_PRESETS = {
-    bic: { name: "Bic Camera", type: "⚡ 電器", code: "免稅 10% + 最高 7%", url: "", note: "未稅滿 ¥5,000 免稅（家電 7%、藥妝 5%、日本酒 3%），結帳出示條碼與護照。" },
-    donki: { name: "唐吉訶德 Don Quijote", type: "🐧 唐吉訶德", code: "免稅 10% + 5%~7%", url: "", note: "未稅滿 ¥10,000 享 5%、滿 ¥30,000 享 7%；請貼上官方即時優惠券網頁連結，結帳當場點開！" },
-    drug: { name: "松本清 / 大國藥妝 / Sundrug", type: "💊 藥妝", code: "免稅 10% + 3%~7%", url: "", note: "未稅滿 ¥10,000/¥30,000/¥50,000 分級折扣，結帳前出示條碼截圖與護照。" },
-    outlet: { name: "三井 Outlet / AEON MALL", type: "🛍️ 百貨Outlet", code: "外國旅客折價券 / 5% OFF", url: "", note: "到服務台出示護照或此優惠券 QR Code 兌換外國旅客優惠。" }
+    bic: { country: "日本", region: "全國連鎖", name: "Bic Camera", type: "⚡ 電器", code: "免稅 10% + 最高 7%", url: "", note: "未稅滿 ¥5,000 免稅（家電 7%、藥妝 5%、日本酒 3%），結帳出示條碼與護照。" },
+    donki: { country: "日本", region: "全國連鎖", name: "唐吉訶德 Don Quijote", type: "🐧 唐吉訶德", code: "免稅 10% + 5%~7%", url: "", note: "未稅滿 ¥10,000 享 5%、滿 ¥30,000 享 7%；請貼上官方即時優惠券網頁連結，結帳當場點開！" },
+    drug: { country: "日本", region: "全國連鎖", name: "松本清 / 大國藥妝 / Sundrug", type: "💊 藥妝", code: "免稅 10% + 3%~7%", url: "", note: "未稅滿 ¥10,000/¥30,000/¥50,000 分級折扣，結帳前出示條碼截圖與護照。" },
+    outlet: { country: "日本", region: "全國連鎖", name: "三井 Outlet / AEON MALL", type: "🛍️ 百貨Outlet", code: "外國旅客折價券 / 5% OFF", url: "", note: "到服務台出示護照或此優惠券 QR Code 兌換外國旅客優惠。" },
+    olive: { country: "韓國", region: "全國連鎖", name: "Olive Young", type: "💊 藥妝", code: "滿 ₩15,000 即時退稅", url: "", note: "現場出示護照直接退稅，可另疊加官方折扣券條碼。" }
   };
 
-  document.querySelectorAll("[data-quick-coupon]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const p = QUICK_COUPON_PRESETS[btn.dataset.quickCoupon];
-      if (!p) return;
-      document.getElementById("cpName").value = p.name;
-      document.getElementById("cpStoreType").value = p.type;
-      document.getElementById("cpCode").value = p.code;
-      document.getElementById("cpNote").value = p.note;
-      document.getElementById("couponAddDetails").open = true;
-      document.getElementById("cpFile").focus();
-      showToast(`已帶入 ${p.name} 範本，可附條碼截圖後點「加入優惠券夾」`);
-    });
-  });
-
-  function renderCoupons() {
-    const trip = getActiveTrip();
-    const box = document.getElementById("couponsList");
-    const fBar = document.getElementById("couponFilterBar");
-    if (!trip || !box) return;
-
-    const all = getCouponsForTrip(trip.id);
-    const filters = ["全部", ...COUPON_TYPES];
-    fBar.innerHTML = filters.map(f => `<button type="button" class="filter-pill ${couponFilter === f ? "active" : ""}" data-cpf="${escapeHtml(f)}">${escapeHtml(f)}</button>`).join("");
-    fBar.querySelectorAll("[data-cpf]").forEach(b => b.addEventListener("click", () => { couponFilter = b.dataset.cpf; renderCoupons(); }));
-
-    const filtered = couponFilter === "全部" ? all : all.filter(c => (c.city || "🏷️ 其他") === couponFilter);
-    if (!filtered.length) {
-      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:20px;">還沒有收錄優惠券或條碼，點上方「➕ Bic Camera／唐吉訶德／藥妝」快速建立吧！</div>`;
-      return;
-    }
-
-    box.innerHTML = filtered.map(c => {
-      if (editingCouponId === c.id) {
-        return `
-          <div class="coupon-card">
-            <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯優惠券／條碼</div>
-            <div class="form-row-2">
-              <input id="ecpName" class="jr-input" type="text" value="${escapeHtml(c.name)}" placeholder="店家名稱" />
-              <select id="ecpType" class="jr-select">${COUPON_TYPES.map(t => `<option value="${t}" ${(c.city || "🏷️ 其他") === t ? "selected" : ""}>${t}</option>`).join("")}</select>
-            </div>
-            <div class="form-row-2">
-              <input id="ecpCode" class="jr-input" type="text" value="${escapeHtml(c.visit_time || "")}" placeholder="折扣碼／內容" />
+  function renderCouponCardHtml(c, isEditing, isHub) {
+    const meta = parseCouponMeta(c);
+    const accentCls = couponAccentClass(meta.storeType);
+    if (isEditing) {
+      return `
+        <div class="coupon-card ${accentCls}">
+          <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯優惠券／條碼</div>
+          <div class="form-row-2">
+            <div><label class="jr-field-lbl">國家</label><input id="ecpCountry" class="jr-input" type="text" value="${escapeHtml(meta.country)}" /></div>
+            <div><label class="jr-field-lbl">地區（子分類）</label><input id="ecpRegion" class="jr-input" type="text" list="regionDatalist" value="${escapeHtml(meta.region)}" /></div>
+          </div>
+          <div class="form-row-2">
+            <input id="ecpName" class="jr-input" type="text" value="${escapeHtml(c.name)}" placeholder="店家名稱" />
+            <select id="ecpType" class="jr-select">${COUPON_TYPES.map(t => `<option value="${t}" ${meta.storeType === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+          </div>
+          <div class="form-row-2">
+            <input id="ecpCode" class="jr-input" type="text" value="${escapeHtml(c.visit_time || "")}" placeholder="折扣碼／內容" />
+            <input id="ecpExpiry" class="jr-input" type="text" value="${escapeHtml(meta.expiry)}" placeholder="效期（選填 例：2027/03止）" />
+          </div>
+          ${!isHub ? `
+            <div style="margin-bottom:6px;">
               <select id="ecpScope" class="jr-select">
-                <option value="global" ${!c.trip_id ? "selected" : ""}>🌍 跨旅程通用</option>
-                <option value="trip" ${c.trip_id ? "selected" : ""}>📍 僅限本趟</option>
+                <option value="global" ${!c.trip_id ? "selected" : ""}>🌍 全站好康庫通用（跨旅程）</option>
+                <option value="trip" ${c.trip_id ? "selected" : ""}>📍 僅限本趟旅程</option>
               </select>
             </div>
-            <input id="ecpUrl" class="jr-input" type="url" value="${escapeHtml(c.url || "")}" placeholder="優惠券網頁連結（選填）" style="margin-bottom:6px;" />
-            <input id="ecpNote" class="jr-input" type="text" value="${escapeHtml(c.note || "")}" placeholder="使用條件／滿額門檻" style="margin-bottom:6px;" />
-            <div style="margin-bottom:6px;"><label class="jr-field-lbl">📷 更換／上傳條碼圖片</label><input id="ecpFile" class="jr-input" type="file" accept="image/*" /></div>
-            <div class="inline-edit-actions">
-              <button type="button" class="btn-save-sm" data-cp-save="${c.id}">💾 儲存</button>
-              <button type="button" class="btn-cancel-sm" data-cp-cancel>取消</button>
-            </div>
-          </div>
-        `;
-      }
-      return `
-        <div class="coupon-card">
-          <div class="rest-top" style="margin-bottom:5px;">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <span class="badge badge-red">${escapeHtml(c.city || "🏷️ 優惠券")}</span>
-              <span class="badge ${c.trip_id ? "badge-navy" : "badge-teal"}">${c.trip_id ? "📍 本趟" : "🌍 通用"}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:3px;">
-              <button type="button" class="jr-edit-toggle" data-cp-edit="${c.id}">✏️ 編輯</button>
-              <button type="button" class="del-btn" data-cp-del="${c.id}">✕</button>
-            </div>
-          </div>
-          <div style="display:flex;gap:10px;align-items:flex-start;">
-            <div style="flex:1;min-width:0;">
-              <div class="rest-name">${escapeHtml(c.name)}</div>
-              ${c.visit_time ? `<button type="button" class="coupon-code-pill" data-cp-copy="${escapeHtml(c.visit_time)}" title="點擊複製">🎟️ ${escapeHtml(c.visit_time)} 📋</button>` : ""}
-              ${c.note ? `<div class="small-muted" style="margin-top:5px;">📝 ${escapeHtml(c.note)}</div>` : ""}
-            </div>
-            ${c.photo_url ? `<img class="attach-thumb" style="width:68px;height:68px;" src="${escapeHtml(c.photo_url)}" alt="條碼" data-cp-show="${c.id}" />` : ""}
-          </div>
-          <div class="exp-actions" style="margin-top:9px;">
-            <button type="button" class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.3;" data-cp-show="${c.id}">🔍 結帳出示條碼／折扣</button>
-            ${c.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:1;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(c.url)}">🔗 優惠券網頁 ↗</a>` : ""}
+          ` : ""}
+          <input id="ecpUrl" class="jr-input" type="url" value="${escapeHtml(c.url || "")}" placeholder="優惠券官方網頁連結（選填）" style="margin-bottom:6px;" />
+          <input id="ecpNote" class="jr-input" type="text" value="${escapeHtml(c.note || "")}" placeholder="使用條件／滿額門檻" style="margin-bottom:6px;" />
+          <div style="margin-bottom:6px;"><label class="jr-field-lbl">📷 更換／上傳條碼圖片</label><input id="ecpFile" class="jr-input" type="file" accept="image/*" /></div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn-save-sm" data-cp-save="${c.id}">💾 儲存</button>
+            <button type="button" class="btn-cancel-sm" data-cp-cancel>取消</button>
           </div>
         </div>
       `;
-    }).join("");
+    }
 
-    box.querySelectorAll("[data-cp-show]").forEach(el => el.addEventListener("click", () => openCouponOverlay(all.find(x => x.id === el.dataset.cpShow))));
+    return `
+      <div class="coupon-card ${accentCls}">
+        <div class="rest-top" style="margin-bottom:5px;">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="badge badge-navy">${escapeHtml(countryFlag(meta.country))}・${escapeHtml(meta.region)}</span>
+            <span class="badge badge-amber">${escapeHtml(meta.storeType)}</span>
+            ${meta.expiry ? `<span class="badge badge-purple">⏳ ${escapeHtml(meta.expiry)}</span>` : ""}
+            ${c.trip_id ? `<span class="badge badge-teal">📍 單趟</span>` : ""}
+          </div>
+          <div style="display:flex;align-items:center;gap:3px;">
+            <button type="button" class="jr-edit-toggle" data-cp-edit="${c.id}">✏️ 編輯</button>
+            <button type="button" class="del-btn" data-cp-del="${c.id}">✕</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <div style="flex:1;min-width:0;">
+            <div class="rest-name">${escapeHtml(c.name)}</div>
+            ${c.visit_time ? `<button type="button" class="coupon-code-pill" data-cp-copy="${escapeHtml(c.visit_time)}" title="點擊複製">🎟️ ${escapeHtml(c.visit_time)} 📋</button>` : ""}
+            ${c.note ? `<div class="small-muted" style="margin-top:5px;">📝 ${escapeHtml(c.note)}</div>` : ""}
+          </div>
+          ${c.photo_url ? `<img class="attach-thumb" style="width:72px;height:72px;background:#fff;" src="${escapeHtml(c.photo_url)}" alt="條碼" data-cp-show="${c.id}" />` : ""}
+        </div>
+        <hr class="coupon-divider" />
+        <div class="exp-actions" style="margin-top:0;">
+          <button type="button" class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.3;" data-cp-show="${c.id}">🔍 結帳出示條碼／折扣</button>
+          ${c.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:1;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(c.url)}">🔗 優惠券網頁 ↗</a>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindCouponEvents(box, sourceList, isHub) {
+    box.querySelectorAll("[data-cp-show]").forEach(el => el.addEventListener("click", () => openCouponOverlay(sourceList.find(x => x.id === el.dataset.cpShow))));
     box.querySelectorAll("[data-cp-copy]").forEach(btn => btn.addEventListener("click", () => {
       const code = btn.dataset.cpCopy;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).then(() => showToast(`已複製「${code}」✓`));
       }
     }));
-    box.querySelectorAll("[data-cp-edit]").forEach(b => b.addEventListener("click", () => { editingCouponId = b.dataset.cpEdit; renderCoupons(); }));
-    box.querySelectorAll("[data-cp-cancel]").forEach(b => b.addEventListener("click", () => { editingCouponId = null; renderCoupons(); }));
+    box.querySelectorAll("[data-cp-edit]").forEach(b => b.addEventListener("click", () => {
+      if (isHub) { editingHubCouponId = b.dataset.cpEdit; renderHubCoupons(); }
+      else { editingCouponId = b.dataset.cpEdit; renderCoupons(); }
+    }));
+    box.querySelectorAll("[data-cp-cancel]").forEach(b => b.addEventListener("click", () => {
+      if (isHub) { editingHubCouponId = null; renderHubCoupons(); }
+      else { editingCouponId = null; renderCoupons(); }
+    }));
     box.querySelectorAll("[data-cp-save]").forEach(b => b.addEventListener("click", async () => {
-      const c = all.find(x => x.id === b.dataset.cpSave);
+      const c = sourceList.find(x => x.id === b.dataset.cpSave);
       const name = document.getElementById("ecpName").value.trim();
       if (!c || !name) { showToast("店家名稱不能為空"); return; }
       let url = document.getElementById("ecpUrl").value.trim();
@@ -3026,28 +3086,213 @@
         try { showToast("正在壓縮上傳條碼圖..."); photoUrl = await DB.uploadPhoto(fEl.files[0], "coupons"); }
         catch (err) { showToast("圖片上傳失敗：" + err.message); }
       }
-      const scope = document.getElementById("ecpScope").value;
+      const country = document.getElementById("ecpCountry").value.trim() || "日本";
+      const region = document.getElementById("ecpRegion").value.trim() || "全國連鎖";
+      const expiry = document.getElementById("ecpExpiry").value.trim();
+      const scopeEl = document.getElementById("ecpScope");
+      const nextTripId = scopeEl ? (scopeEl.value === "trip" ? activeTripId : null) : c.trip_id;
       try {
         await DB.upsertPlace(Object.assign({}, c, {
           name,
-          city: document.getElementById("ecpType").value,
-          trip_id: scope === "trip" ? trip.id : null,
+          city: encodeCouponCity(country, region),
+          meal: document.getElementById("ecpType").value,
+          trip_id: nextTripId,
+          visit_status: expiry || "可用",
           visit_time: document.getElementById("ecpCode").value.trim(),
           url,
           note: document.getElementById("ecpNote").value.trim(),
           photo_url: photoUrl
         }));
-        editingCouponId = null;
-        renderCoupons();
+        if (isHub) { editingHubCouponId = null; renderHubCoupons(); renderHubTrips(); }
+        else { editingCouponId = null; renderCoupons(); }
         showToast("已更新優惠券 ✓");
       } catch (err) { showToast("儲存失敗：" + err.message); }
     }));
     box.querySelectorAll("[data-cp-del]").forEach(b => b.addEventListener("click", async () => {
       if (!confirm("確定刪除這張優惠券嗎？")) return;
       await DB.deletePlace(b.dataset.cpDel);
-      renderCoupons();
+      if (isHub) { renderHubCoupons(); renderHubTrips(); }
+      else renderCoupons();
       showToast("已刪除優惠券");
     }));
+  }
+
+  // --- Hub Coupons View (Country -> Region -> Store Type Cascading Filters) ---
+  document.getElementById("hubCpSearch").addEventListener("input", (e) => {
+    hubCpQuery = e.target.value.trim().toLowerCase();
+    renderHubCoupons();
+  });
+
+  document.querySelectorAll("[data-hub-quick-cp]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = QUICK_COUPON_PRESETS[btn.dataset.hubQuickCp];
+      if (!p) return;
+      document.getElementById("hcpCountry").value = p.country;
+      document.getElementById("hcpRegion").value = p.region;
+      document.getElementById("hcpName").value = p.name;
+      document.getElementById("hcpType").value = p.type;
+      document.getElementById("hcpCode").value = p.code;
+      document.getElementById("hcpNote").value = p.note;
+      document.getElementById("hubCpAddDetails").open = true;
+      document.getElementById("hcpFile").focus();
+      showToast(`已帶入 ${p.name} 範本，可附條碼截圖後點「💾 收入好康庫」`);
+    });
+  });
+
+  function renderHubCoupons() {
+    const all = getAllCoupons();
+    const withImg = all.filter(c => c.photo_url).length;
+    const countriesFound = Array.from(new Set(all.map(c => parseCouponMeta(c).country)));
+    document.getElementById("hubCpTotalBadge").textContent = `${all.length} 張券`;
+    document.getElementById("hubCpHeroSub").textContent = all.length
+      ? `已收錄 ${countriesFound.length} 個國家｜📷 ${withImg} 張已備好結帳條碼圖`
+      : "一次收錄，未來每趟同國家旅程自動帶出使用！";
+
+    // Level 1: Country pills
+    const countries = ["全部", ...Array.from(new Set([...countriesFound, ...COUPON_COUNTRIES.filter(c => countriesFound.includes(c))]))];
+    const cBar = document.getElementById("hubCpCountryBar");
+    cBar.innerHTML = countries.map(c => `<button type="button" class="filter-pill ${hubCpCountry === c ? "active" : ""}" data-hcpc="${escapeHtml(c)}">${c === "全部" ? "全部國家" : escapeHtml(countryFlag(c))}</button>`).join("");
+    cBar.querySelectorAll("[data-hcpc]").forEach(b => b.addEventListener("click", () => {
+      hubCpCountry = b.dataset.hcpc;
+      hubCpRegion = "全部";
+      renderHubCoupons();
+    }));
+
+    // Level 2: Dynamic Region sub-pills based on selected country
+    const countryMatched = hubCpCountry === "全部" ? all : all.filter(c => parseCouponMeta(c).country === hubCpCountry);
+    const regions = ["全部", ...Array.from(new Set(countryMatched.map(c => parseCouponMeta(c).region)))];
+    if (!regions.includes(hubCpRegion)) hubCpRegion = "全部";
+    const rBar = document.getElementById("hubCpRegionBar");
+    rBar.innerHTML = regions.map(r => `<button type="button" class="filter-pill ${hubCpRegion === r ? "active" : ""}" data-hcpr="${escapeHtml(r)}">${r === "全部" ? "全部地區" : escapeHtml(r)}</button>`).join("");
+    rBar.querySelectorAll("[data-hcpr]").forEach(b => b.addEventListener("click", () => { hubCpRegion = b.dataset.hcpr; renderHubCoupons(); }));
+
+    // Level 3: Store Type pills
+    const tBar = document.getElementById("hubCpTypeBar");
+    tBar.innerHTML = ["全部", ...COUPON_TYPES].map(t => `<button type="button" class="filter-pill ${hubCpType === t ? "active" : ""}" data-hcpt="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join("");
+    tBar.querySelectorAll("[data-hcpt]").forEach(b => b.addEventListener("click", () => { hubCpType = b.dataset.hcpt; renderHubCoupons(); }));
+
+    const filtered = countryMatched.filter(c => {
+      const m = parseCouponMeta(c);
+      if (hubCpRegion !== "全部" && m.region !== hubCpRegion) return false;
+      if (hubCpType !== "全部" && m.storeType !== hubCpType) return false;
+      if (hubCpQuery) {
+        const hay = `${c.name} ${m.country} ${m.region} ${m.storeType} ${c.visit_time || ""} ${c.note || ""}`.toLowerCase();
+        if (!hay.includes(hubCpQuery)) return false;
+      }
+      return true;
+    });
+
+    const box = document.getElementById("hubCouponsList");
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:22px;">此分類尚無好康券，點上方「➕ Bic Camera／唐吉訶德／藥妝」快速收錄一張吧！</div>`;
+      return;
+    }
+    box.innerHTML = filtered.map(c => renderCouponCardHtml(c, editingHubCouponId === c.id, true)).join("");
+    bindCouponEvents(box, all, true);
+  }
+
+  document.getElementById("hcpAddBtn").addEventListener("click", async () => {
+    const name = document.getElementById("hcpName").value.trim();
+    if (!name) { showToast("請輸入店家名稱"); return; }
+    let url = document.getElementById("hcpUrl").value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    let photoUrl = "";
+    const fEl = document.getElementById("hcpFile");
+    if (fEl.files && fEl.files[0]) {
+      try { showToast("正在壓縮上傳條碼圖..."); photoUrl = await DB.uploadPhoto(fEl.files[0], "coupons"); }
+      catch (err) { showToast("圖片上傳失敗：" + err.message); }
+    }
+    const country = document.getElementById("hcpCountry").value || "日本";
+    const region = document.getElementById("hcpRegion").value.trim() || "全國連鎖";
+    const expiry = document.getElementById("hcpExpiry").value.trim();
+    const obj = {
+      id: DB.makeUuid(),
+      owner_id: DB.user ? DB.user.id : "local",
+      trip_id: null, // Global Hub Coupon!
+      day_date: null,
+      city: encodeCouponCity(country, region),
+      category: "優惠券",
+      meal: document.getElementById("hcpType").value,
+      name,
+      visit_status: expiry || "可用",
+      rating: 0,
+      visit_time: document.getElementById("hcpCode").value.trim(),
+      url,
+      photo_url: photoUrl,
+      note: document.getElementById("hcpNote").value.trim()
+    };
+    try {
+      await DB.upsertPlace(obj);
+      ["hcpName", "hcpCode", "hcpExpiry", "hcpUrl", "hcpNote"].forEach(id => { document.getElementById(id).value = ""; });
+      fEl.value = "";
+      document.getElementById("hubCpAddDetails").open = false;
+      renderHubCoupons();
+      renderHubTrips();
+      showToast("已收入全站好康庫 ✓");
+    } catch (err) { showToast("新增失敗：" + err.message); }
+  });
+
+  // --- Inside-Trip Coupons Sub-tab (Auto-shows matching Country + Trip Coupons!) ---
+  document.getElementById("goHubCouponsBtn").addEventListener("click", () => {
+    if (DB.isGuestMode()) { showToast("旅伴模式僅能檢視本趟優惠券"); return; }
+    activeTripId = null;
+    pref.hubTab = "coupons";
+    savePref();
+    renderScreen();
+    switchHubTab("coupons");
+  });
+
+  document.querySelectorAll("[data-quick-coupon]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = QUICK_COUPON_PRESETS[btn.dataset.quickCoupon];
+      if (!p) return;
+      document.getElementById("cpName").value = p.name;
+      document.getElementById("cpStoreType").value = p.type;
+      document.getElementById("cpCountry").value = p.country;
+      document.getElementById("cpRegion").value = p.region;
+      document.getElementById("cpCode").value = p.code;
+      document.getElementById("cpNote").value = p.note;
+      document.getElementById("couponAddDetails").open = true;
+      document.getElementById("cpFile").focus();
+      showToast(`已帶入 ${p.name} 範本，可附條碼截圖後點「加入好康庫」`);
+    });
+  });
+
+  function renderCoupons() {
+    const trip = getActiveTrip();
+    const box = document.getElementById("couponsList");
+    const rBar = document.getElementById("couponRegionBar");
+    const fBar = document.getElementById("couponFilterBar");
+    if (!trip || !box) return;
+
+    const tripCountry = (trip.country || "日本").trim();
+    document.getElementById("tripCpScopeTitle").textContent = `🏷️ ${countryFlag(tripCountry)} 適用好康券（連動好康庫）`;
+    document.getElementById("goHubCouponsBtn").style.display = DB.isGuestMode() ? "none" : "inline-flex";
+    const cpCountryEl = document.getElementById("cpCountry");
+    if (cpCountryEl && !cpCountryEl.value) cpCountryEl.value = tripCountry;
+
+    const all = getCouponsForTrip(trip.id);
+    const regions = ["全部", ...Array.from(new Set(all.map(c => parseCouponMeta(c).region)))];
+    if (!regions.includes(couponRegionFilter)) couponRegionFilter = "全部";
+    rBar.innerHTML = regions.map(r => `<button type="button" class="filter-pill ${couponRegionFilter === r ? "active" : ""}" data-cpr="${escapeHtml(r)}">${r === "全部" ? "全部地區" : "📍 " + escapeHtml(r)}</button>`).join("");
+    rBar.querySelectorAll("[data-cpr]").forEach(b => b.addEventListener("click", () => { couponRegionFilter = b.dataset.cpr; renderCoupons(); }));
+
+    fBar.innerHTML = ["全部", ...COUPON_TYPES].map(f => `<button type="button" class="filter-pill ${couponFilter === f ? "active" : ""}" data-cpf="${escapeHtml(f)}">${escapeHtml(f)}</button>`).join("");
+    fBar.querySelectorAll("[data-cpf]").forEach(b => b.addEventListener("click", () => { couponFilter = b.dataset.cpf; renderCoupons(); }));
+
+    const filtered = all.filter(c => {
+      const m = parseCouponMeta(c);
+      if (couponRegionFilter !== "全部" && m.region !== couponRegionFilter) return false;
+      if (couponFilter !== "全部" && m.storeType !== couponFilter) return false;
+      return true;
+    });
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:20px;">尚無此條件的優惠券，點上方快速範本或到主頁「🏷️ 好康庫」新增即可跨旅程共用！</div>`;
+      return;
+    }
+
+    box.innerHTML = filtered.map(c => renderCouponCardHtml(c, editingCouponId === c.id, false)).join("");
+    bindCouponEvents(box, all, false);
   }
 
   document.getElementById("cpAddBtn").addEventListener("click", async () => {
@@ -3063,14 +3308,16 @@
       catch (err) { showToast("圖片上傳失敗：" + err.message); }
     }
     const scope = document.getElementById("cpScope").value;
+    const country = document.getElementById("cpCountry").value.trim() || trip.country || "日本";
+    const region = document.getElementById("cpRegion").value.trim() || "全國連鎖";
     const obj = {
       id: DB.makeUuid(),
       owner_id: DB.user ? DB.user.id : "local",
       trip_id: (scope === "trip" || DB.isGuestMode()) ? trip.id : null,
       day_date: null,
-      city: document.getElementById("cpStoreType").value,
+      city: encodeCouponCity(country, region),
       category: "優惠券",
-      meal: "不限",
+      meal: document.getElementById("cpStoreType").value,
       name,
       visit_status: "可用",
       rating: 0,
@@ -3085,7 +3332,7 @@
       fEl.value = "";
       document.getElementById("couponAddDetails").open = false;
       renderCoupons();
-      showToast("已加入優惠券夾 ✓");
+      showToast("已加入好康庫 ✓");
     } catch (err) { showToast("新增失敗：" + err.message); }
   });
 
