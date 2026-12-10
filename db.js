@@ -434,8 +434,12 @@
       if (d) Object.assign(d, patch);
       saveLocalStore(this.store);
       if (this.isCloudActive()) {
-        const { error } = await this.sb.from("trip_days").update(patch).eq("id", dayId);
+        const { data, error } = await this.sb.from("trip_days").update(patch).eq("id", dayId).select("id");
         if (error) throw error;
+        if ((!data || !data.length) && d) {
+          const { error: upErr } = await this.sb.from("trip_days").upsert(d);
+          if (upErr) throw upErr;
+        }
       }
     }
 
@@ -445,6 +449,15 @@
       saveLocalStore(this.store);
       if (this.isCloudActive()) {
         const { error } = await this.sb.from("trip_days").insert(dayObj);
+        if (error) throw error;
+      }
+    }
+
+    async deleteDay(dayId) {
+      this.store.days = this.store.days.filter(x => x.id !== dayId);
+      saveLocalStore(this.store);
+      if (this.isCloudActive()) {
+        const { error } = await this.sb.from("trip_days").delete().eq("id", dayId);
         if (error) throw error;
       }
     }

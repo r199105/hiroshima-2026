@@ -55,24 +55,9 @@
           </div>
         </div>
 
-        <div class="exp-actions" style="margin-top:0;margin-bottom:8px;">
-          <button id="openCreateTripBtn" type="button" class="primary-btn" style="margin-top:0;flex:1.2;">➕ 建立新旅程</button>
-          <button id="importHiroshimaBtn" type="button" class="ghost-btn" style="flex:1;">⛩️ 匯入廣島範本</button>
-        </div>
-        <div id="legacyMigrateCard" class="card" style="background:var(--amber-soft);border-color:color-mix(in srgb,var(--amber) 35%,transparent);padding:12px 14px;">
-          <div style="font-size:13px;font-weight:800;color:var(--amber);margin-bottom:4px;">📥 匯入舊版「2026 廣島冬旅」資料（已訂 JR 車次・記帳・餐廳・筆記）</div>
-          <div id="legacyDetectInfo" class="small-muted" style="margin-bottom:8px;">可一鍵將原本舊網頁（本機或 Google 試算表 Apps Script）的資料完整搬進 Supabase！</div>
-          <div class="exp-actions" style="margin-top:0;">
-            <button id="migrateLegacyLocalBtn" type="button" class="btn-save-sm" style="background:var(--amber);">⚡ 從本機舊版一鍵搬家</button>
-            <button id="migrateLegacyGasToggleBtn" type="button" class="btn-cancel-sm">☁️ 從舊試算表搬家</button>
-          </div>
-          <div id="legacyGasPanel" style="display:none;margin-top:9px;padding-top:9px;border-top:1px dashed var(--border);">
-            <input id="legacyGasUrl" class="jr-input" type="url" placeholder="貼上舊版 Apps Script 網址 https://script.google.com/macros/s/.../exec" style="margin-bottom:6px;" />
-            <div class="add-row" style="margin-top:0;">
-              <input id="legacyGasPin" class="jr-input" type="password" placeholder="舊版密碼（SECRET_PIN）" />
-              <button id="migrateLegacyGasBtn" type="button" class="add-btn">抓取並匯入</button>
-            </div>
-          </div>
+        <div class="exp-actions" style="margin-top:0;margin-bottom:12px;">
+          <button id="openCreateTripBtn" type="button" class="primary-btn" style="margin-top:0;flex:1.15;">➕ 建立新旅程</button>
+          <button id="openImportModalBtn" type="button" class="ghost-btn" style="flex:1;">📥 匯入旅程／舊資料</button>
         </div>
 
         <div id="hubTripFilterBar" class="exp-filter-bar">
@@ -458,13 +443,14 @@
         </div>
       </main>
 
-      <!-- Trip View 5: More Hub (Checklist / Weather / JP Cards / Trip Settings & Sharing) -->
+      <!-- Trip View 5: More Hub (Checklist / Coupons / Weather / JP Cards / Settings) -->
       <main id="trip-more" class="view">
         <div class="sub-nav" role="tablist">
-          <button type="button" class="sub-nav-btn active" data-sub="checklist">✅ 清單</button>
-          <button type="button" class="sub-nav-btn" data-sub="weather">🌤️ 天氣</button>
-          <button type="button" class="sub-nav-btn" data-sub="jpcards">🗣️ 大字卡</button>
-          <button type="button" class="sub-nav-btn" data-sub="settings">⚙️ 設定</button>
+          <button type="button" class="sub-nav-btn active" data-sub="checklist"><span class="sn-ic">✅</span>清單</button>
+          <button type="button" class="sub-nav-btn" data-sub="coupons"><span class="sn-ic">🏷️</span>優惠券</button>
+          <button type="button" class="sub-nav-btn" data-sub="weather"><span class="sn-ic">🌤️</span>天氣</button>
+          <button type="button" class="sub-nav-btn" data-sub="jpcards"><span class="sn-ic">🗣️</span>大字卡</button>
+          <button type="button" class="sub-nav-btn" data-sub="settings"><span class="sn-ic">⚙️</span>設定</button>
         </div>
 
         <!-- Sub 1: Checklists -->
@@ -485,6 +471,62 @@
             <button id="addClGroupBtn" type="button" class="primary-btn" style="margin-top:8px;">建立新清單分類</button>
           </div>
           <div id="checklistsContainer"></div>
+        </section>
+
+        <!-- Sub 2: Shopping Coupons & Barcodes -->
+        <section id="sub-coupons" class="sub-view">
+          <div class="card" style="background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 25%,transparent);">
+            <div style="font-size:14px;font-weight:800;color:var(--accent);">🏷️ 購物優惠券・折扣碼＆條碼夾</div>
+            <div class="small-muted" style="margin-top:4px;">
+              收錄 Bic Camera、藥妝店、唐吉訶德、Outlet 等折扣碼與條碼截圖！結帳點「🔍 結帳出示條碼」會自動切換**純白高對比全螢幕**方便店員掃描，且可跨所有日本旅程重複使用！
+            </div>
+            <div class="conv-presets" style="margin-top:8px;">
+              <button type="button" class="preset-btn" data-quick-coupon="bic">➕ Bic Camera</button>
+              <button type="button" class="preset-btn" data-quick-coupon="donki">➕ 唐吉訶德</button>
+              <button type="button" class="preset-btn" data-quick-coupon="drug">➕ 松本清／藥妝</button>
+              <button type="button" class="preset-btn" data-quick-coupon="outlet">➕ 三井／AEON</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <details id="couponAddDetails">
+              <summary>➕ 新增購物優惠券／條碼截圖</summary>
+              <div style="margin-top:10px;">
+                <div class="form-row-2">
+                  <input id="cpName" class="jr-input" type="text" placeholder="店家名稱（例：Bic Camera、唐吉訶德）" />
+                  <select id="cpStoreType" class="jr-select">
+                    <option value="⚡ 電器">⚡ 電器</option>
+                    <option value="💊 藥妝">💊 藥妝</option>
+                    <option value="🐧 唐吉訶德">🐧 唐吉訶德</option>
+                    <option value="🛍️ 百貨Outlet">🛍️ 百貨／Outlet</option>
+                    <option value="🍽️ 餐飲">🍽️ 餐飲</option>
+                    <option value="🏷️ 其他">🏷️ 其他</option>
+                  </select>
+                </div>
+                <div class="form-row-2">
+                  <input id="cpCode" class="jr-input" type="text" placeholder="折扣內容／代碼（例：免稅10%+7%）" />
+                  <select id="cpScope" class="jr-select">
+                    <option value="global">🌍 跨旅程通用（所有日本行可用）</option>
+                    <option value="trip">📍 僅限本趟旅程</option>
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input id="cpUrl" class="jr-input" type="url" placeholder="優惠券官方網頁連結（例：唐吉訶德即時券網址，選填）" />
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input id="cpNote" class="jr-input" type="text" placeholder="使用條件／滿額門檻（例：未稅滿 ¥5,000 免稅＋結帳出示護照）" />
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label class="jr-field-lbl">📷 上傳條碼／QR Code 圖片（選填，建議存好圖直接上傳！）</label>
+                  <input id="cpFile" class="jr-input" type="file" accept="image/*" />
+                </div>
+                <button id="cpAddBtn" type="button" class="primary-btn" style="margin-top:0;">加入優惠券夾</button>
+              </div>
+            </details>
+          </div>
+
+          <div id="couponFilterBar" class="exp-filter-bar"></div>
+          <div id="couponsList"></div>
         </section>
 
         <!-- Sub 2: Weather -->
@@ -544,6 +586,16 @@
               <div>
                 <label class="jr-field-lbl">圖示</label>
                 <input id="stIcon" class="jr-input" type="text" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div>
+                <label class="jr-field-lbl">出發日期</label>
+                <input id="stStartDate" class="jr-input" type="date" />
+              </div>
+              <div>
+                <label class="jr-field-lbl">回程日期</label>
+                <input id="stEndDate" class="jr-input" type="date" />
               </div>
             </div>
             <div class="form-row-2">
@@ -614,6 +666,62 @@
         <button type="button" class="nav-btn" data-trip-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
         <button type="button" class="nav-btn" data-trip-tab="more"><span class="nav-ic">🧭</span>更多</button>
       </nav>
+    </div>
+  </div>
+
+  <!-- Unified Import Trip Modal (Legacy Local / Old Sheet / Hiroshima Template / JSON) -->
+  <div id="importTripModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">📥 匯入旅程／舊版資料</span>
+        <button id="closeImportModalBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="import-option-card">
+        <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">⚡ 1. 從本機舊版廣島網頁搬家</div>
+        <div id="legacyDetectInfo" class="small-muted" style="margin-bottom:8px;">偵測此瀏覽器內的舊版 JR 班次、記帳、餐廳與筆記...</div>
+        <button id="migrateLegacyLocalBtn" type="button" class="btn-save-sm" style="width:100%;background:var(--amber);">⚡ 一鍵匯入本機舊版資料</button>
+      </div>
+
+      <div class="import-option-card">
+        <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">☁️ 2. 從舊 Google 試算表 (Apps Script) 搬家</div>
+        <div class="small-muted" style="margin-bottom:6px;">貼上原本的 Apps Script 網址與密碼，把雲端試算表裡的車次與記帳直接轉進 Supabase。</div>
+        <input id="legacyGasUrl" class="jr-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:6px;" />
+        <div class="add-row" style="margin-top:0;">
+          <input id="legacyGasPin" class="jr-input" type="password" placeholder="舊版密碼（SECRET_PIN）" />
+          <button id="migrateLegacyGasBtn" type="button" class="add-btn">抓取匯入</button>
+        </div>
+      </div>
+
+      <div class="import-option-card">
+        <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">⛩️ 3. 匯入「2026 廣島冬旅」完整 8 天範本</div>
+        <div class="small-muted" style="margin-bottom:8px;">匯入全新廣島 8 天行程、16 張景點照、JR 車次與日文大字卡（匯入後每頁皆可自由修改）。</div>
+        <button id="importHiroshimaBtn" type="button" class="ghost-btn" style="width:100%;">⛩️ 匯入全新廣島範本</button>
+      </div>
+
+      <div class="import-option-card" style="margin-bottom:0;">
+        <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">📂 4. 從 JSON 備份檔還原</div>
+        <button id="importJsonModalBtn" type="button" class="ghost-btn" style="width:100%;">📂 選擇 JSON 備份檔匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen High-Contrast Coupon / Barcode Scanner Overlay (Always Pure White BG) -->
+  <div id="couponFullOverlay" class="coupon-full-overlay" role="dialog" aria-modal="true">
+    <div class="jp-full-top">
+      <span id="cpFullBadge" class="badge badge-red">🏷️ 優惠券</span>
+      <button id="cpFullCloseBtn" type="button" class="icon-btn" style="background:#F3F4F6;color:#111827;border-color:#D1D5DB;" aria-label="關閉">✕</button>
+    </div>
+    <div style="margin:auto 0;text-align:center;padding:12px 0;">
+      <div id="cpFullTitle" style="font-size:20px;font-weight:900;color:#111827;"></div>
+      <div id="cpFullCodeWrap" style="display:none;"><div id="cpFullCode" class="coupon-full-code"></div></div>
+      <img id="cpFullImg" class="coupon-full-img" style="display:none;" src="" alt="條碼" />
+      <div id="cpFullNote" style="font-size:14px;color:#4B5563;margin-top:8px;white-space:pre-wrap;"></div>
+    </div>
+    <div class="jp-full-actions">
+      <button id="cpFullCopyBtn" type="button" class="btn-save-sm" style="max-width:170px;display:none;">📋 複製折扣碼</button>
+      <a id="cpFullLinkBtn" class="map-chip link-chip" style="display:none;font-size:13.5px;padding:8px 14px;" target="_blank" rel="noopener" href="#">🔗 開啟優惠券網頁 ↗</a>
+      <button id="cpFullDoneBtn" type="button" class="btn-cancel-sm" style="background:#F3F4F6;color:#111827;border-color:#D1D5DB;">關閉</button>
     </div>
   </div>
 

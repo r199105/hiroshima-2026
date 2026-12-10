@@ -35,11 +35,14 @@
   let formCustomSplit = ["我", "旅伴"];
 
   let editingDayPanel = false;
+  let editingSlotKey = null; // "morning" | "lunch" | "afternoon" | "dinner" | "evening"
   let editingStopKey = null;
-  let editingLinkKey = null;
+  let editingLinkKey = null; // "dayId::curated::idx" or "dayId::custom::idx"
   let editingBookingId = null;
   let editingPlaceId = null;
   let editingHubPlaceId = null;
+  let editingCouponId = null;
+  let couponFilter = "全部";
   let editingExpId = null;
   let editingClGroupId = null;
   let editingClItemKey = null;
@@ -130,7 +133,11 @@
   }
 
   function getTripPlaces(tripId) {
-    return (DB.store.places || []).filter(p => p.trip_id === tripId);
+    return (DB.store.places || []).filter(p => p.trip_id === tripId && p.category !== "優惠券");
+  }
+
+  function getCouponsForTrip(tripId) {
+    return (DB.store.places || []).filter(p => p.category === "優惠券" && (!p.trip_id || p.trip_id === tripId));
   }
 
   function getTripExpenses(tripId) {
@@ -204,6 +211,43 @@
   }
   document.getElementById("jpFullCloseBtn").addEventListener("click", () => jpOverlay.classList.remove("open"));
   document.getElementById("jpFullDoneBtn").addEventListener("click", () => jpOverlay.classList.remove("open"));
+
+  // Fullscreen Pure-White High-Contrast Coupon / Barcode Overlay
+  const cpOverlay = document.getElementById("couponFullOverlay");
+  let activeOverlayCouponCode = "";
+  function openCouponOverlay(cp) {
+    if (!cp) return;
+    document.getElementById("cpFullBadge").textContent = cp.city || "🏷️ 優惠券";
+    document.getElementById("cpFullTitle").textContent = cp.name || "";
+    const code = (cp.visit_time || "").trim();
+    activeOverlayCouponCode = code;
+    document.getElementById("cpFullCodeWrap").style.display = code ? "block" : "none";
+    document.getElementById("cpFullCode").textContent = code;
+    document.getElementById("cpFullCopyBtn").style.display = code ? "inline-block" : "none";
+    const imgEl = document.getElementById("cpFullImg");
+    if (cp.photo_url) {
+      imgEl.src = cp.photo_url;
+      imgEl.style.display = "block";
+    } else {
+      imgEl.style.display = "none";
+    }
+    document.getElementById("cpFullNote").textContent = cp.note || "";
+    const lk = document.getElementById("cpFullLinkBtn");
+    if (cp.url) {
+      lk.href = cp.url;
+      lk.style.display = "inline-flex";
+    } else {
+      lk.style.display = "none";
+    }
+    cpOverlay.classList.add("open");
+  }
+  document.getElementById("cpFullCloseBtn").addEventListener("click", () => cpOverlay.classList.remove("open"));
+  document.getElementById("cpFullDoneBtn").addEventListener("click", () => cpOverlay.classList.remove("open"));
+  document.getElementById("cpFullCopyBtn").addEventListener("click", () => {
+    if (activeOverlayCouponCode && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(activeOverlayCouponCode).then(() => showToast(`已複製「${activeOverlayCouponCode}」✓`));
+    }
+  });
 
   // ---------- Auth & Cloud UI ----------
   function updateAuthUi() {
@@ -520,6 +564,7 @@
     savePref();
     document.querySelectorAll(".sub-nav-btn").forEach(b => b.classList.toggle("active", b.dataset.sub === sub));
     document.querySelectorAll(".sub-view").forEach(v => v.classList.toggle("active", v.id === "sub-" + sub));
+    if (sub === "coupons") renderCoupons();
     if (sub === "weather" && weatherLoadedForTrip !== activeTripId) loadTripWeather(false);
     if (sub === "settings") fillTripSettingsForm();
   }
@@ -547,9 +592,8 @@
   });
 
   function renderHubTrips() {
-    updateLegacyMigrateHint();
     const trips = DB.store.trips || [];
-    const places = DB.store.places || [];
+    const places = (DB.store.places || []).filter(p => p.category !== "優惠券");
     const expenses = DB.store.expenses || [];
     const rateByTrip = {};
     trips.forEach(t => { rateByTrip[t.id] = Number(t.exchange_rate) || 0.215; });
@@ -726,13 +770,27 @@
     }
   });
 
+  // Unified Import Trip Modal Controls
+  const importTripModal = document.getElementById("importTripModal");
+  document.getElementById("openImportModalBtn").addEventListener("click", () => {
+    updateLegacyMigrateHint();
+    importTripModal.classList.add("open");
+  });
+  document.getElementById("closeImportModalBtn").addEventListener("click", () => importTripModal.classList.remove("open"));
+  importTripModal.addEventListener("click", e => { if (e.target === importTripModal) importTripModal.classList.remove("open"); });
+  document.getElementById("importJsonModalBtn").addEventListener("click", () => {
+    importTripModal.classList.remove("open");
+    document.getElementById("anImportJsonFile").click();
+  });
+
   document.getElementById("importHiroshimaBtn").addEventListener("click", async () => {
     const exists = (DB.store.trips || []).some(t => t.title.includes("2026 廣島"));
     if (exists && !confirm("資料庫裡已經有「2026 廣島冬旅」，要再匯入一份全新範本嗎？")) return;
     try {
       const seed = window.buildHiroshimaSeed(DB.makeUuid, DB.user ? DB.user.id : "local");
       await DB.createTripBundle(seed.trip, seed.days, seed.bookings, seed.places, seed.expenses);
-      renderScreen();
+      importTripModal.classList.remove("open");
+      openTripWorkspace(seed.trip.id);
       showToast("已匯入「2026 廣島冬旅」完整 8 天範本 ✓");
     } catch (err) {
       showToast("匯入失敗：" + err.message);
@@ -879,6 +937,7 @@
     try {
       showToast("正在搬移舊版車次與記帳資料到雲端...");
       await DB.createTripBundle(seed.trip, seed.days, seed.bookings, seed.places, seed.expenses);
+      importTripModal.classList.remove("open");
       openTripWorkspace(seed.trip.id);
       showToast(`搬家完成！已匯入 ${seed.expenses.length} 筆記帳與全部 JR 車次 ✓`);
     } catch (err) {
@@ -890,11 +949,6 @@
     const old = readLegacyLocalData();
     if (!old) { showToast("此瀏覽器找不到本機舊版資料，請改用「從舊試算表搬家」"); return; }
     await importLegacyPayloadToSupabase(old);
-  });
-
-  document.getElementById("migrateLegacyGasToggleBtn").addEventListener("click", () => {
-    const p = document.getElementById("legacyGasPanel");
-    p.style.display = p.style.display === "none" ? "block" : "none";
   });
 
   document.getElementById("migrateLegacyGasBtn").addEventListener("click", async () => {
@@ -922,7 +976,7 @@
   });
 
   function renderHubPlaces() {
-    const places = DB.store.places || [];
+    const places = (DB.store.places || []).filter(p => p.category !== "優惠券");
     const trips = DB.store.trips || [];
     const tripNameById = {};
     trips.forEach(t => { tripNameById[t.id] = `${t.icon || "✈️"} ${t.title}`; });
@@ -1302,11 +1356,12 @@
     renderTripPlaces();
     renderTripExpenses();
     renderChecklists();
+    renderCoupons();
     renderJpCards();
     fillTripSettingsForm();
   }
 
-  // ---- Trip View 1: Daily Itinerary (with Full Day Editor!) ----
+  // ---- Trip View 1: Daily Itinerary (with Direct Per-Slot Edit, Full Day Edit, Add/Delete Day!) ----
   function renderDayStrip() {
     const days = getTripDays(activeTripId);
     if (selectedDayIdx >= days.length) selectedDayIdx = Math.max(0, days.length - 1);
@@ -1321,17 +1376,72 @@
           <span class="dp-tag ${d.is_pass ? "" : "nopass"}">${escapeHtml(d.pass_tag || ("D" + (idx + 1)))}</span>
         </button>
       `;
-    }).join("");
+    }).join("") + `
+      <button type="button" class="day-pill" id="addTripDayBtn" style="border-style:dashed;">
+        <span class="dp-date">➕</span>
+        <span class="dp-dow">加一天</span>
+        <span class="dp-tag nopass">新增</span>
+      </button>
+    `;
     strip.querySelectorAll("[data-day-idx]").forEach(el => {
       el.addEventListener("click", () => {
         selectedDayIdx = Number(el.dataset.dayIdx);
         editingDayPanel = false;
+        editingSlotKey = null;
         editingStopKey = null;
         editingLinkKey = null;
         renderDayStrip();
         renderDayContent();
       });
     });
+    const addDayBtn = document.getElementById("addTripDayBtn");
+    if (addDayBtn) {
+      addDayBtn.addEventListener("click", async () => {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        const last = days[days.length - 1];
+        const nextD = last ? new Date(`${last.day_date}T12:00:00`) : new Date(`${trip.start_date}T12:00:00`);
+        if (last) nextD.setDate(nextD.getDate() + 1);
+        const defIso = nextD.toISOString().slice(0, 10);
+        const inputDate = prompt("請輸入新的一天日期（格式 YYYY-MM-DD）：", defIso);
+        if (!inputDate || !/^\d{4}-\d{2}-\d{2}$/.test(inputDate.trim())) {
+          if (inputDate !== null) showToast("日期格式請填 YYYY-MM-DD");
+          return;
+        }
+        const iso = inputDate.trim();
+        if (days.some(x => x.day_date === iso)) { showToast("這一天已經存在了"); return; }
+        try {
+          await DB.addDay({
+            id: DB.makeUuid(),
+            trip_id: trip.id,
+            day_date: iso,
+            day_index: days.length + 1,
+            pass_tag: `Day ${days.length + 1}`,
+            is_pass: false,
+            stay: trip.country || "",
+            loc_name: trip.country || "",
+            loc_lat: null,
+            loc_lon: null,
+            theme: `Day ${days.length + 1} 自由行程`,
+            tip: "",
+            flight: null,
+            photos: [],
+            slots: { morningTransit: "", morningPlan: "點右上角「✏️ 編輯」填寫行程", lunch: "", afternoonTransit: "", afternoonPlan: "", dinner: "", eveningTransit: "", eveningPlan: "" },
+            done_slots: {},
+            custom_stops: [],
+            maps: [],
+            links: [],
+            custom_links: [],
+            note: ""
+          });
+          const updatedDays = getTripDays(trip.id);
+          selectedDayIdx = updatedDays.findIndex(x => x.day_date === iso);
+          renderDayStrip();
+          renderDayContent();
+          showToast(`已新增 ${iso} ✓`);
+        } catch (err) { showToast("新增失敗：" + err.message); }
+      });
+    }
   }
 
   function renderDayContent() {
@@ -1399,6 +1509,7 @@
             <button type="button" id="saveEditDayBtn" class="btn-save-sm">💾 儲存本日行程</button>
             <button type="button" id="cancelEditDayBtn" class="btn-cancel-sm">取消</button>
           </div>
+          ${days.length > 1 ? `<div style="text-align:right;margin-top:8px;"><button type="button" id="deleteThisDayBtn" class="preset-btn" style="color:var(--accent);font-size:11.5px;">🗑️ 刪除這一天</button></div>` : ""}
         </div>
       `;
     }
@@ -1489,62 +1600,99 @@
 
     function doneBtn(slotKey) {
       const done = !!doneMap[slotKey];
-      return `<button type="button" class="slot-done-btn ${done ? "done" : ""}" data-slot-done="${slotKey}">${done ? "✅ 已完成（展開）" : "○ 完成"}</button>`;
+      return `
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button type="button" class="jr-edit-toggle" data-slot-edit="${slotKey}" title="編輯此時段">${editingSlotKey === slotKey ? "收起" : "✏️ 編輯"}</button>
+          <button type="button" class="slot-done-btn ${done ? "done" : ""}" data-slot-done="${slotKey}">${done ? "✅ 已完成" : "○ 完成"}</button>
+        </div>
+      `;
     }
 
-    // Morning / Lunch / Afternoon / Dinner / Evening
-    if (slots.morningTransit || slots.morningPlan) {
-      html += `
-        <div class="slot-card ${doneMap.morning ? "is-done" : ""}">
-          <div class="slot-head"><span class="slot-label">🌅 早上</span>${doneBtn("morning")}</div>
-          <div class="slot-content-wrap">
-            ${slots.morningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.morningTransit)}</div>` : ""}
-            <p class="slot-body">${escapeHtml(slots.morningPlan || "")}</p>
+    function slotEditorHtml(slotKey) {
+      if (editingSlotKey !== slotKey) return "";
+      if (slotKey === "lunch" || slotKey === "dinner") {
+        const val = slotKey === "lunch" ? (slots.lunch || "") : (slots.dinner || "");
+        return `
+          <div class="inline-edit-box">
+            <label class="jr-field-lbl">${slotKey === "lunch" ? "🍜 午餐安排" : "🍻 晚餐安排"}</label>
+            <textarea id="esPlan" class="jr-input" rows="2">${escapeHtml(val)}</textarea>
+            <div class="inline-edit-actions">
+              <button type="button" class="btn-save-sm" data-slot-save="${slotKey}">💾 儲存</button>
+              <button type="button" class="btn-cancel-sm" data-slot-cancel>取消</button>
+            </div>
+          </div>
+        `;
+      }
+      const tVal = slots[slotKey + "Transit"] || "";
+      const pVal = slots[slotKey + "Plan"] || "";
+      return `
+        <div class="inline-edit-box">
+          <div style="margin-bottom:6px;">
+            <label class="jr-field-lbl">🚆 交通方式（選填）</label>
+            <input id="esTransit" class="jr-input" type="text" value="${escapeHtml(tVal)}" placeholder="例：搭新幹線／路面電車..." />
+          </div>
+          <div>
+            <label class="jr-field-lbl">📍 行程內容</label>
+            <textarea id="esPlan" class="jr-input" rows="3">${escapeHtml(pVal)}</textarea>
+          </div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn-save-sm" data-slot-save="${slotKey}">💾 儲存</button>
+            <button type="button" class="btn-cancel-sm" data-slot-cancel>取消</button>
           </div>
         </div>
       `;
     }
-    if (slots.lunch || dayPlaces.some(p => p.meal === "午餐" || p.meal === "早餐")) {
-      html += `
-        <div class="meal-card ${doneMap.lunch ? "is-done" : ""}">
-          <div class="meal-top"><div class="meal-title">🍜 午餐</div>${doneBtn("lunch")}</div>
-          <div class="meal-content-wrap">
-            <div class="meal-text">${escapeHtml(slots.lunch || "尚未安排")}</div>
-            ${mealPlacesHtml(["早餐", "午餐"])}
-          </div>
+
+    // Morning / Lunch / Afternoon / Dinner / Evening (every slot directly editable!)
+    html += `
+      <div class="slot-card ${doneMap.morning ? "is-done" : ""}">
+        <div class="slot-head"><span class="slot-label">🌅 早上</span>${doneBtn("morning")}</div>
+        <div class="slot-content-wrap">
+          ${slots.morningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.morningTransit)}</div>` : ""}
+          <p class="slot-body">${escapeHtml(slots.morningPlan || "（尚未填寫，點右上角 ✏️ 編輯）")}</p>
+          ${slotEditorHtml("morning")}
         </div>
-      `;
-    }
-    if (slots.afternoonTransit || slots.afternoonPlan) {
-      html += `
-        <div class="slot-card ${doneMap.afternoon ? "is-done" : ""}">
-          <div class="slot-head"><span class="slot-label">☀️ 下午</span>${doneBtn("afternoon")}</div>
-          <div class="slot-content-wrap">
-            ${slots.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.afternoonTransit)}</div>` : ""}
-            <p class="slot-body">${escapeHtml(slots.afternoonPlan || "")}</p>
-            ${mealPlacesHtml(["下午茶"])}
-          </div>
+      </div>
+    `;
+    html += `
+      <div class="meal-card ${doneMap.lunch ? "is-done" : ""}">
+        <div class="meal-top"><div class="meal-title">🍜 午餐</div>${doneBtn("lunch")}</div>
+        <div class="meal-content-wrap">
+          <div class="meal-text">${escapeHtml(slots.lunch || "尚未安排")}</div>
+          ${slotEditorHtml("lunch")}
+          ${mealPlacesHtml(["早餐", "午餐"])}
         </div>
-      `;
-    }
-    if (slots.dinner || dayPlaces.some(p => p.meal === "晚餐" || p.meal === "宵夜")) {
-      html += `
-        <div class="meal-card ${doneMap.dinner ? "is-done" : ""}">
-          <div class="meal-top"><div class="meal-title">🍻 晚餐</div>${doneBtn("dinner")}</div>
-          <div class="meal-content-wrap">
-            <div class="meal-text">${escapeHtml(slots.dinner || "尚未安排")}</div>
-            ${mealPlacesHtml(["晚餐", "宵夜"])}
-          </div>
+      </div>
+    `;
+    html += `
+      <div class="slot-card ${doneMap.afternoon ? "is-done" : ""}">
+        <div class="slot-head"><span class="slot-label">☀️ 下午</span>${doneBtn("afternoon")}</div>
+        <div class="slot-content-wrap">
+          ${slots.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.afternoonTransit)}</div>` : ""}
+          <p class="slot-body">${escapeHtml(slots.afternoonPlan || "（尚未填寫，點右上角 ✏️ 編輯）")}</p>
+          ${slotEditorHtml("afternoon")}
+          ${mealPlacesHtml(["下午茶"])}
         </div>
-      `;
-    }
-    if (slots.eveningTransit || slots.eveningPlan) {
+      </div>
+    `;
+    html += `
+      <div class="meal-card ${doneMap.dinner ? "is-done" : ""}">
+        <div class="meal-top"><div class="meal-title">🍻 晚餐</div>${doneBtn("dinner")}</div>
+        <div class="meal-content-wrap">
+          <div class="meal-text">${escapeHtml(slots.dinner || "尚未安排")}</div>
+          ${slotEditorHtml("dinner")}
+          ${mealPlacesHtml(["晚餐", "宵夜"])}
+        </div>
+      </div>
+    `;
+    if (slots.eveningTransit || slots.eveningPlan || editingSlotKey === "evening") {
       html += `
         <div class="slot-card ${doneMap.evening ? "is-done" : ""}">
           <div class="slot-head"><span class="slot-label">🌙 晚上</span>${doneBtn("evening")}</div>
           <div class="slot-content-wrap">
             ${slots.eveningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.eveningTransit)}</div>` : ""}
             <p class="slot-body">${escapeHtml(slots.eveningPlan || "")}</p>
+            ${slotEditorHtml("evening")}
           </div>
         </div>
       `;
@@ -1621,9 +1769,15 @@
       `;
     }
 
+    const curatedLinks = Array.isArray(d.links) ? d.links : [];
     const customLinks = Array.isArray(d.custom_links) ? d.custom_links : [];
-    const editLinkIdx = (editingLinkKey && editingLinkKey.startsWith(d.id + "::")) ? Number(editingLinkKey.split("::")[1]) : -1;
-    const editLinkObj = editLinkIdx >= 0 ? customLinks[editLinkIdx] : null;
+    let editLinkKind = null, editLinkIdx = -1, editLinkObj = null;
+    if (editingLinkKey && editingLinkKey.startsWith(d.id + "::")) {
+      const parts = editingLinkKey.split("::");
+      editLinkKind = parts[1];
+      editLinkIdx = Number(parts[2]);
+      editLinkObj = editLinkKind === "curated" ? curatedLinks[editLinkIdx] : customLinks[editLinkIdx];
+    }
     html += `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
@@ -1631,12 +1785,18 @@
           <button type="button" id="dayLinkToggleBtn" class="jr-edit-toggle">➕ 新增連結</button>
         </div>
         <div class="map-chips">
-          ${(d.links || []).map(lk => `<a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(lk.url)}">${escapeHtml(lk.label)} ↗</a>`).join("")}
+          ${curatedLinks.map((lk, ci) => `
+            <span class="map-chip link-chip" style="padding-right:5px;">
+              <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">${escapeHtml(lk.label)} ↗</a>
+              <button type="button" class="link-del" data-edit-link="curated::${ci}">✏️</button>
+              <button type="button" class="link-del" data-del-link="curated::${ci}">✕</button>
+            </span>
+          `).join("")}
           ${customLinks.map((lk, ci) => `
             <span class="map-chip link-chip" style="padding-right:5px;">
               <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">🔗 ${escapeHtml(lk.label)} ↗</a>
-              <button type="button" class="link-del" data-edit-link="${ci}">✏️</button>
-              <button type="button" class="link-del" data-del-link="${ci}">✕</button>
+              <button type="button" class="link-del" data-edit-link="custom::${ci}">✏️</button>
+              <button type="button" class="link-del" data-del-link="custom::${ci}">✕</button>
             </span>
           `).join("")}
         </div>
@@ -1715,6 +1875,52 @@
     }
     const cancelDayBtn = document.getElementById("cancelEditDayBtn");
     if (cancelDayBtn) cancelDayBtn.addEventListener("click", () => { editingDayPanel = false; renderDayContent(); });
+    const delDayBtn = document.getElementById("deleteThisDayBtn");
+    if (delDayBtn) {
+      delDayBtn.addEventListener("click", async () => {
+        if (!confirm(`確定要刪除 ${d.day_date} 這一天的行程嗎？`)) return;
+        try {
+          await DB.deleteDay(d.id);
+          editingDayPanel = false;
+          selectedDayIdx = Math.max(0, selectedDayIdx - 1);
+          renderDayStrip();
+          renderDayContent();
+          showToast("已刪除該日行程");
+        } catch (err) { showToast("刪除失敗：" + err.message); }
+      });
+    }
+
+    // Bind per-slot inline editors
+    container.querySelectorAll("[data-slot-edit]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.slotEdit;
+        editingSlotKey = (editingSlotKey === k) ? null : k;
+        renderDayContent();
+      });
+    });
+    container.querySelectorAll("[data-slot-cancel]").forEach(btn => {
+      btn.addEventListener("click", () => { editingSlotKey = null; renderDayContent(); });
+    });
+    container.querySelectorAll("[data-slot-save]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const k = btn.dataset.slotSave;
+        const nextSlots = Object.assign({}, d.slots || {});
+        const planEl = document.getElementById("esPlan");
+        const transitEl = document.getElementById("esTransit");
+        if (k === "lunch" || k === "dinner") {
+          nextSlots[k] = planEl ? planEl.value.trim() : "";
+        } else {
+          nextSlots[k + "Transit"] = transitEl ? transitEl.value.trim() : "";
+          nextSlots[k + "Plan"] = planEl ? planEl.value.trim() : "";
+        }
+        try {
+          await DB.updateDay(d.id, { slots: nextSlots });
+          editingSlotKey = null;
+          renderDayContent();
+          showToast("已儲存此時段行程 ✓");
+        } catch (err) { showToast("儲存失敗：" + (err.message || err)); }
+      });
+    });
 
     container.querySelectorAll(".photo-card").forEach(card => {
       const p = d.photos[Number(card.dataset.photoIdx)];
@@ -1797,21 +2003,37 @@
         let url = document.getElementById("editLinkUrl").value.trim();
         if (!label || !url) { showToast("名稱與網址不能為空"); return; }
         if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-        const next = (d.custom_links || []).slice();
-        next[editLinkIdx] = { label, url };
-        editingLinkKey = null;
-        await DB.updateDay(d.id, { custom_links: next });
+        if (editLinkKind === "curated") {
+          const next = (d.links || []).slice();
+          next[editLinkIdx] = { label, url };
+          editingLinkKey = null;
+          await DB.updateDay(d.id, { links: next });
+        } else {
+          const next = (d.custom_links || []).slice();
+          next[editLinkIdx] = { label, url };
+          editingLinkKey = null;
+          await DB.updateDay(d.id, { custom_links: next });
+        }
         renderDayContent();
         showToast("已更新連結 ✓");
       });
     }
     container.querySelectorAll("[data-del-link]").forEach(btn => {
       btn.addEventListener("click", async () => {
-        const next = (d.custom_links || []).slice();
-        next.splice(Number(btn.dataset.delLink), 1);
+        const [kind, idxStr] = String(btn.dataset.delLink).split("::");
+        const idx = Number(idxStr);
         editingLinkKey = null;
-        await DB.updateDay(d.id, { custom_links: next });
+        if (kind === "curated") {
+          const next = (d.links || []).slice();
+          next.splice(idx, 1);
+          await DB.updateDay(d.id, { links: next });
+        } else {
+          const next = (d.custom_links || []).slice();
+          next.splice(idx, 1);
+          await DB.updateDay(d.id, { custom_links: next });
+        }
         renderDayContent();
+        showToast("已刪除連結");
       });
     });
 
@@ -2677,7 +2899,7 @@
         return `<div class="weather-day-row"><div class="wd-left"><div class="wd-title">${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})｜${escapeHtml(d.loc_name)}</div><div class="wd-sub">尚未進入 16 天預報期（當地目前 ${wi.icon} ${Math.round(cur.temperature_2m)}°C）</div></div><div class="wd-right"><div class="wd-temps">${Math.round(cur.temperature_2m)}°C</div><div class="wd-rain">即時參考</div></div></div>`;
       }).join("");
       weatherLoadedForTrip = activeTripId;
-      renderDayContent();
+      if (!editingDayPanel && !editingSlotKey && !isTypingAnywhere()) renderDayContent();
       if (toastOnDone) showToast("已更新最新天氣 ✓");
     } catch (e) {
       curBox.innerHTML = `<div style="font-size:13px;">無法載入天氣（可能離線），連網後可按「🔄 更新」。</div>`;
@@ -2687,6 +2909,184 @@
   document.getElementById("wGpsBtn").addEventListener("click", () => {
     if (!navigator.geolocation) { showToast("不支援 GPS"); return; }
     navigator.geolocation.getCurrentPosition(pos => { gpsOverride = { lat: pos.coords.latitude, lon: pos.coords.longitude }; loadTripWeather(true); }, () => showToast("無法取得 GPS 定位"));
+  });
+
+  // ---- Shopping Coupons & Barcodes Wallet (Zero-SQL Cross-Trip Cloud Storage!) ----
+  const COUPON_TYPES = ["⚡ 電器", "💊 藥妝", "🐧 唐吉訶德", "🛍️ 百貨Outlet", "🍽️ 餐飲", "🏷️ 其他"];
+  const QUICK_COUPON_PRESETS = {
+    bic: { name: "Bic Camera", type: "⚡ 電器", code: "免稅 10% + 最高 7%", url: "", note: "未稅滿 ¥5,000 免稅（家電 7%、藥妝 5%、日本酒 3%），結帳出示條碼與護照。" },
+    donki: { name: "唐吉訶德 Don Quijote", type: "🐧 唐吉訶德", code: "免稅 10% + 5%~7%", url: "", note: "未稅滿 ¥10,000 享 5%、滿 ¥30,000 享 7%；請貼上官方即時優惠券網頁連結，結帳當場點開！" },
+    drug: { name: "松本清 / 大國藥妝 / Sundrug", type: "💊 藥妝", code: "免稅 10% + 3%~7%", url: "", note: "未稅滿 ¥10,000/¥30,000/¥50,000 分級折扣，結帳前出示條碼截圖與護照。" },
+    outlet: { name: "三井 Outlet / AEON MALL", type: "🛍️ 百貨Outlet", code: "外國旅客折價券 / 5% OFF", url: "", note: "到服務台出示護照或此優惠券 QR Code 兌換外國旅客優惠。" }
+  };
+
+  document.querySelectorAll("[data-quick-coupon]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = QUICK_COUPON_PRESETS[btn.dataset.quickCoupon];
+      if (!p) return;
+      document.getElementById("cpName").value = p.name;
+      document.getElementById("cpStoreType").value = p.type;
+      document.getElementById("cpCode").value = p.code;
+      document.getElementById("cpNote").value = p.note;
+      document.getElementById("couponAddDetails").open = true;
+      document.getElementById("cpFile").focus();
+      showToast(`已帶入 ${p.name} 範本，可附條碼截圖後點「加入優惠券夾」`);
+    });
+  });
+
+  function renderCoupons() {
+    const trip = getActiveTrip();
+    const box = document.getElementById("couponsList");
+    const fBar = document.getElementById("couponFilterBar");
+    if (!trip || !box) return;
+
+    const all = getCouponsForTrip(trip.id);
+    const filters = ["全部", ...COUPON_TYPES];
+    fBar.innerHTML = filters.map(f => `<button type="button" class="filter-pill ${couponFilter === f ? "active" : ""}" data-cpf="${escapeHtml(f)}">${escapeHtml(f)}</button>`).join("");
+    fBar.querySelectorAll("[data-cpf]").forEach(b => b.addEventListener("click", () => { couponFilter = b.dataset.cpf; renderCoupons(); }));
+
+    const filtered = couponFilter === "全部" ? all : all.filter(c => (c.city || "🏷️ 其他") === couponFilter);
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:20px;">還沒有收錄優惠券或條碼，點上方「➕ Bic Camera／唐吉訶德／藥妝」快速建立吧！</div>`;
+      return;
+    }
+
+    box.innerHTML = filtered.map(c => {
+      if (editingCouponId === c.id) {
+        return `
+          <div class="coupon-card">
+            <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯優惠券／條碼</div>
+            <div class="form-row-2">
+              <input id="ecpName" class="jr-input" type="text" value="${escapeHtml(c.name)}" placeholder="店家名稱" />
+              <select id="ecpType" class="jr-select">${COUPON_TYPES.map(t => `<option value="${t}" ${(c.city || "🏷️ 其他") === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+            </div>
+            <div class="form-row-2">
+              <input id="ecpCode" class="jr-input" type="text" value="${escapeHtml(c.visit_time || "")}" placeholder="折扣碼／內容" />
+              <select id="ecpScope" class="jr-select">
+                <option value="global" ${!c.trip_id ? "selected" : ""}>🌍 跨旅程通用</option>
+                <option value="trip" ${c.trip_id ? "selected" : ""}>📍 僅限本趟</option>
+              </select>
+            </div>
+            <input id="ecpUrl" class="jr-input" type="url" value="${escapeHtml(c.url || "")}" placeholder="優惠券網頁連結（選填）" style="margin-bottom:6px;" />
+            <input id="ecpNote" class="jr-input" type="text" value="${escapeHtml(c.note || "")}" placeholder="使用條件／滿額門檻" style="margin-bottom:6px;" />
+            <div style="margin-bottom:6px;"><label class="jr-field-lbl">📷 更換／上傳條碼圖片</label><input id="ecpFile" class="jr-input" type="file" accept="image/*" /></div>
+            <div class="inline-edit-actions">
+              <button type="button" class="btn-save-sm" data-cp-save="${c.id}">💾 儲存</button>
+              <button type="button" class="btn-cancel-sm" data-cp-cancel>取消</button>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="coupon-card">
+          <div class="rest-top" style="margin-bottom:5px;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span class="badge badge-red">${escapeHtml(c.city || "🏷️ 優惠券")}</span>
+              <span class="badge ${c.trip_id ? "badge-navy" : "badge-teal"}">${c.trip_id ? "📍 本趟" : "🌍 通用"}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:3px;">
+              <button type="button" class="jr-edit-toggle" data-cp-edit="${c.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-cp-del="${c.id}">✕</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <div style="flex:1;min-width:0;">
+              <div class="rest-name">${escapeHtml(c.name)}</div>
+              ${c.visit_time ? `<button type="button" class="coupon-code-pill" data-cp-copy="${escapeHtml(c.visit_time)}" title="點擊複製">🎟️ ${escapeHtml(c.visit_time)} 📋</button>` : ""}
+              ${c.note ? `<div class="small-muted" style="margin-top:5px;">📝 ${escapeHtml(c.note)}</div>` : ""}
+            </div>
+            ${c.photo_url ? `<img class="attach-thumb" style="width:68px;height:68px;" src="${escapeHtml(c.photo_url)}" alt="條碼" data-cp-show="${c.id}" />` : ""}
+          </div>
+          <div class="exp-actions" style="margin-top:9px;">
+            <button type="button" class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.3;" data-cp-show="${c.id}">🔍 結帳出示條碼／折扣</button>
+            ${c.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:1;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(c.url)}">🔗 優惠券網頁 ↗</a>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    box.querySelectorAll("[data-cp-show]").forEach(el => el.addEventListener("click", () => openCouponOverlay(all.find(x => x.id === el.dataset.cpShow))));
+    box.querySelectorAll("[data-cp-copy]").forEach(btn => btn.addEventListener("click", () => {
+      const code = btn.dataset.cpCopy;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => showToast(`已複製「${code}」✓`));
+      }
+    }));
+    box.querySelectorAll("[data-cp-edit]").forEach(b => b.addEventListener("click", () => { editingCouponId = b.dataset.cpEdit; renderCoupons(); }));
+    box.querySelectorAll("[data-cp-cancel]").forEach(b => b.addEventListener("click", () => { editingCouponId = null; renderCoupons(); }));
+    box.querySelectorAll("[data-cp-save]").forEach(b => b.addEventListener("click", async () => {
+      const c = all.find(x => x.id === b.dataset.cpSave);
+      const name = document.getElementById("ecpName").value.trim();
+      if (!c || !name) { showToast("店家名稱不能為空"); return; }
+      let url = document.getElementById("ecpUrl").value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      let photoUrl = c.photo_url || "";
+      const fEl = document.getElementById("ecpFile");
+      if (fEl && fEl.files && fEl.files[0]) {
+        try { showToast("正在壓縮上傳條碼圖..."); photoUrl = await DB.uploadPhoto(fEl.files[0], "coupons"); }
+        catch (err) { showToast("圖片上傳失敗：" + err.message); }
+      }
+      const scope = document.getElementById("ecpScope").value;
+      try {
+        await DB.upsertPlace(Object.assign({}, c, {
+          name,
+          city: document.getElementById("ecpType").value,
+          trip_id: scope === "trip" ? trip.id : null,
+          visit_time: document.getElementById("ecpCode").value.trim(),
+          url,
+          note: document.getElementById("ecpNote").value.trim(),
+          photo_url: photoUrl
+        }));
+        editingCouponId = null;
+        renderCoupons();
+        showToast("已更新優惠券 ✓");
+      } catch (err) { showToast("儲存失敗：" + err.message); }
+    }));
+    box.querySelectorAll("[data-cp-del]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("確定刪除這張優惠券嗎？")) return;
+      await DB.deletePlace(b.dataset.cpDel);
+      renderCoupons();
+      showToast("已刪除優惠券");
+    }));
+  }
+
+  document.getElementById("cpAddBtn").addEventListener("click", async () => {
+    const trip = getActiveTrip();
+    const name = document.getElementById("cpName").value.trim();
+    if (!trip || !name) { showToast("請輸入店家名稱"); return; }
+    let url = document.getElementById("cpUrl").value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    let photoUrl = "";
+    const fEl = document.getElementById("cpFile");
+    if (fEl.files && fEl.files[0]) {
+      try { showToast("正在上傳條碼圖片..."); photoUrl = await DB.uploadPhoto(fEl.files[0], "coupons"); }
+      catch (err) { showToast("圖片上傳失敗：" + err.message); }
+    }
+    const scope = document.getElementById("cpScope").value;
+    const obj = {
+      id: DB.makeUuid(),
+      owner_id: DB.user ? DB.user.id : "local",
+      trip_id: (scope === "trip" || DB.isGuestMode()) ? trip.id : null,
+      day_date: null,
+      city: document.getElementById("cpStoreType").value,
+      category: "優惠券",
+      meal: "不限",
+      name,
+      visit_status: "可用",
+      rating: 0,
+      visit_time: document.getElementById("cpCode").value.trim(),
+      url,
+      photo_url: photoUrl,
+      note: document.getElementById("cpNote").value.trim()
+    };
+    try {
+      await DB.upsertPlace(obj);
+      ["cpName", "cpCode", "cpUrl", "cpNote"].forEach(id => { document.getElementById(id).value = ""; });
+      fEl.value = "";
+      document.getElementById("couponAddDetails").open = false;
+      renderCoupons();
+      showToast("已加入優惠券夾 ✓");
+    } catch (err) { showToast("新增失敗：" + err.message); }
   });
 
   // JP Show Cards
@@ -2760,6 +3160,8 @@
     if (!trip) return;
     document.getElementById("stTitle").value = trip.title || "";
     document.getElementById("stIcon").value = trip.icon || "✈️";
+    document.getElementById("stStartDate").value = trip.start_date || "";
+    document.getElementById("stEndDate").value = trip.end_date || "";
     document.getElementById("stCountry").value = trip.country || "";
     document.getElementById("stStatus").value = trip.status || "planned";
     document.getElementById("stCurrency").value = trip.currency || "JPY";
@@ -2807,9 +3209,14 @@
       try { showToast("正在上傳封面照..."); coverUrl = await DB.uploadPhoto(fEl.files[0], "covers"); fEl.value = ""; }
       catch (err) { showToast("封面上傳失敗：" + err.message); }
     }
+    const startD = document.getElementById("stStartDate").value || trip.start_date;
+    const endD = document.getElementById("stEndDate").value || trip.end_date;
     const patch = {
       title: document.getElementById("stTitle").value.trim() || trip.title,
       icon: document.getElementById("stIcon").value.trim() || "✈️",
+      start_date: startD,
+      end_date: endD,
+      subtitle: `${fmtShortDate(startD)}–${fmtShortDate(endD)} ・ ${getTripDays(trip.id).length} 天`,
       country: document.getElementById("stCountry").value.trim(),
       status: document.getElementById("stStatus").value,
       currency: (document.getElementById("stCurrency").value.trim() || "JPY").toUpperCase(),

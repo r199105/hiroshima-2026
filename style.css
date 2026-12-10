@@ -168,12 +168,12 @@ html, body {
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Hub Hero & Trip Cards */
-.hub-hero {
+.card.hub-hero {
   background: linear-gradient(135deg, #1B365D 0%, #1D6F63 100%);
   color: #FFFFFF;
   border: none;
 }
-body.dark .hub-hero { background: linear-gradient(135deg, #1F3558 0%, #154E46 100%); }
+body.dark .card.hub-hero { background: linear-gradient(135deg, #1F3558 0%, #154E46 100%); }
 .hub-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
 .trip-card {
@@ -206,11 +206,11 @@ body.dark .hub-hero { background: linear-gradient(135deg, #1F3558 0%, #154E46 10
 .trip-card-title { font-size: 17px; font-weight: 800; line-height: 1.25; }
 .trip-card-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; }
 
-/* Sub Nav */
+/* Sub Nav (5 compact tabs inside More) */
 .sub-nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
   background: var(--surface-soft);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -222,13 +222,19 @@ body.dark .hub-hero { background: linear-gradient(135deg, #1F3558 0%, #154E46 10
   background: transparent;
   color: var(--muted);
   border-radius: 10px;
-  padding: 8px 4px;
-  font-size: 12.5px;
+  padding: 7px 2px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
   font-family: inherit;
   white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.15;
 }
+.sub-nav-btn .sn-ic { font-size: 15px; }
 .sub-nav-btn.active { background: var(--surface); color: var(--navy); box-shadow: var(--shadow); }
 body.dark .sub-nav-btn.active { color: var(--accent); }
 .sub-view { display: none; }
@@ -284,8 +290,8 @@ body.dark .day-pill.active { background: var(--accent); border-color: var(--acce
   box-shadow: var(--shadow);
   margin-bottom: 12px;
 }
-.hero-card { background: linear-gradient(135deg, #1B365D 0%, #2B4C7E 100%); color: #FFFFFF; border: none; }
-body.dark .hero-card { background: linear-gradient(135deg, #24385A 0%, #1B2942 100%); }
+.card.hero-card { background: linear-gradient(135deg, #1B365D 0%, #2B4C7E 100%); color: #FFFFFF; border: none; }
+body.dark .card.hero-card { background: linear-gradient(135deg, #24385A 0%, #1B2942 100%); }
 .hero-day-label { font-size: 12px; opacity: 0.88; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .hero-title { font-size: 19px; font-weight: 800; margin: 4px 0 8px; line-height: 1.3; }
 .hero-badges { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -482,8 +488,8 @@ body.dark .jp-full-overlay { background: #0F172A; color: #F8FAFC; }
 .rest-inline-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 6px 9px; font-size: 12.5px; }
 
 /* Expenses, Budget, Tax-Free & Split */
-.exp-hero { background: linear-gradient(135deg, #1D6F63 0%, #155E75 100%); color: #FFFFFF; border: none; }
-body.dark .exp-hero { background: linear-gradient(135deg, #164E46 0%, #164E63 100%); }
+.card.exp-hero { background: linear-gradient(135deg, #1D6F63 0%, #155E75 100%); color: #FFFFFF; border: none; }
+body.dark .card.exp-hero { background: linear-gradient(135deg, #164E46 0%, #164E63 100%); }
 .exp-total-main { font-size: 28px; font-weight: 800; margin: 2px 0 4px; }
 .exp-sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .exp-sub-box { background: rgba(255, 255, 255, 0.14); border-radius: 10px; padding: 8px 10px; font-size: 12px; }
@@ -569,8 +575,76 @@ body.dark .add-btn { background: var(--accent); }
 body.dark .jp-card-jp { color: #E2E8F0; }
 
 /* Weather */
-.weather-hero { background: linear-gradient(135deg, #0F4C81 0%, #2563EB 100%); color: #FFFFFF; border: none; }
-body.dark .weather-hero { background: linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%); }
+.card.weather-hero { background: linear-gradient(135deg, #0F4C81 0%, #2563EB 100%); color: #FFFFFF; border: none; }
+body.dark .card.weather-hero { background: linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%); }
+
+/* Coupon / Barcode Wallet & High-Contrast Scanner Overlay */
+.coupon-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+}
+.coupon-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px dashed color-mix(in srgb, var(--amber) 45%, transparent);
+  border-radius: 9px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+.coupon-full-overlay {
+  position: fixed;
+  inset: 0;
+  background: #FFFFFF;
+  color: #111827;
+  z-index: 135;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.coupon-full-overlay.open { display: flex; }
+.coupon-full-img {
+  max-width: 100%;
+  max-height: 56vh;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  margin: 12px auto;
+  display: block;
+}
+.coupon-full-code {
+  font-size: clamp(24px, 7vw, 38px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #111827;
+  background: #FEF3C7;
+  border: 2px dashed #D97706;
+  border-radius: 14px;
+  padding: 12px 18px;
+  display: inline-block;
+  margin: 10px 0;
+}
+.import-option-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
 .weather-big { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
 .weather-temp { font-size: 36px; font-weight: 800; line-height: 1; }
 .weather-day-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 8px; box-shadow: var(--shadow); }
