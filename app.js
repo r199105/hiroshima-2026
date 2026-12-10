@@ -365,8 +365,8 @@
   });
 
   document.getElementById("cloudPullNowBtn").addEventListener("click", async () => {
-    await refreshFromCloud(false);
-    authModal.classList.remove("open");
+    const ok = await refreshFromCloud(false);
+    if (ok) authModal.classList.remove("open");
   });
 
   document.getElementById("uploadLocalToCloudBtn").addEventListener("click", async () => {
@@ -420,8 +420,14 @@
       updateAuthUi();
       renderScreen();
       if (!silent) showToast("已同步雲端最新資料 ✓");
+      return true;
     } catch (err) {
-      if (!silent) showToast("雲端載入失敗：" + (err.message || err));
+      const msg = (err && (err.message || err.details || err.hint)) ? `${err.message || ""}${err.details ? " / " + err.details : ""}` : String(err);
+      const box = document.getElementById("authStatusBox");
+      if (box) box.textContent = `❌ 雲端載入失敗：${msg}`;
+      console.error("[TravelHub Cloud Error]", err);
+      if (!silent) showToast("雲端載入失敗：" + msg);
+      return false;
     }
   }
 
