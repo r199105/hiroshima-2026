@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=6" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -976,6 +976,9 @@
           <button id="authSignOutBtn" type="button" class="ghost-btn" style="color:var(--accent);">登出帳號</button>
         </div>
       </div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v6)</button>
+      </div>
     </div>
   </div>
 
@@ -1006,9 +1009,9 @@
 
   <!-- Official Supabase JS SDK v2 (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-config.js"></script>
-  <script src="./hiroshima-seed.js"></script>
-  <script src="./db.js"></script>
-  <script src="./app.js"></script>
+  <script src="./supabase-config.js?v=6"></script>
+  <script src="./hiroshima-seed.js?v=6"></script>
+  <script src="./db.js?v=6"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>

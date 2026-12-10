@@ -3501,8 +3501,34 @@
   window.addEventListener("offline", updateOnlineBanner);
 
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+        .then(reg => { try { reg.update(); } catch (e) {} })
+        .catch(() => {});
+    });
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!swReloaded) {
+        swReloaded = true;
+        window.location.reload();
+      }
+    });
   }
+
+  document.getElementById("forceAppUpdateBtn").addEventListener("click", async () => {
+    try {
+      showToast("正在清除舊快取並重新載入最新版...");
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+    } catch (e) {}
+    window.location.href = `${window.location.pathname}?reload=${Date.now()}`;
+  });
 
   async function boot() {
     applyTheme();
