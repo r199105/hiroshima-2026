@@ -9,6 +9,6 @@
  * 如果不想寫在這裡，也可以留空，直接在網頁右上角點「☁️」輸入連線資訊！
  */
 window.SUPABASE_DEFAULT_CONFIG = {
-  url: "https://vineflfrraoybjvcyvjk.supabase.co",     // 例："https://abcdefghijklmno.supabase.co"
-  anonKey: "sb_publishable_LofBaqeVDeAhPknS5lXyNg_-M1t0wtL"  // 例："eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 或 "sb_publishable_..."
+  url: "",     // 例："https://abcdefghijklmno.supabase.co"
+  anonKey: ""  // 例："eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 或 "sb_publishable_..."
 };

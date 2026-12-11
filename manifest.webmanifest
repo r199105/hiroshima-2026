@@ -1,17 +1,32 @@
 {
-  "name": "個人財務＆卡庫中樞｜資產・月損益・帳單・信用卡",
-  "short_name": "財務卡庫",
-  "description": "整合個人資產負債、台美股期貨報價、月損益一鍵快照、歷年帳單與信用卡福利額度管家，支援 Supabase 雲端同步與離線使用。",
+  "name": "我的旅遊資料庫｜個人多旅程手冊",
+  "short_name": "旅遊手冊",
+  "description": "個人跨旅程旅遊資料庫 PWA：管理所有過去與未來的旅程、每日行程、交通票券、美食景點庫、記帳分帳、即時天氣與日文大字卡，支援 Supabase 雲端同步與離線使用。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F6F7FB",
-  "theme_color": "#0F172A",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1B365D",
   "lang": "zh-Hant",
   "icons": [
-    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
