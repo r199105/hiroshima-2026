@@ -110,6 +110,8 @@ window.buildHiroshimaSeed = function buildHiroshimaSeed(makeUuid, ownerId) {
     budget_twd: 60000,
     hotel_name: "廣島市區飯店（連住 7 晚）",
     hotel_url: "https://maps.app.goo.gl/rV92MtWXmrtdjSRH8",
+    hotel_lat: 34.3977,
+    hotel_lng: 132.4753,
     travelers: ["我", "旅伴"],
     tags: ["日本", "廣島", "JR Pass", "冬旅"],
     status: "planned",
@@ -452,18 +454,21 @@ window.buildHiroshimaSeed = function buildHiroshimaSeed(makeUuid, ownerId) {
       id: makeUuid(), owner_id: ownerId || "local", trip_id: tripId, day_date: "2026-12-19",
       city: "廣島", category: "餐飲", meal: "晚餐", name: "お好み村（八昌／あとむ）",
       visit_status: "現場排隊", rating: 0, visit_time: "", url: "", photo_url: "",
+      lat: 34.3924, lng: 132.4628,
       note: "2F–4F 整棟都是廣島燒老店，建議帶現金備用"
     },
     {
       id: makeUuid(), owner_id: ownerId || "local", trip_id: tripId, day_date: "2026-12-24",
       city: "廣島", category: "餐飲", meal: "晚餐", name: "かき船 かなわ（水上牡蠣餐廳）",
       visit_status: "尚未訂位", rating: 0, visit_time: "18:30", url: "", photo_url: "",
+      lat: 34.3941, lng: 132.4526,
       note: "平安夜晚餐候選！廣島河畔百年老字號牡蠣料理，務必提早訂位"
     },
     {
       id: makeUuid(), owner_id: ownerId || "local", trip_id: tripId, day_date: "2026-12-25",
       city: "宮島", category: "餐飲", meal: "午餐", name: "うえの 穴子飯（宮島口）／牡蠣屋（表參道）",
       visit_status: "現場排隊", rating: 0, visit_time: "", url: "", photo_url: "",
+      lat: 34.3125, lng: 132.3033,
       note: "宮島必吃現烤生蠔與蒲燒星鰻飯"
     }
   ];

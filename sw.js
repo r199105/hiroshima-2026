@@ -1,15 +1,15 @@
-const CACHE_NAME = "travel-hub-v9";
+const CACHE_NAME = "travel-hub-v10";
 const WEATHER_CACHE = "travel-hub-weather-v1";
 const IMG_CACHE = "travel-hub-img-v1";
 
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css?v=9",
-  "./supabase-config.js?v=9",
-  "./hiroshima-seed.js?v=9",
-  "./db.js?v=9",
-  "./app.js?v=9",
+  "./style.css?v=10",
+  "./supabase-config.js?v=10",
+  "./hiroshima-seed.js?v=10",
+  "./db.js?v=10",
+  "./app.js?v=10",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
@@ -39,6 +39,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
+
+  // Never cache version.json so PWA always detects fresh GitHub deployments immediately
+  if (url.pathname.endsWith("/version.json")) {
+    event.respondWith(fetch(new Request(req, { cache: "no-store" })));
+    return;
+  }
 
   // Never cache Supabase API / Auth / Realtime endpoints
   if (url.hostname.endsWith(".supabase.co") || url.hostname.endsWith(".supabase.in")) {

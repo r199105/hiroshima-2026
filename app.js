@@ -7,6 +7,7 @@
 (() => {
   "use strict";
 
+  const APP_VERSION = "v10";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -31,7 +32,19 @@
   let anYearFilter = "全部";
   let bkFilter = "全部";
   let tpFilter = "全部";
+  let tpCatFilter = "全部";
   let tpSort = pref.tpSort || "time";
+  let activeToolboxTab = "maps"; // "maps" | "links" | "docs" | "note"
+  let tripMapInstance = null;
+  let tripMapMarkersLayer = null;
+  let tripMapRouteLayer = null;
+  let tripMapMarkerByKey = new Map();
+  let tripMapLayerFilter = "全部";
+  let tripMapShowRoute = true;
+  let mapPickTarget = null; // { type: "place", id, name } | { type: "hotel", tripId, name }
+  let swRegRef = null;
+  let dismissedUpdateVer = "";
+  let lastUpdateCheckAt = 0;
   let expFilter = "全部";
   let selectedExpCat = "餐飲";
   let formCustomSplit = ["我", "旅伴"];
@@ -935,6 +948,10 @@
     editingExpId = null;
     editingStopKey = null;
     editingLinkKey = null;
+    tpFilter = "全部";
+    tpCatFilter = "全部";
+    tripMapLayerFilter = "全部";
+    stopMapPickMode();
     const days = getTripDays(tripId);
     const todayIdx = days.findIndex(d => d.day_date === getJstParts().iso);
     selectedDayIdx = todayIdx >= 0 ? todayIdx : 0;
@@ -986,7 +1003,11 @@
     document.querySelectorAll("#tripShell .view").forEach(v => v.classList.toggle("active", v.id === "trip-" + tab));
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "itinerary") renderDayContent();
-    if (tab === "more") switchMoreSub(sub || pref.moreSubTab || "checklist");
+    if (tab === "places") {
+      renderTripPlaces();
+      setTimeout(() => { renderTripMap(); }, 60);
+    }
+    if (tab === "more") switchMoreSub(sub || pref.moreSubTab || "docs");
   }
   document.querySelectorAll("[data-trip-tab]").forEach(b => b.addEventListener("click", () => switchTripTab(b.dataset.tripTab)));
   document.querySelectorAll(".sub-nav-btn").forEach(b => b.addEventListener("click", () => switchMoreSub(b.dataset.sub)));
@@ -1554,6 +1575,7 @@
 
     const collapsed = isCollapsed(`pl::${p.id}`, true);
     const statusCls = (p.visit_status === "已訂位" || p.visit_status === "已造訪") ? "badge-teal" : "badge-amber";
+    const hasCoords = p.lat != null && p.lng != null && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng));
     return `
       <div class="rest-card ${collapsed ? "is-collapsed" : ""}">
         <div class="cc-head" data-place-toggle="${p.id}">
@@ -1562,30 +1584,45 @@
               ${p.city ? `<span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.city)}</span>` : ""}
               ${!isHub && p.day_date ? `<span class="badge badge-teal" style="font-size:10.5px;padding:1px 7px;">${fmtShortDate(p.day_date)}</span>` : ""}
               ${isHub && p.trip_id && tripNameById[p.trip_id] ? `<span class="badge badge-purple" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(tripNameById[p.trip_id])}</span>` : ""}
-              <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${MEAL_ICONS[p.meal] || "📍"} ${escapeHtml(p.meal === "不限" ? p.category : p.meal)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}</span>
+              <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${PLACE_CAT_ICONS[p.category] || MEAL_ICONS[p.meal] || "📍"} ${escapeHtml(p.meal && p.meal !== "不限" ? p.meal : p.category)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}</span>
               <span class="badge ${statusCls}" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.visit_status)}</span>
             </div>
             <div class="cc-title" style="margin-top:3px;">${escapeHtml(p.name)} ${starsHtml(p.rating)}</div>
             ${collapsed && p.note ? `<div class="cc-sub">📝 ${escapeHtml(p.note)}</div>` : ""}
           </div>
           <div class="cc-actions">
-            <a class="map-chip link-chip" style="padding:3px 8px;font-size:11.5px;" target="_blank" rel="noopener" href="${escapeHtml(href)}" data-stop-toggle>${p.url ? "🔗" : "🗺️"}</a>
+            ${!isHub ? (hasCoords
+              ? `<button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);padding:3px 7px;" data-place-focus-map="${p.id}" data-stop-toggle title="在地圖上查看">📍</button>`
+              : `<button type="button" class="jr-edit-toggle" style="background:var(--amber-soft);color:var(--amber);padding:3px 7px;" data-place-pin-map="${p.id}" data-stop-toggle title="一鍵加圖標到地圖">＋📍</button>`
+            ) : ""}
+            <a class="map-chip link-chip" style="padding:3px 7px;font-size:11.5px;" target="_blank" rel="noopener" href="${escapeHtml(href)}" data-stop-toggle>${p.url ? "🔗" : "🗺️"}</a>
             <span class="cc-chevron" aria-hidden="true">▾</span>
           </div>
         </div>
         <div class="cc-body">
           <div style="display:flex;gap:10px;align-items:flex-start;">
             <div style="flex:1;min-width:0;">
-              ${p.note ? `<div class="small-muted" style="margin-bottom:6px;">📝 ${escapeHtml(p.note)}</div>` : `<div class="small-muted" style="margin-bottom:6px;">尚未填寫備註，可點「✏️ 編輯」補充必點菜色或心得。</div>`}
+              ${p.note ? `<div class="small-muted" style="margin-bottom:6px;">📝 ${escapeHtml(p.note)}</div>` : `<div class="small-muted" style="margin-bottom:6px;">尚未填寫備註，可點「✏️ 編輯」補充亮點或心得。</div>`}
+              ${!isHub ? `<div class="small-muted" style="margin-bottom:6px;">${hasCoords ? `🗺️ 已標記於旅程地圖（${Number(p.lat).toFixed(4)}, ${Number(p.lng).toFixed(4)}）` : "🗺️ 尚未在地圖標記圖標，點下方即可一鍵定位！"}</div>` : ""}
             </div>
             ${p.photo_url ? `<img class="attach-thumb" src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.name)}" data-zoom-img="${escapeHtml(p.photo_url)}" data-zoom-cap="${escapeHtml(p.name)}" />` : ""}
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;flex-wrap:wrap;">
+          ${!isHub ? `
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              ${hasCoords
+                ? `<button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-place-focus-map="${p.id}">🗺️ 在地圖查看</button>
+                   <button type="button" class="jr-edit-toggle" data-place-pick-map="${p.id}">🎯 重設地圖位置</button>`
+                : `<button type="button" class="jr-edit-toggle" style="background:var(--navy);color:#fff;border-color:var(--navy);" data-place-pin-map="${p.id}">📍 一鍵加圖標到地圖</button>
+                   <button type="button" class="jr-edit-toggle" data-place-pick-map="${p.id}">🎯 手動點地圖定位</button>`
+              }
+            </div>
+          ` : ""}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;flex-wrap:wrap;">
             <select class="jr-select ${p.visit_status === "已訂位" || p.visit_status === "已造訪" ? "status-done" : ""}" style="width:auto;min-width:110px;padding:5px 9px;" data-place-status="${p.id}">
               ${PLACE_STATUSES.map(st => `<option value="${st}" ${p.visit_status === st ? "selected" : ""}>${st}</option>`).join("")}
             </select>
             <div style="display:flex;align-items:center;gap:4px;">
-              <a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(href)}">${p.url ? "🔗 開啟連結 ↗" : "🗺️ 地圖 ↗"}</a>
+              <a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(href)}">${p.url ? "🔗 開啟連結 ↗" : "🗺️ 導航 ↗"}</a>
               <button type="button" class="jr-edit-toggle" data-place-edit="${p.id}">✏️ 編輯</button>
               <button type="button" class="del-btn" data-place-del="${p.id}" title="刪除">✕</button>
             </div>
@@ -1602,6 +1639,24 @@
         toggleCollapsed(`pl::${head.dataset.placeToggle}`, true);
         if (isHub) renderHubPlaces();
         else renderTripPlaces();
+      });
+    });
+    listEl.querySelectorAll("[data-place-pin-map]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const p = (DB.store.places || []).find(x => x.id === btn.dataset.placePinMap);
+        if (p) await pinPlaceToMap(p, { flyTo: true, offerManualPick: true });
+      });
+    });
+    listEl.querySelectorAll("[data-place-focus-map]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = (DB.store.places || []).find(x => x.id === btn.dataset.placeFocusMap);
+        if (p) focusMapOnPlace(p);
+      });
+    });
+    listEl.querySelectorAll("[data-place-pick-map]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = (DB.store.places || []).find(x => x.id === btn.dataset.placePickMap);
+        if (p) startMapPickMode({ type: "place", id: p.id, name: p.name });
       });
     });
     listEl.querySelectorAll("[data-zoom-img]").forEach(img => {
@@ -1655,7 +1710,7 @@
         try {
           await DB.upsertPlace(updated);
           if (isHub) { editingHubPlaceId = null; renderHubPlaces(); renderHubTrips(); }
-          else { editingPlaceId = null; renderTripPlaces(); renderDayContent(); }
+          else { editingPlaceId = null; renderTripPlaces(); renderTripMap(); renderDayContent(); }
           showToast("已儲存地點資料 ✓");
         } catch (err) { showToast("儲存失敗：" + err.message); }
       });
@@ -1677,7 +1732,7 @@
         try {
           await DB.deletePlace(btn.dataset.placeDel);
           if (isHub) { renderHubPlaces(); renderHubTrips(); }
-          else { renderTripPlaces(); renderDayContent(); }
+          else { renderTripPlaces(); renderTripMap(); renderDayContent(); }
           showToast("已刪除地點");
         } catch (err) { showToast("刪除失敗：" + err.message); }
       });
@@ -1799,6 +1854,7 @@
     renderDayContent();
     renderBookings();
     renderTripPlaces();
+    if (pref.tripTab === "places") setTimeout(() => renderTripMap(true), 60);
     renderTripExpenses();
     renderDocs();
     renderChecklists();
@@ -1840,6 +1896,10 @@
         renderDayContent();
       });
     });
+    const activePill = strip.querySelector(".day-pill.active");
+    if (activePill && typeof activePill.scrollIntoView === "function") {
+      try { activePill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+    }
     const addDayBtn = document.getElementById("addTripDayBtn");
     if (addDayBtn) {
       addDayBtn.addEventListener("click", async () => {
@@ -1909,6 +1969,7 @@
 
     const allTripDocs = getTripDocs(activeTripId);
     const dayDocs = allTripDocs.filter(doc => doc.day_date === d.day_date);
+    const dayBookings = getTripBookings(activeTripId).filter(b => b.day_date === d.day_date);
 
     let html = `
       <div class="card hero-card">
@@ -1919,10 +1980,16 @@
         <div class="hero-title">${escapeHtml(d.theme || "尚未設定本日主題")}</div>
         <div class="hero-badges">
           ${d.pass_tag ? `<span class="badge badge-glass">🎫 ${escapeHtml(d.pass_tag)}</span>` : ""}
-          ${trip.hotel_url ? `<a class="badge badge-glass-link" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 住宿導航 ↗</a>` : ""}
           ${wBadge}
-          <button type="button" id="heroDocsBtn" class="badge badge-glass-link">📁 資料夾${allTripDocs.length ? ` (${allTripDocs.length})` : ""}</button>
-          <button type="button" id="heroJpBtn" class="badge badge-glass-link">🗣️ 大字卡</button>
+        </div>
+        <div class="hero-quick-bar">
+          ${trip.hotel_url
+            ? `<a class="hero-quick-btn" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}"><span class="hq-ic">🏨</span>回飯店</a>`
+            : `<button type="button" id="heroHotelSetBtn" class="hero-quick-btn"><span class="hq-ic">🏨</span>飯店設定</button>`
+          }
+          <button type="button" id="heroMapBtn" class="hero-quick-btn"><span class="hq-ic">🗺️</span>行程地圖</button>
+          <button type="button" id="heroDocsBtn" class="hero-quick-btn"><span class="hq-ic">📁</span>資料夾${allTripDocs.length ? `(${allTripDocs.length})` : ""}</button>
+          <button type="button" id="heroJpBtn" class="hero-quick-btn"><span class="hq-ic">🗣️</span>大字卡</button>
         </div>
         ${d.tip ? `<div class="alert-box">${escapeHtml(d.tip)}</div>` : ""}
       </div>
@@ -1974,89 +2041,55 @@
       `).join("")}</div>`;
     }
 
-    // Flight banner
-    if (d.flight && d.flight.label) {
-      html += `
-        <div class="flight-banner">
-          <div class="flight-banner-head"><span>${escapeHtml(d.flight.label)}</span></div>
-          <div class="tracker-links">
-            ${d.flight.fr24 ? `<a class="tracker-btn" target="_blank" rel="noopener" href="${escapeHtml(d.flight.fr24)}">📡 Flightradar24</a>` : ""}
-            ${d.flight.fa ? `<a class="tracker-btn" target="_blank" rel="noopener" href="${escapeHtml(d.flight.fa)}">✈️ FlightAware</a>` : ""}
-            ${d.flight.google ? `<a class="tracker-btn" target="_blank" rel="noopener" href="${escapeHtml(d.flight.google)}">🔍 Google 動態</a>` : ""}
-          </div>
-        </div>
-      `;
-    }
-
-    // Daily Bookings / JR Reference Card
-    const dayBookings = getTripBookings(activeTripId).filter(b => b.day_date === d.day_date);
-    if (dayBookings.length) {
+    // Unified Flight + Daily Transit Bookings Card (only shown when today has flight or bookings)
+    if ((d.flight && d.flight.label) || dayBookings.length) {
       const bkSecCol = isCollapsed("daysec::bookings", false);
+      const countLbl = dayBookings.length ? `（${dayBookings.length} 筆車次）` : "";
       html += `
         <div class="jr-ref-card ${bkSecCol ? "is-collapsed" : ""}">
           <div class="jr-ref-head sec-card-toggle" data-daysec-toggle="daysec::bookings" style="${bkSecCol ? "margin-bottom:0;" : ""}">
-            <span>🚅 今日交通＆票券時刻（${dayBookings.length} 筆）</span>
+            <span>${d.flight && d.flight.label ? "✈️" : "🚅"} 今日航班與交通時刻${countLbl}</span>
             <div style="display:flex;align-items:center;gap:4px;">
-              <button type="button" id="goBkTabBtn" class="jr-edit-toggle">編輯時刻 ↗</button>
+              ${dayBookings.length ? `<button type="button" id="goBkTabBtn" class="jr-edit-toggle">管理 ↗</button>` : ""}
               <span class="cc-chevron">▾</span>
             </div>
           </div>
           <div class="sec-card-body">
-          ${dayBookings.map(b => {
-            const confirmed = b.status === "已網路預訂" || b.status === "已領取實體票" || b.status === "已預訂";
-            let cdHtml = "";
-            if (isTodayDay) {
-              const sm = parseStartMinutes(b.time_window);
-              if (sm !== null) {
-                const diff = sm - jst.minutes;
-                if (diff > 0) cdHtml = `<div class="jr-countdown-tag">⏳ 距出發 ${Math.floor(diff / 60) ? Math.floor(diff / 60) + "時" : ""}${diff % 60}分</div>`;
-                else if (diff >= -10) cdHtml = `<div class="jr-countdown-tag">🚄 即將發車</div>`;
-                else cdHtml = `<div class="jr-countdown-tag passed">✓ 已發車</div>`;
+            ${d.flight && d.flight.label ? `
+              <div style="margin-bottom:${dayBookings.length ? "8px" : "0"};padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--border);">
+                <div style="font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:6px;">${escapeHtml(d.flight.label)}</div>
+                <div class="tracker-links">
+                  ${d.flight.fr24 ? `<a class="tracker-btn" target="_blank" rel="noopener" href="${escapeHtml(d.flight.fr24)}">📡 Flightradar24</a>` : ""}
+                  ${d.flight.fa ? `<a class="tracker-btn" target="_blank" rel="noopener" href="${escapeHtml(d.flight.fa)}">✈️ FlightAware</a>` : ""}
+                  ${d.flight.google ? `<a class="tracker-btn" target="_blank" rel="noopener" href="${escapeHtml(d.flight.google)}">🔍 Google 動態</a>` : ""}
+                </div>
+              </div>
+            ` : ""}
+            ${dayBookings.map(b => {
+              const confirmed = b.status === "已網路預訂" || b.status === "已領取實體票" || b.status === "已預訂";
+              let cdHtml = "";
+              if (isTodayDay) {
+                const sm = parseStartMinutes(b.time_window);
+                if (sm !== null) {
+                  const diff = sm - jst.minutes;
+                  if (diff > 0) cdHtml = `<div class="jr-countdown-tag">⏳ 距出發 ${Math.floor(diff / 60) ? Math.floor(diff / 60) + "時" : ""}${diff % 60}分</div>`;
+                  else if (diff >= -10) cdHtml = `<div class="jr-countdown-tag">🚄 即將發車</div>`;
+                  else cdHtml = `<div class="jr-countdown-tag passed">✓ 已發車</div>`;
+                }
               }
-            }
-            return `
-              <div class="jr-ref-row ${confirmed ? "confirmed" : ""}">
-                <div style="min-width:0;">
-                  <div style="font-weight:700;">${BK_KIND_LABELS[b.kind] || "🚆"} ${b.direction ? b.direction + "｜" : ""}${escapeHtml(b.route)}</div>
-                  <div class="jr-ref-sub">${escapeHtml(b.carrier)}${b.seat_or_code ? "・" + escapeHtml(b.seat_or_code) : ""}（${escapeHtml(b.status)}）</div>
+              return `
+                <div class="jr-ref-row ${confirmed ? "confirmed" : ""}">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;">${BK_KIND_LABELS[b.kind] || "🚆"} ${b.direction ? b.direction + "｜" : ""}${escapeHtml(b.route)}</div>
+                    <div class="jr-ref-sub">${escapeHtml(b.carrier)}${b.seat_or_code ? "・" + escapeHtml(b.seat_or_code) : ""}（${escapeHtml(b.status)}）</div>
+                  </div>
+                  <div class="jr-ref-time">
+                    <div>${confirmed ? "✅ " : "🕒 "}${escapeHtml(b.time_window || "待填")}</div>
+                    ${cdHtml}
+                  </div>
                 </div>
-                <div class="jr-ref-time">
-                  <div>${confirmed ? "✅ " : "🕒 "}${escapeHtml(b.time_window || "待填")}</div>
-                  ${cdHtml}
-                </div>
-              </div>
-            `;
-          }).join("")}
-          </div>
-        </div>
-      `;
-    }
-
-    // Daily Bound Documents / QR Tickets Quick-Access Card
-    if (dayDocs.length) {
-      const docSecCol = isCollapsed("daysec::docs", false);
-      html += `
-        <div class="doc-ref-card ${docSecCol ? "is-collapsed" : ""}">
-          <div class="doc-ref-head sec-card-toggle" data-daysec-toggle="daysec::docs" style="${docSecCol ? "margin-bottom:0;" : ""}">
-            <span>📁 今日門票＆電子憑證（${dayDocs.length} 份）</span>
-            <div style="display:flex;align-items:center;gap:4px;">
-              <button type="button" id="goDocsTabBtn" class="jr-edit-toggle">資料夾 ↗</button>
-              <span class="cc-chevron">▾</span>
-            </div>
-          </div>
-          <div class="sec-card-body">
-          ${dayDocs.map(doc => {
-            const dm = parseDocMeta(doc);
-            return `
-              <div class="jr-ref-row confirmed">
-                <div style="min-width:0;flex:1;">
-                  <div style="font-weight:700;">${escapeHtml(dm.docType.split(" ")[0])} ${escapeHtml(doc.name)}</div>
-                  <div class="jr-ref-sub">${doc.visit_time ? `代號：${escapeHtml(doc.visit_time)}` : escapeHtml(dm.docType)}${doc.note ? "・" + escapeHtml(doc.note) : ""}</div>
-                </div>
-                <button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-day-doc-open="${doc.id}">${dm.fileKind === "pdf" ? "📄 檢視" : "🔍 出示"}</button>
-              </div>
-            `;
-          }).join("")}
+              `;
+            }).join("")}
           </div>
         </div>
       `;
@@ -2129,8 +2162,9 @@
       `;
     }
 
-    // Morning / Lunch / Afternoon / Dinner / Evening (every slot directly editable & foldable!)
+    // Morning / Lunch / Afternoon / Dinner / Evening — Clean Visual Timeline
     const slotFolded = (k) => editingSlotKey !== k && isCollapsed(`dayslot::${d.id}::${k}`, false);
+    html += `<div class="day-timeline">`;
     html += `
       <div class="slot-card ${doneMap.morning ? "is-done" : ""} ${slotFolded("morning") ? "is-folded is-collapsed" : ""}">
         <div class="slot-head"><span class="slot-label" data-slot-fold="morning">🌅 早上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("morning")}</div>
@@ -2184,16 +2218,17 @@
         </div>
       `;
     }
+    html += `</div>`;
 
-    // Custom Stops
+    // Custom Stops (compact, collapsed by default when empty)
     const stops = Array.isArray(d.custom_stops) ? d.custom_stops : [];
-    const stopsCol = isCollapsed("daysec::stops", false) && !editingStopKey;
+    const stopsCol = isCollapsed("daysec::stops", stops.length === 0) && !editingStopKey;
     html += `
-      <div class="card ${stopsCol ? "is-collapsed" : ""}">
+      <div class="card ${stopsCol ? "is-collapsed" : ""}" style="padding:12px 14px;">
         <div class="sec-card-toggle" data-daysec-toggle="daysec::stops" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span style="font-size:13px;font-weight:800;">📌 本日臨時加點行程（${stops.length}）</span>
+          <span style="font-size:13px;font-weight:800;">📌 本日臨時加點行程${stops.length ? `（${stops.length}）` : ""}</span>
           <div style="display:flex;align-items:center;gap:4px;">
-            <button type="button" id="dayStopToggleBtn" class="jr-edit-toggle">➕ 插入行程</button>
+            <button type="button" id="dayStopToggleBtn" class="jr-edit-toggle">➕ 加點</button>
             <span class="cc-chevron">▾</span>
           </div>
         </div>
@@ -2249,25 +2284,7 @@
       </div>
     `;
 
-    // Maps & Links
-    if ((d.maps && d.maps.length) || trip.hotel_url) {
-      const mapsCol = isCollapsed("daysec::maps", false);
-      html += `
-        <div class="card ${mapsCol ? "is-collapsed" : ""}">
-          <div class="sec-card-toggle" data-daysec-toggle="daysec::maps" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${mapsCol ? "" : "margin-bottom:4px;"}">
-            <span style="font-size:13px;font-weight:800;">📍 本日景點＆飯店一鍵導航（${(d.maps || []).length + (trip.hotel_url ? 1 : 0)}）</span>
-            <span class="cc-chevron">▾</span>
-          </div>
-          <div class="sec-card-body">
-            <div class="map-chips">
-              ${trip.hotel_url ? `<a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 回飯店 (Maps)</a>` : ""}
-              ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
+    // Unified Bottom Day Toolbox Card (Maps | Links | Docs | Note — replaces 4 separate stacked cards!)
     const curatedLinks = Array.isArray(d.links) ? d.links : [];
     const customLinks = Array.isArray(d.custom_links) ? d.custom_links : [];
     let editLinkKind = null, editLinkIdx = -1, editLinkObj = null;
@@ -2276,65 +2293,98 @@
       editLinkKind = parts[1];
       editLinkIdx = Number(parts[2]);
       editLinkObj = editLinkKind === "curated" ? curatedLinks[editLinkIdx] : customLinks[editLinkIdx];
+      activeToolboxTab = "links";
     }
-    const linksCol = isCollapsed("daysec::links", false) && !editLinkObj;
-    html += `
-      <div class="card ${linksCol ? "is-collapsed" : ""}">
-        <div class="sec-card-toggle" data-daysec-toggle="daysec::links" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${linksCol ? "" : "margin-bottom:4px;"}">
-          <span style="font-size:13px;font-weight:800;">🔗 本日實用連結（${curatedLinks.length + customLinks.length}）</span>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <button type="button" id="dayLinkToggleBtn" class="jr-edit-toggle">➕ 新增連結</button>
-            <span class="cc-chevron">▾</span>
-          </div>
-        </div>
-        <div class="sec-card-body">
-        <div class="map-chips">
-          ${curatedLinks.map((lk, ci) => `
-            <span class="map-chip link-chip" style="padding-right:5px;">
-              <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">${escapeHtml(lk.label)} ↗</a>
-              <button type="button" class="link-del" data-edit-link="curated::${ci}">✏️</button>
-              <button type="button" class="link-del" data-del-link="curated::${ci}">✕</button>
-            </span>
-          `).join("")}
-          ${customLinks.map((lk, ci) => `
-            <span class="map-chip link-chip" style="padding-right:5px;">
-              <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">🔗 ${escapeHtml(lk.label)} ↗</a>
-              <button type="button" class="link-del" data-edit-link="custom::${ci}">✏️</button>
-              <button type="button" class="link-del" data-del-link="custom::${ci}">✕</button>
-            </span>
-          `).join("")}
-        </div>
-        ${editLinkObj ? `
-          <div class="inline-edit-box">
-            <input id="editLinkLabel" class="jr-input" type="text" value="${escapeHtml(editLinkObj.label)}" style="margin-bottom:6px;" />
-            <input id="editLinkUrl" class="jr-input" type="url" value="${escapeHtml(editLinkObj.url)}" />
-            <div class="inline-edit-actions">
-              <button type="button" id="saveEditLinkBtn" class="btn-save-sm">💾 儲存連結</button>
-              <button type="button" id="cancelEditLinkBtn" class="btn-cancel-sm">取消</button>
-            </div>
-          </div>
-        ` : ""}
-        <div id="dayLinkPanel" class="link-add-panel">
-          <input id="customLinkLabel" class="jr-input" type="text" placeholder="連結名稱" style="margin-bottom:6px;" />
-          <div class="add-row" style="margin-top:0;">
-            <input id="customLinkUrl" class="jr-input" type="url" placeholder="https://..." />
-            <button type="button" id="customLinkAddBtn" class="add-btn">加入</button>
-          </div>
-        </div>
-        </div>
-      </div>
-    `;
+    const mapCount = (d.maps || []).length + (trip.hotel_url ? 1 : 0);
+    const linkCount = curatedLinks.length + customLinks.length;
+    const tbCol = isCollapsed("daysec::toolbox", false) && !editLinkObj;
 
-    // Note
-    const noteCol = isCollapsed("daysec::note", false);
     html += `
-      <div class="card note-box ${noteCol ? "is-collapsed" : ""}">
-        <div class="sec-card-toggle" data-daysec-toggle="daysec::note" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span style="font-size:13px;font-weight:800;">📝 今日隨手筆記${d.note && noteCol ? "（有內容）" : "（自動同步雲端）"}</span>
+      <div class="card day-toolbox ${tbCol ? "is-collapsed" : ""}">
+        <div class="sec-card-toggle" data-daysec-toggle="daysec::toolbox" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-size:13.5px;font-weight:800;color:var(--navy);">🧰 本日工具箱（導航・連結・憑證・筆記）</span>
           <span class="cc-chevron">▾</span>
         </div>
         <div class="sec-card-body">
-          <textarea id="dayNoteInput" placeholder="可記錄集合時間、臨時想法或戰利品清單...">${escapeHtml(d.note || "")}</textarea>
+          <div class="toolbox-tabs" role="tablist">
+            <button type="button" class="toolbox-tab-btn ${activeToolboxTab === "maps" ? "active" : ""}" data-tb-tab="maps">📍 導航${mapCount ? `(${mapCount})` : ""}</button>
+            <button type="button" class="toolbox-tab-btn ${activeToolboxTab === "links" ? "active" : ""}" data-tb-tab="links">🔗 連結${linkCount ? `(${linkCount})` : ""}</button>
+            <button type="button" class="toolbox-tab-btn ${activeToolboxTab === "docs" ? "active" : ""}" data-tb-tab="docs">📁 憑證${dayDocs.length ? `(${dayDocs.length})` : ""}</button>
+            <button type="button" class="toolbox-tab-btn ${activeToolboxTab === "note" ? "active" : ""}" data-tb-tab="note">📝 筆記${d.note ? "●" : ""}</button>
+          </div>
+
+          <div class="toolbox-pane ${activeToolboxTab === "maps" ? "active" : ""}" data-tb-pane="maps">
+            <div class="map-chips" style="margin-top:0;">
+              ${trip.hotel_url ? `<a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 回飯店 (Maps)</a>` : ""}
+              ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
+              ${!mapCount ? `<span class="small-muted">尚未設定本日導航景點，可點上方「✏️ 編輯當日」加入。</span>` : ""}
+            </div>
+            <div style="margin-top:9px;text-align:right;">
+              <button type="button" id="tbOpenTripMapBtn" class="jr-edit-toggle" style="background:var(--navy-soft);color:var(--navy);">🗺️ 開啟本趟互動地圖圖層 ↗</button>
+            </div>
+          </div>
+
+          <div class="toolbox-pane ${activeToolboxTab === "links" ? "active" : ""}" data-tb-pane="links">
+            <div class="map-chips" style="margin-top:0;">
+              ${curatedLinks.map((lk, ci) => `
+                <span class="map-chip link-chip" style="padding-right:5px;">
+                  <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">${escapeHtml(lk.label)} ↗</a>
+                  <button type="button" class="link-del" data-edit-link="curated::${ci}">✏️</button>
+                  <button type="button" class="link-del" data-del-link="curated::${ci}">✕</button>
+                </span>
+              `).join("")}
+              ${customLinks.map((lk, ci) => `
+                <span class="map-chip link-chip" style="padding-right:5px;">
+                  <a target="_blank" rel="noopener" href="${escapeHtml(lk.url)}" style="color:inherit;text-decoration:none;">🔗 ${escapeHtml(lk.label)} ↗</a>
+                  <button type="button" class="link-del" data-edit-link="custom::${ci}">✏️</button>
+                  <button type="button" class="link-del" data-del-link="custom::${ci}">✕</button>
+                </span>
+              `).join("")}
+              ${!linkCount ? `<span class="small-muted">本日尚無連結，點下方即可新增官網、時刻表或預約網址。</span>` : ""}
+            </div>
+            ${editLinkObj ? `
+              <div class="inline-edit-box">
+                <input id="editLinkLabel" class="jr-input" type="text" value="${escapeHtml(editLinkObj.label)}" style="margin-bottom:6px;" />
+                <input id="editLinkUrl" class="jr-input" type="url" value="${escapeHtml(editLinkObj.url)}" />
+                <div class="inline-edit-actions">
+                  <button type="button" id="saveEditLinkBtn" class="btn-save-sm">💾 儲存連結</button>
+                  <button type="button" id="cancelEditLinkBtn" class="btn-cancel-sm">取消</button>
+                </div>
+              </div>
+            ` : ""}
+            <div style="margin-top:8px;text-align:right;">
+              <button type="button" id="dayLinkToggleBtn" class="jr-edit-toggle">➕ 新增連結</button>
+            </div>
+            <div id="dayLinkPanel" class="link-add-panel">
+              <input id="customLinkLabel" class="jr-input" type="text" placeholder="連結名稱" style="margin-bottom:6px;" />
+              <div class="add-row" style="margin-top:0;">
+                <input id="customLinkUrl" class="jr-input" type="url" placeholder="https://..." />
+                <button type="button" id="customLinkAddBtn" class="add-btn">加入</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbox-pane ${activeToolboxTab === "docs" ? "active" : ""}" data-tb-pane="docs">
+            ${dayDocs.length ? dayDocs.map(doc => {
+              const dm = parseDocMeta(doc);
+              return `
+                <div class="jr-ref-row confirmed">
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-weight:700;">${escapeHtml(dm.docType.split(" ")[0])} ${escapeHtml(doc.name)}</div>
+                    <div class="jr-ref-sub">${doc.visit_time ? `代號：${escapeHtml(doc.visit_time)}` : escapeHtml(dm.docType)}${doc.note ? "・" + escapeHtml(doc.note) : ""}</div>
+                  </div>
+                  <button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-day-doc-open="${doc.id}">${dm.fileKind === "pdf" ? "📄 檢視" : "🔍 出示"}</button>
+                </div>
+              `;
+            }).join("") : `<div class="small-muted" style="padding:4px 0;">這一天尚未綁定專屬門票或確認信（本趟資料夾共有 ${allTripDocs.length} 份憑證）。</div>`}
+            <div style="margin-top:8px;text-align:right;">
+              <button type="button" id="goDocsTabBtn" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);">📁 開啟完整電子資料夾 ↗</button>
+            </div>
+          </div>
+
+          <div class="toolbox-pane ${activeToolboxTab === "note" ? "active" : ""} note-box" data-tb-pane="note">
+            <textarea id="dayNoteInput" style="margin-top:0;" placeholder="可記錄集合時間、臨時想法或戰利品清單（自動同步雲端）...">${escapeHtml(d.note || "")}</textarea>
+          </div>
         </div>
       </div>
     `;
@@ -2343,12 +2393,30 @@
 
     // Bindings
     document.getElementById("heroWeatherBtn").addEventListener("click", () => switchTripTab("more", "weather"));
+    const heroHotelSet = document.getElementById("heroHotelSetBtn");
+    if (heroHotelSet) heroHotelSet.addEventListener("click", () => switchTripTab("more", "settings"));
+    document.getElementById("heroMapBtn").addEventListener("click", () => {
+      if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+      switchTripTab("places");
+    });
     document.getElementById("heroDocsBtn").addEventListener("click", () => switchTripTab("more", "docs"));
     document.getElementById("heroJpBtn").addEventListener("click", () => switchTripTab("more", "jpcards"));
     const goBk = document.getElementById("goBkTabBtn");
     if (goBk) goBk.addEventListener("click", (e) => { e.stopPropagation(); switchTripTab("bookings"); });
     const goDocsBtn = document.getElementById("goDocsTabBtn");
-    if (goDocsBtn) goDocsBtn.addEventListener("click", (e) => { e.stopPropagation(); switchTripTab("more", "docs"); });
+    if (goDocsBtn) goDocsBtn.addEventListener("click", () => switchTripTab("more", "docs"));
+    const tbOpenMapBtn = document.getElementById("tbOpenTripMapBtn");
+    if (tbOpenMapBtn) tbOpenMapBtn.addEventListener("click", () => {
+      if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+      switchTripTab("places");
+    });
+    container.querySelectorAll("[data-tb-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeToolboxTab = btn.dataset.tbTab;
+        container.querySelectorAll("[data-tb-tab]").forEach(b => b.classList.toggle("active", b === btn));
+        container.querySelectorAll("[data-tb-pane]").forEach(p => p.classList.toggle("active", p.dataset.tbPane === activeToolboxTab));
+      });
+    });
     container.querySelectorAll("[data-daysec-toggle]").forEach(el => {
       el.addEventListener("click", () => {
         toggleCollapsed(el.dataset.daysecToggle, false);
@@ -2482,7 +2550,7 @@
         return;
       }
       const open = document.getElementById("dayStopPanel").classList.toggle("open");
-      document.getElementById("dayStopToggleBtn").textContent = open ? "收起" : "➕ 插入行程";
+      document.getElementById("dayStopToggleBtn").textContent = open ? "收起" : "➕ 加點";
     });
     document.getElementById("newStopAddBtn").addEventListener("click", async () => {
       const title = document.getElementById("newStopTitle").value.trim();
@@ -2523,15 +2591,6 @@
     // Links
     document.getElementById("dayLinkToggleBtn").addEventListener("click", (e) => {
       e.stopPropagation();
-      if (isCollapsed("daysec::links", false)) {
-        toggleCollapsed("daysec::links", false);
-        renderDayContent();
-        const p = document.getElementById("dayLinkPanel");
-        if (p) p.classList.add("open");
-        const b = document.getElementById("dayLinkToggleBtn");
-        if (b) b.textContent = "收起";
-        return;
-      }
       const open = document.getElementById("dayLinkPanel").classList.toggle("open");
       document.getElementById("dayLinkToggleBtn").textContent = open ? "收起" : "➕ 新增連結";
     });
@@ -2808,7 +2867,359 @@
     } catch (err) { showToast("新增失敗：" + err.message); }
   });
 
-  // ---- Trip View 3: Trip Places ----
+  // ---- Trip View 3: Trip Map Layer & Spots / Restaurants ----
+  function extractCoordsFromUrl(rawUrl) {
+    const s = String(rawUrl || "");
+    if (!s) return null;
+    // Pattern 1: Google Maps !3dLAT!4dLNG
+    let m = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+    // Pattern 2: @LAT,LNG
+    m = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+    // Pattern 3: q=LAT,LNG or ll=LAT,LNG
+    m = s.match(/[?&](?:q|ll|center)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+    return null;
+  }
+
+  async function geocodeLocation(query, fallbackQuery) {
+    const tries = [query, fallbackQuery].map(x => String(x || "").trim()).filter((v, i, a) => v && a.indexOf(v) === i);
+    for (const q of tries) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=zh-TW,ja,en&q=${encodeURIComponent(q)}`);
+        if (!res.ok) continue;
+        const arr = await res.json();
+        if (Array.isArray(arr) && arr.length && arr[0].lat && arr[0].lon) {
+          return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function makeMapPinIcon(emoji, cls) {
+    return window.L.divIcon({
+      className: "",
+      html: `<div class="custom-map-pin ${cls}"><span>${emoji}</span></div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 32],
+      popupAnchor: [0, -30]
+    });
+  }
+
+  function placePinStyle(cat) {
+    if (cat === "住宿") return { emoji: "🏨", cls: "pin-hotel" };
+    if (cat === "餐飲") return { emoji: "🍽️", cls: "pin-food" };
+    if (cat === "咖啡甜點") return { emoji: "☕", cls: "pin-cafe" };
+    if (cat === "購物") return { emoji: "🛍️", cls: "pin-shop" };
+    return { emoji: "📍", cls: "pin-spot" };
+  }
+
+  function ensureTripMap() {
+    if (!window.L) return null;
+    const el = document.getElementById("tripMapCanvas");
+    if (!el) return null;
+    if (!tripMapInstance) {
+      tripMapInstance = window.L.map(el, { zoomControl: true, attributionControl: true }).setView([34.395, 132.455], 11);
+      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(tripMapInstance);
+      tripMapMarkersLayer = window.L.layerGroup().addTo(tripMapInstance);
+      tripMapRouteLayer = window.L.layerGroup().addTo(tripMapInstance);
+      tripMapInstance.on("click", async (e) => {
+        if (!mapPickTarget) return;
+        const lat = Number(e.latlng.lat.toFixed(6));
+        const lng = Number(e.latlng.lng.toFixed(6));
+        const tgt = mapPickTarget;
+        stopMapPickMode();
+        try {
+          if (tgt.type === "hotel") {
+            await DB.updateTrip(tgt.tripId, { hotel_lat: lat, hotel_lng: lng });
+            renderTripMap();
+            showToast(`已將飯店標記於地圖 ✓`);
+          } else if (tgt.type === "place") {
+            const p = (DB.store.places || []).find(x => x.id === tgt.id);
+            if (p) {
+              await DB.upsertPlace(Object.assign({}, p, { lat, lng }));
+              renderTripPlaces();
+              renderTripMap();
+              focusMapOnPlace(Object.assign({}, p, { lat, lng }));
+              showToast(`已將「${p.name}」標記於地圖 ✓`);
+            }
+          }
+        } catch (err) { showToast("儲存座標失敗：" + (err.message || err)); }
+      });
+    }
+    return tripMapInstance;
+  }
+
+  function startMapPickMode(target) {
+    mapPickTarget = target;
+    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+    const card = document.getElementById("tripMapCard");
+    if (card) {
+      card.classList.remove("is-collapsed");
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    const banner = document.getElementById("mapPickBanner");
+    const txt = document.getElementById("mapPickText");
+    if (banner && txt) {
+      txt.textContent = `🎯 點擊地圖任一位置即可標記「${target.name || "地點"}」`;
+      banner.style.display = "flex";
+    }
+    setTimeout(() => { renderTripMap(); }, 80);
+  }
+
+  function stopMapPickMode() {
+    mapPickTarget = null;
+    const banner = document.getElementById("mapPickBanner");
+    if (banner) banner.style.display = "none";
+  }
+
+  async function pinPlaceToMap(place, opts = {}) {
+    const trip = getActiveTrip();
+    if (!place || !trip) return false;
+    const { flyTo = true, offerManualPick = true } = opts;
+    showToast(`正在定位「${place.name}」...`);
+    let coords = extractCoordsFromUrl(place.url);
+    if (!coords) {
+      const q1 = `${place.name} ${place.city || trip.country || ""}`.trim();
+      const q2 = `${place.name} ${trip.country || ""}`.trim();
+      coords = await geocodeLocation(q1, q2);
+    }
+    if (!coords) {
+      if (offerManualPick) {
+        showToast(`找不到「${place.name}」的自動座標，請直接點地圖標記！`);
+        startMapPickMode({ type: "place", id: place.id, name: place.name });
+      }
+      return false;
+    }
+    const updated = Object.assign({}, place, { lat: coords.lat, lng: coords.lng });
+    await DB.upsertPlace(updated);
+    renderTripPlaces();
+    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+    renderTripMap();
+    if (flyTo) focusMapOnPlace(updated);
+    showToast(`已加圖標到地圖：${place.name} ✓`);
+    return true;
+  }
+
+  async function pinHotelToMap(trip) {
+    if (!trip) return;
+    showToast("正在定位本趟飯店...");
+    let coords = extractCoordsFromUrl(trip.hotel_url);
+    if (!coords && trip.hotel_name) {
+      coords = await geocodeLocation(`${trip.hotel_name} ${trip.country || ""}`, trip.hotel_name);
+    }
+    if (!coords) {
+      showToast("請直接點擊地圖標記飯店位置 🎯");
+      startMapPickMode({ type: "hotel", tripId: trip.id, name: trip.hotel_name || "住宿飯店" });
+      return;
+    }
+    await DB.updateTrip(trip.id, { hotel_lat: coords.lat, hotel_lng: coords.lng });
+    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+    renderTripMap();
+    if (tripMapInstance) {
+      tripMapInstance.flyTo([coords.lat, coords.lng], 15, { duration: 0.6 });
+      const mk = tripMapMarkerByKey.get("hotel");
+      if (mk) setTimeout(() => mk.openPopup(), 450);
+    }
+    showToast("已將飯店標記於地圖 ✓");
+  }
+
+  function focusMapOnPlace(place) {
+    if (!place || place.lat == null || place.lng == null) return;
+    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+    const card = document.getElementById("tripMapCard");
+    if (card) {
+      card.classList.remove("is-collapsed");
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    renderTripMap();
+    setTimeout(() => {
+      if (tripMapInstance) {
+        tripMapInstance.invalidateSize();
+        tripMapInstance.flyTo([Number(place.lat), Number(place.lng)], 15, { duration: 0.6 });
+        const mk = tripMapMarkerByKey.get(`place::${place.id}`);
+        if (mk) setTimeout(() => mk.openPopup(), 450);
+      }
+    }, 100);
+  }
+
+  function renderTripMap(fitBounds = true) {
+    const trip = getActiveTrip();
+    const card = document.getElementById("tripMapCard");
+    if (!trip || !card) return;
+    const mapCollapsed = isCollapsed("tripMap::card", false);
+    card.classList.toggle("is-collapsed", mapCollapsed);
+
+    const days = getTripDays(trip.id);
+    const places = getTripPlaces(trip.id);
+    const pinnedPlaces = places.filter(p => p.lat != null && p.lng != null && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng)));
+    const dayCoords = days.filter(d => d.loc_lat != null && d.loc_lon != null && !isNaN(Number(d.loc_lat)) && !isNaN(Number(d.loc_lon)));
+    const hasHotel = trip.hotel_lat != null && trip.hotel_lng != null && !isNaN(Number(trip.hotel_lat)) && !isNaN(Number(trip.hotel_lng));
+    const totalPins = (hasHotel ? 1 : 0) + dayCoords.length + pinnedPlaces.length;
+    const unpinnedCount = places.length - pinnedPlaces.length;
+
+    const badge = document.getElementById("tripMapCountBadge");
+    if (badge) badge.textContent = `${totalPins} 個圖標`;
+    const sub = document.getElementById("tripMapSub");
+    if (sub) sub.textContent = unpinnedCount > 0 ? `已有 ${totalPins} 個地圖圖標（尚有 ${unpinnedCount} 處地點可一鍵加圖標）` : `已標記飯店、${dayCoords.length} 日核心點與 ${pinnedPlaces.length} 處景點餐廳`;
+
+    const layerDefs = [
+      { key: "全部", label: "全部圖標" },
+      { key: "hotel", label: "🏨 飯店" },
+      { key: "days", label: "📅 每日核心" },
+      { key: "景點", label: "📍 景點" },
+      { key: "餐飲", label: "🍽️ 餐飲" },
+      { key: "咖啡甜點", label: "☕ 咖啡" },
+      { key: "購物", label: "🛍️ 購物" }
+    ];
+    const lBar = document.getElementById("tripMapLayerBar");
+    if (lBar) {
+      lBar.innerHTML = layerDefs.map(l => `<button type="button" class="filter-pill ${tripMapLayerFilter === l.key ? "active" : ""}" data-map-layer="${escapeHtml(l.key)}">${escapeHtml(l.label)}</button>`).join("");
+      lBar.querySelectorAll("[data-map-layer]").forEach(b => b.addEventListener("click", () => {
+        tripMapLayerFilter = b.dataset.mapLayer;
+        renderTripMap(true);
+      }));
+    }
+
+    const routeBtn = document.getElementById("mapRouteToggleBtn");
+    if (routeBtn) routeBtn.textContent = tripMapShowRoute ? "〰️ 路線 ✓" : "〰️ 路線";
+
+    if (mapCollapsed) return;
+    const map = ensureTripMap();
+    if (!map || !tripMapMarkersLayer || !tripMapRouteLayer) return;
+
+    tripMapMarkersLayer.clearLayers();
+    tripMapRouteLayer.clearLayers();
+    tripMapMarkerByKey.clear();
+
+    const boundsPts = [];
+
+    // 1. Hotel Pin
+    if (hasHotel && (tripMapLayerFilter === "全部" || tripMapLayerFilter === "hotel")) {
+      const hLat = Number(trip.hotel_lat), hLng = Number(trip.hotel_lng);
+      const href = trip.hotel_url || `https://www.google.com/maps/search/?api=1&query=${hLat},${hLng}`;
+      const mk = window.L.marker([hLat, hLng], { icon: makeMapPinIcon("🏨", "pin-hotel") })
+        .bindPopup(`<div class="map-popup-title">🏨 ${escapeHtml(trip.hotel_name || "本趟住宿飯店")}</div><div class="map-popup-meta">本趟主要下榻飯店</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
+      mk.addTo(tripMapMarkersLayer);
+      tripMapMarkerByKey.set("hotel", mk);
+      boundsPts.push([hLat, hLng]);
+    }
+
+    // 2. Daily Core Stops + Optional Route Line
+    const routePts = [];
+    dayCoords.forEach((d, idx) => {
+      const lat = Number(d.loc_lat), lng = Number(d.loc_lon);
+      routePts.push([lat, lng]);
+      if (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days") {
+        const href = mapUrl(d.loc_name || d.theme || trip.country || "");
+        const mk = window.L.marker([lat, lng], { icon: makeMapPinIcon(`D${idx + 1}`, "pin-day") })
+          .bindPopup(`<div class="map-popup-title">📅 Day ${idx + 1} (${fmtShortDate(d.day_date)})｜${escapeHtml(d.loc_name || "")}</div><div class="map-popup-meta">${escapeHtml(d.theme || "")}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
+        mk.addTo(tripMapMarkersLayer);
+        tripMapMarkerByKey.set(`day::${d.id}`, mk);
+        boundsPts.push([lat, lng]);
+      }
+    });
+    if (tripMapShowRoute && routePts.length >= 2 && (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days")) {
+      window.L.polyline(routePts, { color: "#1B365D", weight: 2.5, opacity: 0.65, dashArray: "6 6" }).addTo(tripMapRouteLayer);
+    }
+
+    // 3. Pinned Places (Attractions, Restaurants, Cafes, Shopping, Stays)
+    pinnedPlaces.forEach(p => {
+      if (tripMapLayerFilter !== "全部" && p.category !== tripMapLayerFilter && !(tripMapLayerFilter === "hotel" && p.category === "住宿")) return;
+      if (tpFilter !== "全部") {
+        if (tpFilter === "備用" && p.day_date) return;
+        if (tpFilter !== "備用" && p.day_date !== tpFilter) return;
+      }
+      const lat = Number(p.lat), lng = Number(p.lng);
+      const st = placePinStyle(p.category);
+      const href = (p.url && p.url.trim()) ? p.url.trim() : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+      const mk = window.L.marker([lat, lng], { icon: makeMapPinIcon(st.emoji, st.cls) })
+        .bindPopup(`<div class="map-popup-title">${st.emoji} ${escapeHtml(p.name)}</div><div class="map-popup-meta">${p.day_date ? fmtShortDate(p.day_date) + "・" : ""}${escapeHtml(p.category)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}・${escapeHtml(p.visit_status || "")}${p.note ? "<br/>" + escapeHtml(p.note) : ""}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
+      mk.addTo(tripMapMarkersLayer);
+      tripMapMarkerByKey.set(`place::${p.id}`, mk);
+      boundsPts.push([lat, lng]);
+    });
+
+    setTimeout(() => {
+      if (!tripMapInstance) return;
+      tripMapInstance.invalidateSize();
+      if (fitBounds && boundsPts.length) {
+        if (boundsPts.length === 1) tripMapInstance.setView(boundsPts[0], 14);
+        else tripMapInstance.fitBounds(window.L.latLngBounds(boundsPts), { padding: [28, 28], maxZoom: 15 });
+      }
+    }, 50);
+  }
+
+  // Bind Trip Map Toolbar Controls
+  document.getElementById("tripMapToggleHead").addEventListener("click", () => {
+    toggleCollapsed("tripMap::card", false);
+    renderTripMap(true);
+  });
+  document.getElementById("tripMapExpandBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
+    const wrap = document.querySelector(".trip-map-wrap");
+    const closeBtn = document.getElementById("tripMapCloseFullBtn");
+    if (wrap) wrap.classList.add("is-fullscreen");
+    if (closeBtn) closeBtn.style.display = "inline-block";
+    renderTripMap(false);
+    setTimeout(() => { if (tripMapInstance) tripMapInstance.invalidateSize(); }, 100);
+  });
+  document.getElementById("tripMapCloseFullBtn").addEventListener("click", () => {
+    const wrap = document.querySelector(".trip-map-wrap");
+    const closeBtn = document.getElementById("tripMapCloseFullBtn");
+    if (wrap) wrap.classList.remove("is-fullscreen");
+    if (closeBtn) closeBtn.style.display = "none";
+    setTimeout(() => { if (tripMapInstance) tripMapInstance.invalidateSize(); }, 100);
+  });
+  document.getElementById("mapPickCancelBtn").addEventListener("click", stopMapPickMode);
+  document.getElementById("mapFitAllBtn").addEventListener("click", () => renderTripMap(true));
+  document.getElementById("mapRouteToggleBtn").addEventListener("click", () => {
+    tripMapShowRoute = !tripMapShowRoute;
+    renderTripMap(false);
+  });
+  document.getElementById("mapPinHotelBtn").addEventListener("click", () => pinHotelToMap(getActiveTrip()));
+  document.getElementById("mapAutoPinAllBtn").addEventListener("click", async () => {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const unpinned = getTripPlaces(trip.id).filter(p => p.lat == null || p.lng == null);
+    const needHotel = (trip.hotel_lat == null || trip.hotel_lng == null) && (trip.hotel_name || trip.hotel_url);
+    if (!unpinned.length && !needHotel) {
+      showToast("本趟所有景點與飯店都已經標記在地圖上了 ✓");
+      renderTripMap(true);
+      return;
+    }
+    showToast(`開始自動定位 ${unpinned.length + (needHotel ? 1 : 0)} 個地點...`);
+    let okCount = 0;
+    if (needHotel) {
+      let c = extractCoordsFromUrl(trip.hotel_url) || await geocodeLocation(`${trip.hotel_name} ${trip.country || ""}`, trip.hotel_name);
+      if (c) {
+        await DB.updateTrip(trip.id, { hotel_lat: c.lat, hotel_lng: c.lng });
+        okCount++;
+      }
+    }
+    for (let i = 0; i < unpinned.length; i++) {
+      const p = unpinned[i];
+      let c = extractCoordsFromUrl(p.url);
+      if (!c) {
+        if (i > 0) await new Promise(r => setTimeout(r, 950)); // respect Nominatim rate limit
+        c = await geocodeLocation(`${p.name} ${p.city || trip.country || ""}`, p.name);
+      }
+      if (c) {
+        await DB.upsertPlace(Object.assign({}, p, { lat: c.lat, lng: c.lng }));
+        okCount++;
+      }
+    }
+    renderTripPlaces();
+    renderTripMap(true);
+    showToast(okCount > 0 ? `已自動標記 ${okCount} 個圖標到地圖 ✓` : "未找到自動座標，可點卡片上「🎯 手動點地圖定位」");
+  });
+
   document.getElementById("tpSort").addEventListener("change", (e) => {
     tpSort = e.target.value || "time";
     pref.tpSort = tpSort;
@@ -2824,23 +3235,36 @@
     if (prev) tpDay.value = prev;
 
     const all = getTripPlaces(activeTripId);
-    document.getElementById("tpCountBadge").textContent = `${all.length} 間`;
+    document.getElementById("tpCountBadge").textContent = `${all.length} 處`;
 
     const filters = ["全部", ...days.map(d => d.day_date), "備用"];
     const fBar = document.getElementById("tpFilterBar");
     fBar.innerHTML = filters.map(f => `<button type="button" class="filter-pill ${tpFilter === f ? "active" : ""}" data-tpf="${f}">${f === "全部" || f === "備用" ? f : fmtShortDate(f)}</button>`).join("");
-    fBar.querySelectorAll("[data-tpf]").forEach(b => b.addEventListener("click", () => { tpFilter = b.dataset.tpf; renderTripPlaces(); }));
+    fBar.querySelectorAll("[data-tpf]").forEach(b => b.addEventListener("click", () => {
+      tpFilter = b.dataset.tpf;
+      renderTripPlaces();
+      renderTripMap(true);
+    }));
 
-    const filtered = sortPlacesList(
-      tpFilter === "全部" ? all : tpFilter === "備用" ? all.filter(p => !p.day_date) : all.filter(p => p.day_date === tpFilter),
-      tpSort
-    );
+    const catBar = document.getElementById("tpCatFilterBar");
+    if (catBar) {
+      const catOpts = ["全部", "景點", "餐飲", "咖啡甜點", "購物", "住宿"];
+      catBar.innerHTML = catOpts.map(c => `<button type="button" class="filter-pill ${tpCatFilter === c ? "active" : ""}" data-tpcf="${c}">${c === "全部" ? "全部類型" : `${PLACE_CAT_ICONS[c] || "📍"} ${c}`}</button>`).join("");
+      catBar.querySelectorAll("[data-tpcf]").forEach(b => b.addEventListener("click", () => {
+        tpCatFilter = b.dataset.tpcf;
+        renderTripPlaces();
+      }));
+    }
+
+    const dayMatched = tpFilter === "全部" ? all : tpFilter === "備用" ? all.filter(p => !p.day_date) : all.filter(p => p.day_date === tpFilter);
+    const catMatched = tpCatFilter === "全部" ? dayMatched : dayMatched.filter(p => p.category === tpCatFilter);
+    const filtered = sortPlacesList(catMatched, tpSort);
     const tpSortSel = document.getElementById("tpSort");
     if (tpSortSel && tpSortSel.value !== tpSort) tpSortSel.value = tpSort;
     syncToggleAllBtn("tpToggleAllBtn", filtered.map(p => `pl::${p.id}`), true, renderTripPlaces);
     const listEl = document.getElementById("tripPlacesList");
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px;">此條件尚無餐廳或景點，可從上方新增！</div>`;
+      listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px;">此條件尚無景點或餐廳，可從上方「➕ 新增」建立！</div>`;
       return;
     }
     listEl.innerHTML = filtered.map(p => renderPlaceCardHtml(p, false, editingPlaceId === p.id, {})).join("");
@@ -2849,7 +3273,7 @@
 
   document.getElementById("tpAddBtn").addEventListener("click", async () => {
     const name = document.getElementById("tpName").value.trim();
-    if (!name) { showToast("請輸入餐廳或景點名稱"); return; }
+    if (!name) { showToast("請輸入景點或餐廳名稱"); return; }
     let url = document.getElementById("tpUrl").value.trim();
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
     let photoUrl = "";
@@ -2859,13 +3283,20 @@
       catch (err) { showToast("照片上傳失敗：" + err.message); }
     }
     const trip = getActiveTrip();
+    const cityVal = document.getElementById("tpCity").value.trim() || (trip && trip.country) || "";
+    const autoPin = document.getElementById("tpAutoPin") && document.getElementById("tpAutoPin").checked;
+    let coords = extractCoordsFromUrl(url);
+    if (!coords && autoPin) {
+      showToast("正在自動定位地圖座標...");
+      coords = await geocodeLocation(`${name} ${cityVal}`, name);
+    }
     const pObj = {
       id: DB.makeUuid(),
       owner_id: DB.user ? DB.user.id : "local",
       trip_id: activeTripId,
       day_date: document.getElementById("tpDay").value || null,
-      city: document.getElementById("tpCity").value.trim() || (trip && trip.country) || "",
-      category: "餐飲",
+      city: cityVal,
+      category: (document.getElementById("tpCat") && document.getElementById("tpCat").value) || "景點",
       meal: document.getElementById("tpMeal").value,
       name,
       visit_status: document.getElementById("tpStatus").value,
@@ -2873,6 +3304,8 @@
       visit_time: document.getElementById("tpTime").value.trim(),
       url,
       photo_url: photoUrl,
+      lat: coords ? coords.lat : null,
+      lng: coords ? coords.lng : null,
       note: document.getElementById("tpNote").value.trim()
     };
     try {
@@ -2882,8 +3315,9 @@
       const tpDet = document.getElementById("tpAddDetails");
       if (tpDet) tpDet.open = false;
       renderTripPlaces();
+      renderTripMap(true);
       renderDayContent();
-      showToast("已加入本趟清單並同步至全站口袋庫 ✓");
+      showToast(coords ? "已加入景點並自動標記於地圖 ✓" : "已加入景點（可點卡片「＋📍」手動定位）✓");
     } catch (err) { showToast("加入失敗：" + err.message); }
   });
 
@@ -4552,31 +4986,18 @@
     showToast("已刪除旅程");
   });
 
-  // ---------- Online/Offline + PWA SW + Boot ----------
-  function updateOnlineBanner() {
-    document.getElementById("offlineBanner").classList.toggle("show", !navigator.onLine);
-  }
-  window.addEventListener("online", () => { updateOnlineBanner(); if (DB.isCloudActive()) refreshFromCloud(true); });
-  window.addEventListener("offline", updateOnlineBanner);
-
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
-        .then(reg => { try { reg.update(); } catch (e) {} })
-        .catch(() => {});
-    });
-    let swReloaded = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!swReloaded) {
-        swReloaded = true;
-        window.location.reload();
-      }
-    });
+  // ---------- Online/Offline + PWA Auto Update Broadcast + SW + Boot ----------
+  function showUpdateBanner(remoteVer, notes) {
+    const banner = document.getElementById("updateBanner");
+    if (!banner) return;
+    document.getElementById("updateBannerTitle").textContent = `🚀 發現新版本 ${remoteVer}！（目前 ${APP_VERSION}）`;
+    document.getElementById("updateBannerNotes").textContent = notes || "GitHub 已發佈新版旅遊手冊，點擊立即更新套用最新功能";
+    banner.classList.add("show");
   }
 
-  document.getElementById("forceAppUpdateBtn").addEventListener("click", async () => {
+  async function performAppUpdate() {
     try {
-      showToast("正在清除舊快取並重新載入最新版...");
+      showToast("正在下載並切換到最新版本...");
       if ("caches" in window) {
         const keys = await caches.keys();
         await Promise.all(keys.map(k => caches.delete(k)));
@@ -4587,7 +5008,81 @@
       }
     } catch (e) {}
     window.location.href = `${window.location.pathname}?reload=${Date.now()}`;
+  }
+
+  async function checkForAppUpdate(manual = false) {
+    if (!navigator.onLine) {
+      if (manual) showToast("目前處於離線狀態，無法檢查更新");
+      return;
+    }
+    const now = Date.now();
+    if (!manual && now - lastUpdateCheckAt < 180000) return; // throttle auto-checks to 3 min
+    lastUpdateCheckAt = now;
+    if (swRegRef) { try { swRegRef.update(); } catch (_) {} }
+    try {
+      const res = await fetch(`./version.json?_t=${now}`, { cache: "no-store" });
+      if (!res.ok) {
+        if (manual) showToast("暫時無法取得版本資訊，請稍後再試");
+        return;
+      }
+      const data = await res.json();
+      const remoteVer = String((data && data.version) || "").trim();
+      if (remoteVer && remoteVer !== APP_VERSION) {
+        if (manual || dismissedUpdateVer !== remoteVer) {
+          showUpdateBanner(remoteVer, data.notes || "");
+        }
+        if (manual) showToast(`發現新版本 ${remoteVer}，請點上方「⚡ 立即更新」`);
+      } else if (manual) {
+        showToast(`目前已經是最新版本 (${APP_VERSION}) ✓`);
+      }
+    } catch (e) {
+      if (manual) showToast("檢查更新失敗：" + (e.message || e));
+    }
+  }
+
+  function updateOnlineBanner() {
+    document.getElementById("offlineBanner").classList.toggle("show", !navigator.onLine);
+  }
+  window.addEventListener("online", () => {
+    updateOnlineBanner();
+    if (DB.isCloudActive()) refreshFromCloud(true);
+    checkForAppUpdate(false);
   });
+  window.addEventListener("offline", updateOnlineBanner);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkForAppUpdate(false);
+  });
+  setInterval(() => { if (document.visibilityState === "visible") checkForAppUpdate(false); }, 30 * 60 * 1000);
+
+  document.getElementById("updateNowBtn").addEventListener("click", performAppUpdate);
+  document.getElementById("updateDismissBtn").addEventListener("click", () => {
+    const t = document.getElementById("updateBannerTitle").textContent || "";
+    const m = t.match(/v\d+/);
+    if (m) dismissedUpdateVer = m[0];
+    document.getElementById("updateBanner").classList.remove("show");
+  });
+  document.getElementById("checkUpdateManualBtn").addEventListener("click", () => checkForAppUpdate(true));
+  document.getElementById("forceAppUpdateBtn").addEventListener("click", performAppUpdate);
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+        .then(reg => {
+          swRegRef = reg;
+          reg.addEventListener("updatefound", () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                checkForAppUpdate(true);
+              }
+            });
+          });
+          try { reg.update(); } catch (e) {}
+        })
+        .catch(() => {});
+    });
+  }
 
   async function boot() {
     applyTheme();
@@ -4622,6 +5117,7 @@
 
     renderScreen();
     if (activeTripId) loadTripWeather(false);
+    setTimeout(() => checkForAppUpdate(false), 2500);
   }
 
   boot();

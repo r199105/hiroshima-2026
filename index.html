@@ -13,10 +13,23 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=9" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="./style.css?v=10" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
+  <div id="updateBanner" class="update-banner" role="alert">
+    <div class="update-banner-inner">
+      <div class="update-banner-text">
+        <strong id="updateBannerTitle">🚀 發現新版本！</strong>
+        <span id="updateBannerNotes" class="update-banner-notes"></span>
+      </div>
+      <div class="update-banner-actions">
+        <button id="updateNowBtn" type="button" class="update-now-btn">⚡ 立即更新</button>
+        <button id="updateDismissBtn" type="button" class="update-dismiss-btn" aria-label="稍後">稍後</button>
+      </div>
+    </div>
+  </div>
 
   <div class="app-shell">
     <!-- Top Header (Adapts between Hub Mode and Trip Mode) -->
@@ -373,61 +386,109 @@
         <div id="bookingsList"></div>
       </main>
 
-      <!-- Trip View 3: Trip Places & Restaurants -->
+      <!-- Trip View 3: Trip Spots, Map Layer & Restaurants -->
       <main id="trip-places" class="view">
+        <!-- Interactive Trip Map Layer Card -->
+        <div id="tripMapCard" class="card trip-map-card">
+          <div class="cc-head" id="tripMapToggleHead">
+            <div class="cc-main">
+              <div class="cc-title-row">
+                <span style="font-size:14.5px;font-weight:800;color:var(--navy);">🗺️ 本趟旅程地圖圖層</span>
+                <span id="tripMapCountBadge" class="badge badge-teal" style="font-size:11px;padding:1px 7px;">0 個圖標</span>
+              </div>
+              <div id="tripMapSub" class="cc-sub">標記本趟飯店、每日核心景點與餐廳，可一鍵加圖標定位</div>
+            </div>
+            <div class="cc-actions">
+              <button type="button" id="tripMapExpandBtn" class="jr-edit-toggle" title="全螢幕檢視地圖">⛶ 放大</button>
+              <span class="cc-chevron" aria-hidden="true">▾</span>
+            </div>
+          </div>
+          <div class="cc-body" style="padding-top:10px;">
+            <div id="mapPickBanner" class="map-pick-banner" style="display:none;">
+              <span id="mapPickText">🎯 請點擊地圖上的位置來標記...</span>
+              <button type="button" id="mapPickCancelBtn" class="btn-cancel-sm" style="padding:3px 9px;font-size:11.5px;">取消</button>
+            </div>
+            <div class="trip-map-wrap">
+              <div id="tripMapCanvas" class="trip-map-canvas"></div>
+              <button type="button" id="tripMapCloseFullBtn" class="map-close-full-btn" style="display:none;">✕ 結束全螢幕</button>
+            </div>
+            <div id="tripMapLayerBar" class="exp-filter-bar" style="margin-top:8px;padding-bottom:4px;"></div>
+            <div class="map-action-row">
+              <button type="button" id="mapAutoPinAllBtn" class="ghost-btn" style="padding:6px 8px;font-size:11.5px;">📍 一鍵補齊圖標</button>
+              <button type="button" id="mapPinHotelBtn" class="ghost-btn" style="padding:6px 8px;font-size:11.5px;">🏨 定位飯店</button>
+              <button type="button" id="mapRouteToggleBtn" class="ghost-btn" style="padding:6px 8px;font-size:11.5px;">〰️ 路線</button>
+              <button type="button" id="mapFitAllBtn" class="ghost-btn" style="padding:6px 8px;font-size:11.5px;">🎯 全覽</button>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <details id="tpAddDetails">
-            <summary>➕ 新增本趟餐廳／景點（同步收入全站口袋庫）</summary>
+            <summary>➕ 新增本趟景點／餐廳（同步收入全站口袋庫）</summary>
             <div style="margin-top:10px;">
               <div class="form-row-2">
-                <select id="tpDay" class="jr-select"></select>
-                <select id="tpMeal" class="jr-select">
-                  <option value="午餐">🍜 午餐</option>
-                  <option value="晚餐">🍻 晚餐</option>
-                  <option value="下午茶">☕ 下午茶／咖啡</option>
-                  <option value="早餐">🥐 早餐</option>
-                  <option value="宵夜">🍢 宵夜</option>
-                  <option value="不限">📍 景點／不限時段</option>
+                <select id="tpCat" class="jr-select">
+                  <option value="景點">📍 景點</option>
+                  <option value="餐飲">🍽️ 餐飲</option>
+                  <option value="咖啡甜點">☕ 咖啡甜點</option>
+                  <option value="購物">🛍️ 購物</option>
+                  <option value="住宿">🏨 住宿</option>
                 </select>
+                <select id="tpDay" class="jr-select"></select>
               </div>
               <div class="form-row-2">
-                <input id="tpName" class="jr-input" type="text" placeholder="餐廳或景點名稱" />
+                <input id="tpName" class="jr-input" type="text" placeholder="景點或餐廳名稱" />
                 <input id="tpCity" class="jr-input" type="text" placeholder="城市（例：廣島、倉敷）" />
               </div>
               <div class="form-row-2">
+                <select id="tpMeal" class="jr-select">
+                  <option value="不限">📍 景點／不限時段</option>
+                  <option value="早餐">🥐 早餐</option>
+                  <option value="午餐">🍜 午餐</option>
+                  <option value="下午茶">☕ 下午茶／咖啡</option>
+                  <option value="晚餐">🍻 晚餐</option>
+                  <option value="宵夜">🍢 宵夜</option>
+                </select>
+                <input id="tpTime" class="jr-input" type="text" placeholder="預定時間（選填 例：14:30）" />
+              </div>
+              <div class="form-row-2">
                 <select id="tpStatus" class="jr-select">
+                  <option value="想去">⭐ 想去</option>
                   <option value="現場排隊">🚶 現場排隊</option>
                   <option value="尚未訂位">📝 尚未訂位</option>
                   <option value="已訂位">✅ 已訂位</option>
-                  <option value="想去">⭐ 想去</option>
                   <option value="已造訪">🏁 已造訪</option>
                 </select>
-                <input id="tpTime" class="jr-input" type="text" placeholder="時間（選填 例：18:30）" />
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 2px;">
+                  <input id="tpAutoPin" type="checkbox" checked style="width:17px;height:17px;accent-color:var(--teal);" />
+                  🗺️ 自動標記於地圖
+                </label>
               </div>
               <div style="margin-bottom:8px;">
-                <input id="tpUrl" class="jr-input" type="url" placeholder="Google Maps／Tabelog 連結（選填）" />
+                <input id="tpUrl" class="jr-input" type="url" placeholder="Google Maps／Tabelog 連結（選填，可自動擷取座標）" />
               </div>
               <div style="margin-bottom:8px;">
-                <input id="tpNote" class="jr-input" type="text" placeholder="必點菜色、公休日或備註（選填）" />
+                <input id="tpNote" class="jr-input" type="text" placeholder="必看亮點、必點菜色、公休日或備註（選填）" />
               </div>
               <div style="margin-bottom:8px;">
-                <label class="jr-field-lbl">📷 上傳美食／景點照片（選填）</label>
+                <label class="jr-field-lbl">📷 上傳景點／美食照片（選填）</label>
                 <input id="tpFile" class="jr-input" type="file" accept="image/*" />
               </div>
-              <button id="tpAddBtn" type="button" class="primary-btn" style="margin-top:0;">➕ 加入本趟清單（同步收入全站口袋庫）</button>
+              <button id="tpAddBtn" type="button" class="primary-btn" style="margin-top:0;">➕ 加入本趟景點庫（同步收入全站口袋庫）</button>
             </div>
           </details>
         </div>
 
         <div class="card">
           <div class="sec-title" style="margin:0 0 8px;">
-            <span>📋 本趟餐廳與景點</span>
+            <span>📍 本趟景點與餐廳</span>
             <div style="display:flex;align-items:center;gap:6px;">
-              <span id="tpCountBadge" class="badge badge-amber">0 間</span>
+              <span id="tpCountBadge" class="badge badge-amber">0 處</span>
               <button type="button" id="tpToggleAllBtn" class="jr-edit-toggle">全部展開</button>
             </div>
           </div>
           <div id="tpFilterBar" class="exp-filter-bar"></div>
+          <div id="tpCatFilterBar" class="exp-filter-bar" style="padding-bottom:6px;"></div>
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
             <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
             <select id="tpSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
@@ -934,7 +995,7 @@
       <nav class="bottom-nav" aria-label="旅程導覽列">
         <button type="button" class="nav-btn active" data-trip-tab="itinerary"><span class="nav-ic">📅</span>行程</button>
         <button type="button" class="nav-btn" data-trip-tab="bookings"><span class="nav-ic">🚅</span>交通</button>
-        <button type="button" class="nav-btn" data-trip-tab="places"><span class="nav-ic">🍽️</span>餐廳</button>
+        <button type="button" class="nav-btn" data-trip-tab="places"><span class="nav-ic">📍</span>景點</button>
         <button type="button" class="nav-btn" data-trip-tab="expenses"><span class="nav-ic">💰</span>記帳</button>
         <button type="button" class="nav-btn" data-trip-tab="more"><span class="nav-ic">🧭</span>更多</button>
       </nav>
@@ -1130,7 +1191,8 @@
         </div>
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v9)</button>
+        <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v10)</button>
       </div>
     </div>
   </div>
@@ -1193,11 +1255,12 @@
 
   <div id="toast" class="toast"></div>
 
-  <!-- Official Supabase JS SDK v2 (CDN, cached offline by Service Worker) -->
+  <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-config.js?v=9"></script>
-  <script src="./hiroshima-seed.js?v=9"></script>
-  <script src="./db.js?v=9"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./supabase-config.js?v=10"></script>
+  <script src="./hiroshima-seed.js?v=10"></script>
+  <script src="./db.js?v=10"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>
