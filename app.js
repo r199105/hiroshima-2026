@@ -27,9 +27,11 @@
   let hubPlaceQuery = "";
   let hubPlaceCity = "全部";
   let hubPlaceStatus = "全部";
+  let hubPlaceSort = pref.hubPlaceSort || "time";
   let anYearFilter = "全部";
   let bkFilter = "全部";
   let tpFilter = "全部";
+  let tpSort = pref.tpSort || "time";
   let expFilter = "全部";
   let selectedExpCat = "餐飲";
   let formCustomSplit = ["我", "旅伴"];
@@ -148,8 +150,77 @@
     return !SPECIAL_PLACE_CATS.has(p.category);
   }
 
+  const MEAL_DEFAULT_MINS = {
+    "早餐": 480,
+    "午餐": 720,
+    "下午茶": 900,
+    "晚餐": 1110,
+    "宵夜": 1290,
+    "不限": 1440
+  };
+  const PLACE_STATUS_RANK = {
+    "已訂位": 0,
+    "現場排隊": 1,
+    "尚未訂位": 2,
+    "想去": 3,
+    "已造訪": 4,
+    "下次再去": 5
+  };
+
+  function placeSortMinutes(p) {
+    const parsed = parseStartMinutes(p && p.visit_time);
+    if (parsed !== null) return parsed;
+    const m = p && p.meal;
+    return Object.prototype.hasOwnProperty.call(MEAL_DEFAULT_MINS, m) ? MEAL_DEFAULT_MINS[m] : 1440;
+  }
+
+  function comparePlacesByTime(a, b, tripStartById) {
+    const dateA = (a.day_date || (tripStartById && a.trip_id && tripStartById[a.trip_id]) || "").trim();
+    const dateB = (b.day_date || (tripStartById && b.trip_id && tripStartById[b.trip_id]) || "").trim();
+    const hasA = !!dateA;
+    const hasB = !!dateB;
+    if (hasA !== hasB) return hasA ? -1 : 1; // undated (備用) always at the bottom
+    if (dateA !== dateB) return dateA.localeCompare(dateB);
+    const minDiff = placeSortMinutes(a) - placeSortMinutes(b);
+    if (minDiff !== 0) return minDiff;
+    const explicitA = parseStartMinutes(a.visit_time) !== null ? 0 : 1;
+    const explicitB = parseStartMinutes(b.visit_time) !== null ? 0 : 1;
+    if (explicitA !== explicitB) return explicitA - explicitB;
+    return String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant");
+  }
+
+  function sortPlacesList(list, mode, tripStartById) {
+    const arr = (list || []).slice();
+    const byTime = (a, b) => comparePlacesByTime(a, b, tripStartById);
+    if (mode === "time_desc") {
+      return arr.sort((a, b) => {
+        const hasA = !!(a.day_date || (tripStartById && a.trip_id && tripStartById[a.trip_id]));
+        const hasB = !!(b.day_date || (tripStartById && b.trip_id && tripStartById[b.trip_id]));
+        if (hasA !== hasB) return hasA ? -1 : 1; // keep undated at bottom
+        return -byTime(a, b);
+      });
+    }
+    if (mode === "rating") {
+      return arr.sort((a, b) => ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || byTime(a, b));
+    }
+    if (mode === "status") {
+      return arr.sort((a, b) => {
+        const ra = Object.prototype.hasOwnProperty.call(PLACE_STATUS_RANK, a.visit_status) ? PLACE_STATUS_RANK[a.visit_status] : 9;
+        const rb = Object.prototype.hasOwnProperty.call(PLACE_STATUS_RANK, b.visit_status) ? PLACE_STATUS_RANK[b.visit_status] : 9;
+        return (ra - rb) || byTime(a, b);
+      });
+    }
+    if (mode === "city") {
+      return arr.sort((a, b) => String(a.city || "zzz").localeCompare(String(b.city || "zzz"), "zh-Hant") || byTime(a, b));
+    }
+    if (mode === "name") {
+      return arr.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant") || byTime(a, b));
+    }
+    return arr.sort(byTime);
+  }
+
   function getTripPlaces(tripId) {
-    return (DB.store.places || []).filter(p => p.trip_id === tripId && isNormalPlace(p));
+    return sortPlacesList((DB.store.places || []).filter(p => p.trip_id === tripId && isNormalPlace(p)), "time");
   }
 
   function getAllCoupons() {
@@ -1317,12 +1388,22 @@
     hubPlaceQuery = e.target.value.trim().toLowerCase();
     renderHubPlaces();
   });
+  document.getElementById("hubPlaceSort").addEventListener("change", (e) => {
+    hubPlaceSort = e.target.value || "time";
+    pref.hubPlaceSort = hubPlaceSort;
+    savePref();
+    renderHubPlaces();
+  });
 
   function renderHubPlaces() {
     const places = (DB.store.places || []).filter(isNormalPlace);
     const trips = DB.store.trips || [];
     const tripNameById = {};
-    trips.forEach(t => { tripNameById[t.id] = `${t.icon || "✈️"} ${t.title}`; });
+    const tripStartById = {};
+    trips.forEach(t => { tripNameById[t.id] = `${t.icon || "✈️"} ${t.title}`; tripStartById[t.id] = t.start_date || ""; });
+
+    const sortSel = document.getElementById("hubPlaceSort");
+    if (sortSel && sortSel.value !== hubPlaceSort) sortSel.value = hubPlaceSort;
 
     // Populate trip select in add form
     const hpTripSel = document.getElementById("hpTrip");
@@ -1342,7 +1423,7 @@
     stBar.innerHTML = ["全部", ...PLACE_STATUSES].map(s => `<button type="button" class="filter-pill ${hubPlaceStatus === s ? "active" : ""}" data-hps="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("");
     stBar.querySelectorAll("[data-hps]").forEach(b => b.addEventListener("click", () => { hubPlaceStatus = b.dataset.hps; renderHubPlaces(); }));
 
-    const filtered = places.filter(p => {
+    const filtered = sortPlacesList(places.filter(p => {
       if (hubPlaceCity !== "全部" && (p.city || "").trim() !== hubPlaceCity) return false;
       if (hubPlaceStatus !== "全部" && p.visit_status !== hubPlaceStatus) return false;
       if (hubPlaceQuery) {
@@ -1350,7 +1431,7 @@
         if (!hay.includes(hubPlaceQuery)) return false;
       }
       return true;
-    });
+    }), hubPlaceSort, tripStartById);
 
     document.getElementById("hubPlacesCount").textContent = `${filtered.length} / ${places.length} 筆`;
     syncToggleAllBtn("hubPlacesToggleAllBtn", filtered.map(p => `pl::${p.id}`), true, renderHubPlaces);
@@ -2728,6 +2809,13 @@
   });
 
   // ---- Trip View 3: Trip Places ----
+  document.getElementById("tpSort").addEventListener("change", (e) => {
+    tpSort = e.target.value || "time";
+    pref.tpSort = tpSort;
+    savePref();
+    renderTripPlaces();
+  });
+
   function renderTripPlaces() {
     const days = getTripDays(activeTripId);
     const tpDay = document.getElementById("tpDay");
@@ -2743,7 +2831,12 @@
     fBar.innerHTML = filters.map(f => `<button type="button" class="filter-pill ${tpFilter === f ? "active" : ""}" data-tpf="${f}">${f === "全部" || f === "備用" ? f : fmtShortDate(f)}</button>`).join("");
     fBar.querySelectorAll("[data-tpf]").forEach(b => b.addEventListener("click", () => { tpFilter = b.dataset.tpf; renderTripPlaces(); }));
 
-    const filtered = tpFilter === "全部" ? all : tpFilter === "備用" ? all.filter(p => !p.day_date) : all.filter(p => p.day_date === tpFilter);
+    const filtered = sortPlacesList(
+      tpFilter === "全部" ? all : tpFilter === "備用" ? all.filter(p => !p.day_date) : all.filter(p => p.day_date === tpFilter),
+      tpSort
+    );
+    const tpSortSel = document.getElementById("tpSort");
+    if (tpSortSel && tpSortSel.value !== tpSort) tpSortSel.value = tpSort;
     syncToggleAllBtn("tpToggleAllBtn", filtered.map(p => `pl::${p.id}`), true, renderTripPlaces);
     const listEl = document.getElementById("tripPlacesList");
     if (!filtered.length) {

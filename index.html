@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=8" />
+  <link rel="stylesheet" href="./style.css?v=9" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -82,6 +82,17 @@
             </div>
           </div>
           <input id="hubPlaceSearch" class="jr-input" type="search" placeholder="搜尋店名、城市、菜色或備註（例：廣島燒、拉麵、尾道）..." />
+          <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+            <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
+            <select id="hubPlaceSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
+              <option value="time">🕒 依日期與時間（早→晚）</option>
+              <option value="time_desc">🕒 依日期與時間（晚→早）</option>
+              <option value="rating">⭐ 依評分（高→低）</option>
+              <option value="status">📌 依訂位／造訪狀態</option>
+              <option value="city">📍 依城市分組</option>
+              <option value="name">🔤 依名稱筆畫</option>
+            </select>
+          </div>
           <div id="hubPlaceCityBar" class="exp-filter-bar" style="margin-top:8px;"></div>
           <div id="hubPlaceStatusBar" class="exp-filter-bar"></div>
         </div>
@@ -417,6 +428,16 @@
             </div>
           </div>
           <div id="tpFilterBar" class="exp-filter-bar"></div>
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
+            <select id="tpSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
+              <option value="time">🕒 依日期與時間（早→晚）</option>
+              <option value="time_desc">🕒 依日期與時間（晚→早）</option>
+              <option value="status">📌 依訂位／造訪狀態</option>
+              <option value="rating">⭐ 依評分（高→低）</option>
+              <option value="name">🔤 依名稱筆畫</option>
+            </select>
+          </div>
           <div id="tripPlacesList"></div>
         </div>
       </main>
@@ -1109,7 +1130,7 @@
         </div>
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v8)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v9)</button>
       </div>
     </div>
   </div>
@@ -1174,9 +1195,9 @@
 
   <!-- Official Supabase JS SDK v2 (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-config.js?v=8"></script>
-  <script src="./hiroshima-seed.js?v=8"></script>
-  <script src="./db.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./supabase-config.js?v=9"></script>
+  <script src="./hiroshima-seed.js?v=9"></script>
+  <script src="./db.js?v=9"></script>
+  <script src="./app.js?v=9"></script>
 </body>
 </html>
