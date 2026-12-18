@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=13" />
+  <link rel="stylesheet" href="./style.css?v=14" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -484,7 +484,7 @@
                 </label>
               </div>
               <div style="margin-bottom:8px;">
-                <input id="tpUrl" class="jr-input" type="url" placeholder="Google Maps／Tabelog 連結（選填，可自動擷取座標）" />
+                <input id="tpUrl" class="jr-input" type="url" placeholder="貼上 Google Maps 分享短網址（maps.app.goo.gl/...）自動精準定位" />
               </div>
               <div style="margin-bottom:8px;">
                 <input id="tpNote" class="jr-input" type="text" placeholder="必看亮點、必點菜色、公休日或備註（選填）" />
@@ -1220,7 +1220,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v13)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v14)</button>
       </div>
     </div>
   </div>
@@ -1293,13 +1293,13 @@
       </div>
 
       <div style="margin-bottom:10px;padding-top:10px;border-top:1px dashed var(--border);">
-        <label class="jr-field-lbl">🗺️ 2. 貼上 Google Maps 網址或經緯度座標（100% 精準）</label>
+        <label class="jr-field-lbl">🗺️ 2. 貼上 Google Maps 分享短網址或經緯度（最精準！）</label>
         <div class="add-row" style="margin-top:0;">
-          <input id="mapPinCoordInput" class="jr-input" type="text" placeholder="貼上 34.3941, 132.4563 或 Google Maps 完整網址" />
-          <button id="mapPinApplyCoordBtn" type="button" class="add-btn">套用</button>
+          <input id="mapPinCoordInput" class="jr-input" type="text" placeholder="直接貼上 maps.app.goo.gl/... 或 34.3941, 132.4563" />
+          <button id="mapPinApplyCoordBtn" type="button" class="add-btn">解析定位</button>
         </div>
         <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="small-muted">手機在 Google Maps 長按地點即可複製座標</span>
+          <span class="small-muted">手機 Google Maps 點「📤 分享 → 拷貝」直接貼上即可</span>
           <a id="mapPinOpenGmapsLink" class="map-chip link-chip" style="padding:3px 9px;font-size:11.5px;" target="_blank" rel="noopener" href="#">🔍 開 Google Maps 查位置 ↗</a>
         </div>
       </div>
@@ -1322,9 +1322,9 @@
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=13"></script>
-  <script src="./hiroshima-seed.js?v=13"></script>
-  <script src="./db.js?v=13"></script>
-  <script src="./app.js?v=13"></script>
+  <script src="./supabase-config.js?v=14"></script>
+  <script src="./hiroshima-seed.js?v=14"></script>
+  <script src="./db.js?v=14"></script>
+  <script src="./app.js?v=14"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 {
-  "version": "v13",
+  "version": "v14",
   "releasedAt": "2026-12-18",
-  "notes": "Google Maps 引擎全面相容新版 Places API (New)、舊版 Places API 與 Geocoder，新申請的 Google Cloud 專案即可開箱使用"
+  "notes": "支援直接貼上 Google Maps 手機分享短網址（maps.app.goo.gl/...）自動雲端解析精準座標，免長按抄經緯度、免申請 Google Maps API Key！"
 }

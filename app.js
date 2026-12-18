@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v13";
+  const APP_VERSION = "v14";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -3078,11 +3078,46 @@
     m = s.match(/[?&](?:q|ll|center)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
     if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
     // Pattern 4: Plain coordinate pair e.g. "34.3941, 132.4563" (copied directly from Google Maps app!)
-    m = s.match(/^\s*(-?\d{1,2}\.\d+)\s*[,，\s]\s*(-?\d{1,3}\.\d+)\s*$/);
+    m = s.match(/^\s*\(?(-?\d{1,2}\.\d+)\s*[,，\s]\s*(-?\d{1,3}\.\d+)\)?\s*$/);
     if (m) {
       const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
       if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) return { lat, lng };
     }
+    return null;
+  }
+
+  function isGoogleMapsShortOrWebUrl(rawText) {
+    const s = String(rawText || "").trim();
+    return /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.|maps\.)?google\.[a-z.]+\/maps)/i.test(s);
+  }
+
+  async function resolveCoordsFromInput(rawText) {
+    const s = String(rawText || "").trim();
+    if (!s) return null;
+    // Also support pasting share text that includes a URL inside e.g. "安利美特 廣島店 https://maps.app.goo.gl/xxx"
+    const urlMatch = s.match(/https?:\/\/\S+/i);
+    const candidate = urlMatch ? urlMatch[0].replace(/[),.;]+$/, "") : s;
+
+    const direct = extractCoordsFromUrl(candidate) || extractCoordsFromUrl(s);
+    if (direct) return direct;
+
+    if (!isGoogleMapsShortOrWebUrl(candidate)) return null;
+
+    const sbBase = (DB.cfg && DB.cfg.url) ? DB.cfg.url : "https://vineflfrraoybjvcyvjk.supabase.co";
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (DB.cfg && DB.cfg.anonKey) headers["apikey"] = DB.cfg.anonKey;
+      const res = await fetch(`${sbBase}/functions/v1/resolve-map-url`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ url: candidate })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.ok && data.lat != null && data.lng != null) {
+        return { lat: Number(data.lat), lng: Number(data.lng), finalUrl: data.finalUrl || candidate, title: data.title || "" };
+      }
+    } catch (e) {}
     return null;
   }
 
@@ -3480,9 +3515,11 @@
   document.getElementById("mapPinQueryInput").addEventListener("keydown", e => { if (e.key === "Enter") runMapPinModalSearch(); });
   document.getElementById("mapPinApplyCoordBtn").addEventListener("click", async () => {
     const raw = document.getElementById("mapPinCoordInput").value.trim();
-    const coords = extractCoordsFromUrl(raw);
+    if (!raw) { showToast("請貼上 Google Maps 分享短網址或經緯度"); return; }
+    showToast("正在解析 Google Maps 座標...");
+    const coords = await resolveCoordsFromInput(raw);
     if (!coords) {
-      showToast("無法解析座標：請貼上「緯度, 經度」（例 34.3941, 132.4563）或含 @座標 的完整 Google Maps 網址");
+      showToast("無法解析座標：請貼上 Google Maps 分享連結（maps.app.goo.gl/...）或經緯度");
       return;
     }
     const tgt = mapPinModalTarget;
@@ -3501,8 +3538,8 @@
     if (!place || !trip) return false;
     const { flyTo = true, offerManualPick = true } = opts;
     if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
-    showToast(`正在本趟區域內定位「${place.name}」...`);
-    const urlCoords = extractCoordsFromUrl(place.url);
+    showToast(`正在定位「${place.name}」...`);
+    const urlCoords = await resolveCoordsFromInput(place.url);
     if (urlCoords) {
       await applyPickedCoords({ type: "place", id: place.id, name: place.name }, urlCoords.lat, urlCoords.lng);
       return true;
@@ -3517,7 +3554,7 @@
     if (offerManualPick) {
       const msg = hits.length > 1
         ? `在附近找到 ${hits.length} 個相符地點，請確認哪一個才是正確位置：`
-        : `在本趟行程區域內找不到「${q}」（已阻擋飄移到東京等其他城市）。請改搜日文店名、貼上 Google Maps 座標，或直接點地圖標記！`;
+        : `在本趟行程區域內找不到「${q}」（已阻擋飄移到其他城市）。直接在 Google Maps 按「📤 分享 → 拷貝」貼到下方即可秒定位！`;
       openMapPinModal({ type: "place", id: place.id, name: place.name, city: place.city || "", url: place.url || "" }, msg, hits);
     }
     return false;
@@ -3526,7 +3563,8 @@
   async function pinHotelToMap(trip) {
     if (!trip) return;
     if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
-    const urlCoords = extractCoordsFromUrl(trip.hotel_url);
+    showToast("正在定位本趟飯店...");
+    const urlCoords = await resolveCoordsFromInput(trip.hotel_url);
     if (urlCoords) {
       await applyPickedCoords({ type: "hotel", tripId: trip.id, name: trip.hotel_name || "住宿飯店" }, urlCoords.lat, urlCoords.lng);
       return;
@@ -3797,7 +3835,7 @@
     showToast(`開始在旅程範圍內定位 ${unpinned.length + (needHotel ? 1 : 0)} 個地點...`);
     let okCount = 0;
     if (needHotel) {
-      let c = extractCoordsFromUrl(trip.hotel_url) || await geocodeLocation(`${trip.hotel_name} ${trip.country || ""}`, trip.hotel_name);
+      let c = await resolveCoordsFromInput(trip.hotel_url) || await geocodeLocation(`${trip.hotel_name} ${trip.country || ""}`, trip.hotel_name);
       if (c) {
         await DB.updateTrip(trip.id, { hotel_lat: c.lat, hotel_lng: c.lng });
         okCount++;
@@ -3805,7 +3843,7 @@
     }
     for (let i = 0; i < unpinned.length; i++) {
       const p = unpinned[i];
-      let c = extractCoordsFromUrl(p.url);
+      let c = await resolveCoordsFromInput(p.url);
       if (!c) {
         if (i > 0 && !canUseGoogleMaps()) await new Promise(r => setTimeout(r, 950));
         c = await geocodeLocation(`${p.name} ${p.city || trip.country || ""}`, p.name);
@@ -3921,7 +3959,7 @@
     const trip = getActiveTrip();
     const cityVal = document.getElementById("tpCity").value.trim() || (trip && trip.country) || "";
     const autoPin = document.getElementById("tpAutoPin") && document.getElementById("tpAutoPin").checked;
-    let coords = extractCoordsFromUrl(url);
+    let coords = await resolveCoordsFromInput(url);
     if (!coords && autoPin) {
       if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
       showToast("正在旅程範圍內定位地圖座標...");
