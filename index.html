@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=7" />
+  <link rel="stylesheet" href="./style.css?v=8" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -76,7 +76,10 @@
         <div class="card">
           <div class="sec-title" style="margin:0 0 8px;">
             <span>🔍 跨旅程美食＆景點搜尋</span>
-            <span id="hubPlacesCount" class="badge badge-amber">0 筆</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="hubPlacesCount" class="badge badge-amber">0 筆</span>
+              <button type="button" id="hubPlacesToggleAllBtn" class="jr-edit-toggle">全部展開</button>
+            </div>
           </div>
           <input id="hubPlaceSearch" class="jr-input" type="search" placeholder="搜尋店名、城市、菜色或備註（例：廣島燒、拉麵、尾道）..." />
           <div id="hubPlaceCityBar" class="exp-filter-bar" style="margin-top:8px;"></div>
@@ -157,7 +160,10 @@
 
         <!-- Hierarchical Search & Filters (Country -> Region -> Store Type) -->
         <div class="card">
-          <input id="hubCpSearch" class="jr-input" type="search" placeholder="🔍 搜尋店名、折扣碼、地區或條件（例：Bic Camera、免稅、廣島）..." />
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="hubCpSearch" class="jr-input" type="search" placeholder="🔍 搜尋店名、折扣碼、地區或條件..." style="flex:1;" />
+            <button type="button" id="hubCpToggleAllBtn" class="jr-edit-toggle" style="padding:7px 10px;">全部展開</button>
+          </div>
           <div class="filter-group-lbl">🌍 國家</div>
           <div id="hubCpCountryBar" class="exp-filter-bar"></div>
           <div class="filter-group-lbl" style="margin-top:2px;">📍 地區（子分類）</div>
@@ -349,57 +355,67 @@
           </details>
         </div>
 
-        <div id="bkFilterBar" class="exp-filter-bar"></div>
+        <div class="list-toolbar">
+          <div id="bkFilterBar" class="exp-filter-bar" style="flex:1;padding-bottom:0;"></div>
+          <button type="button" id="bkToggleAllBtn" class="jr-edit-toggle" style="flex-shrink:0;">全部展開</button>
+        </div>
         <div id="bookingsList"></div>
       </main>
 
       <!-- Trip View 3: Trip Places & Restaurants -->
       <main id="trip-places" class="view">
         <div class="card">
-          <div class="sec-title" style="margin:0 0 8px;">
-            <span>🍽️ 新增本趟餐廳／景點</span>
-            <span id="tpCountBadge" class="badge badge-amber">0 間</span>
-          </div>
-          <div class="form-row-2">
-            <select id="tpDay" class="jr-select"></select>
-            <select id="tpMeal" class="jr-select">
-              <option value="午餐">🍜 午餐</option>
-              <option value="晚餐">🍻 晚餐</option>
-              <option value="下午茶">☕ 下午茶／咖啡</option>
-              <option value="早餐">🥐 早餐</option>
-              <option value="宵夜">🍢 宵夜</option>
-              <option value="不限">📍 景點／不限時段</option>
-            </select>
-          </div>
-          <div class="form-row-2">
-            <input id="tpName" class="jr-input" type="text" placeholder="餐廳或景點名稱" />
-            <input id="tpCity" class="jr-input" type="text" placeholder="城市（例：廣島、倉敷）" />
-          </div>
-          <div class="form-row-2">
-            <select id="tpStatus" class="jr-select">
-              <option value="現場排隊">🚶 現場排隊</option>
-              <option value="尚未訂位">📝 尚未訂位</option>
-              <option value="已訂位">✅ 已訂位</option>
-              <option value="想去">⭐ 想去</option>
-              <option value="已造訪">🏁 已造訪</option>
-            </select>
-            <input id="tpTime" class="jr-input" type="text" placeholder="時間（選填 例：18:30）" />
-          </div>
-          <div style="margin-bottom:8px;">
-            <input id="tpUrl" class="jr-input" type="url" placeholder="Google Maps／Tabelog 連結（選填）" />
-          </div>
-          <div style="margin-bottom:8px;">
-            <input id="tpNote" class="jr-input" type="text" placeholder="必點菜色、公休日或備註（選填）" />
-          </div>
-          <div style="margin-bottom:8px;">
-            <label class="jr-field-lbl">📷 上傳美食／景點照片（選填）</label>
-            <input id="tpFile" class="jr-input" type="file" accept="image/*" />
-          </div>
-          <button id="tpAddBtn" type="button" class="primary-btn" style="margin-top:0;">➕ 加入本趟清單（同步收入全站口袋庫）</button>
+          <details id="tpAddDetails">
+            <summary>➕ 新增本趟餐廳／景點（同步收入全站口袋庫）</summary>
+            <div style="margin-top:10px;">
+              <div class="form-row-2">
+                <select id="tpDay" class="jr-select"></select>
+                <select id="tpMeal" class="jr-select">
+                  <option value="午餐">🍜 午餐</option>
+                  <option value="晚餐">🍻 晚餐</option>
+                  <option value="下午茶">☕ 下午茶／咖啡</option>
+                  <option value="早餐">🥐 早餐</option>
+                  <option value="宵夜">🍢 宵夜</option>
+                  <option value="不限">📍 景點／不限時段</option>
+                </select>
+              </div>
+              <div class="form-row-2">
+                <input id="tpName" class="jr-input" type="text" placeholder="餐廳或景點名稱" />
+                <input id="tpCity" class="jr-input" type="text" placeholder="城市（例：廣島、倉敷）" />
+              </div>
+              <div class="form-row-2">
+                <select id="tpStatus" class="jr-select">
+                  <option value="現場排隊">🚶 現場排隊</option>
+                  <option value="尚未訂位">📝 尚未訂位</option>
+                  <option value="已訂位">✅ 已訂位</option>
+                  <option value="想去">⭐ 想去</option>
+                  <option value="已造訪">🏁 已造訪</option>
+                </select>
+                <input id="tpTime" class="jr-input" type="text" placeholder="時間（選填 例：18:30）" />
+              </div>
+              <div style="margin-bottom:8px;">
+                <input id="tpUrl" class="jr-input" type="url" placeholder="Google Maps／Tabelog 連結（選填）" />
+              </div>
+              <div style="margin-bottom:8px;">
+                <input id="tpNote" class="jr-input" type="text" placeholder="必點菜色、公休日或備註（選填）" />
+              </div>
+              <div style="margin-bottom:8px;">
+                <label class="jr-field-lbl">📷 上傳美食／景點照片（選填）</label>
+                <input id="tpFile" class="jr-input" type="file" accept="image/*" />
+              </div>
+              <button id="tpAddBtn" type="button" class="primary-btn" style="margin-top:0;">➕ 加入本趟清單（同步收入全站口袋庫）</button>
+            </div>
+          </details>
         </div>
 
         <div class="card">
-          <div class="sec-title" style="margin:0 0 8px;">📋 本趟餐廳與景點（點 ✏️ 可修改／評分）</div>
+          <div class="sec-title" style="margin:0 0 8px;">
+            <span>📋 本趟餐廳與景點</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="tpCountBadge" class="badge badge-amber">0 間</span>
+              <button type="button" id="tpToggleAllBtn" class="jr-edit-toggle">全部展開</button>
+            </div>
+          </div>
           <div id="tpFilterBar" class="exp-filter-bar"></div>
           <div id="tripPlacesList"></div>
         </div>
@@ -462,56 +478,60 @@
 
         <!-- Quick Add Expense -->
         <div class="card">
-          <div class="sec-title" style="margin:0 0 8px;">➕ 快速記一筆</div>
-          <div class="form-row-2">
-            <select id="expDay" class="jr-select"></select>
-            <select id="expPay" class="jr-select">
-              <option value="💳 信用卡">💳 信用卡</option>
-              <option value="💴 現金">💴 現金</option>
-              <option value="🐧 IC卡">🐧 交通 IC 卡</option>
-            </select>
-          </div>
-          <div style="margin-bottom:8px;">
-            <input id="expTitle" class="jr-input" type="text" placeholder="項目名稱（例：廣島燒、利木津巴士、藥妝）" />
-          </div>
-          <div class="form-row-amt">
-            <input id="expAmount" class="jr-input" type="number" inputmode="decimal" placeholder="輸入金額" />
-            <select id="expCurrency" class="jr-select">
-              <option value="JPY">JPY ¥</option>
-              <option value="TWD">TWD NT$</option>
-            </select>
-          </div>
-          <div class="form-row-2" style="margin-bottom:6px;">
-            <div>
-              <label class="jr-field-lbl">誰先付錢</label>
-              <select id="expPayer" class="jr-select"></select>
+          <details open>
+            <summary>➕ 快速記一筆</summary>
+            <div style="margin-top:10px;">
+              <div class="form-row-2">
+                <select id="expDay" class="jr-select"></select>
+                <select id="expPay" class="jr-select">
+                  <option value="💳 信用卡">💳 信用卡</option>
+                  <option value="💴 現金">💴 現金</option>
+                  <option value="🐧 IC卡">🐧 交通 IC 卡</option>
+                </select>
+              </div>
+              <div style="margin-bottom:8px;">
+                <input id="expTitle" class="jr-input" type="text" placeholder="項目名稱（例：廣島燒、利木津巴士、藥妝）" />
+              </div>
+              <div class="form-row-amt">
+                <input id="expAmount" class="jr-input" type="number" inputmode="decimal" placeholder="輸入金額" />
+                <select id="expCurrency" class="jr-select">
+                  <option value="JPY">JPY ¥</option>
+                  <option value="TWD">TWD NT$</option>
+                </select>
+              </div>
+              <div class="form-row-2" style="margin-bottom:6px;">
+                <div>
+                  <label class="jr-field-lbl">誰先付錢</label>
+                  <select id="expPayer" class="jr-select"></select>
+                </div>
+                <div>
+                  <label class="jr-field-lbl">分攤方式</label>
+                  <select id="expSplitMode" class="jr-select">
+                    <option value="all">🤝 全員平分</option>
+                    <option value="self">👤 付款人自付</option>
+                    <option value="custom">🎛️ 自選分攤對象</option>
+                  </select>
+                </div>
+              </div>
+              <div id="expSplitCustomWrap" style="display:none;margin-bottom:8px;">
+                <label class="jr-field-lbl">點選參與分攤的人：</label>
+                <div id="expSplitChips" class="split-chip-row"></div>
+              </div>
+              <div id="catSelector" class="cat-grid">
+                <button type="button" class="cat-btn active" data-cat="餐飲">🍜 餐飲</button>
+                <button type="button" class="cat-btn" data-cat="交通">🚆 交通</button>
+                <button type="button" class="cat-btn" data-cat="購物">🛍️ 購物</button>
+                <button type="button" class="cat-btn" data-cat="門票">🎟️ 門票</button>
+                <button type="button" class="cat-btn" data-cat="住宿">🏨 住宿</button>
+                <button type="button" class="cat-btn" data-cat="其他">📦 其他</button>
+              </div>
+              <div style="margin-bottom:8px;">
+                <label class="jr-field-lbl">📷 附加收據照片（選填）</label>
+                <input id="expReceiptFile" class="jr-input" type="file" accept="image/*" />
+              </div>
+              <button id="expAddBtn" type="button" class="primary-btn">記錄這筆花費</button>
             </div>
-            <div>
-              <label class="jr-field-lbl">分攤方式</label>
-              <select id="expSplitMode" class="jr-select">
-                <option value="all">🤝 全員平分</option>
-                <option value="self">👤 付款人自付</option>
-                <option value="custom">🎛️ 自選分攤對象</option>
-              </select>
-            </div>
-          </div>
-          <div id="expSplitCustomWrap" style="display:none;margin-bottom:8px;">
-            <label class="jr-field-lbl">點選參與分攤的人：</label>
-            <div id="expSplitChips" class="split-chip-row"></div>
-          </div>
-          <div id="catSelector" class="cat-grid">
-            <button type="button" class="cat-btn active" data-cat="餐飲">🍜 餐飲</button>
-            <button type="button" class="cat-btn" data-cat="交通">🚆 交通</button>
-            <button type="button" class="cat-btn" data-cat="購物">🛍️ 購物</button>
-            <button type="button" class="cat-btn" data-cat="門票">🎟️ 門票</button>
-            <button type="button" class="cat-btn" data-cat="住宿">🏨 住宿</button>
-            <button type="button" class="cat-btn" data-cat="其他">📦 其他</button>
-          </div>
-          <div style="margin-bottom:8px;">
-            <label class="jr-field-lbl">📷 附加收據照片（選填）</label>
-            <input id="expReceiptFile" class="jr-input" type="file" accept="image/*" />
-          </div>
-          <button id="expAddBtn" type="button" class="primary-btn">記錄這筆花費</button>
+          </details>
         </div>
 
         <!-- Split Settlement -->
@@ -534,8 +554,10 @@
 
         <!-- Breakdown -->
         <div id="expBreakdownCard" class="card" style="display:none;">
-          <div class="sec-title" style="margin:0 0 8px;">📊 本趟分類花費統計</div>
-          <div id="expBreakdown"></div>
+          <details open>
+            <summary>📊 本趟分類花費統計</summary>
+            <div id="expBreakdown" style="margin-top:10px;"></div>
+          </details>
         </div>
 
         <!-- History -->
@@ -649,7 +671,10 @@
           </div>
 
           <div class="card" style="padding:12px 14px;">
-            <input id="docSearch" class="jr-input" type="search" placeholder="🔍 搜尋門票、飯店、訂位代號、日期或備註..." style="margin-bottom:8px;" />
+            <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+              <input id="docSearch" class="jr-input" type="search" placeholder="🔍 搜尋門票、飯店、訂位代號、日期..." style="flex:1;" />
+              <button type="button" id="docToggleAllBtn" class="jr-edit-toggle" style="padding:7px 10px;">全部展開</button>
+            </div>
             <div id="docCatBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
           </div>
 
@@ -659,19 +684,27 @@
         <!-- Sub 1: Checklists -->
         <section id="sub-checklist" class="sub-view active">
           <div class="card">
-            <div class="sec-title" style="margin:0 0 8px;">➕ 新增清單分類</div>
-            <div class="form-row-amt" style="margin-bottom:0;">
-              <input id="newClTitle" class="jr-input" type="text" placeholder="分類名稱（例：藥妝必買、伴手禮）" />
-              <select id="newClIcon" class="jr-select">
-                <option value="🛍️">🛍️ 購物</option>
-                <option value="🎁">🎁 伴手禮</option>
-                <option value="🎟️">🎟️ 預訂</option>
-                <option value="🧳">🧳 打包</option>
-                <option value="📸">📸 必拍</option>
-                <option value="✅">✅ 其他</option>
-              </select>
-            </div>
-            <button id="addClGroupBtn" type="button" class="primary-btn" style="margin-top:8px;">建立新清單分類</button>
+            <details id="clAddGroupDetails">
+              <summary>➕ 新增清單分類</summary>
+              <div style="margin-top:10px;">
+                <div class="form-row-amt" style="margin-bottom:0;">
+                  <input id="newClTitle" class="jr-input" type="text" placeholder="分類名稱（例：藥妝必買、伴手禮）" />
+                  <select id="newClIcon" class="jr-select">
+                    <option value="🛍️">🛍️ 購物</option>
+                    <option value="🎁">🎁 伴手禮</option>
+                    <option value="🎟️">🎟️ 預訂</option>
+                    <option value="🧳">🧳 打包</option>
+                    <option value="📸">📸 必拍</option>
+                    <option value="✅">✅ 其他</option>
+                  </select>
+                </div>
+                <button id="addClGroupBtn" type="button" class="primary-btn" style="margin-top:8px;">建立新清單分類</button>
+              </div>
+            </details>
+          </div>
+          <div class="list-toolbar" style="margin-bottom:8px;">
+            <span class="small-muted">💡 點擊標題可收合／展開；按住 <b>⠿</b> 可拖曳排序</span>
+            <button type="button" id="clToggleAllBtn" class="jr-edit-toggle" style="flex-shrink:0;">全部收合</button>
           </div>
           <div id="checklistsContainer"></div>
         </section>
@@ -736,7 +769,10 @@
             </details>
           </div>
 
-          <div id="couponRegionBar" class="exp-filter-bar"></div>
+          <div class="list-toolbar">
+            <div id="couponRegionBar" class="exp-filter-bar" style="flex:1;padding-bottom:0;"></div>
+            <button type="button" id="cpToggleAllBtn" class="jr-edit-toggle" style="flex-shrink:0;">全部展開</button>
+          </div>
           <div id="couponFilterBar" class="exp-filter-bar"></div>
           <div id="couponsList"></div>
         </section>
@@ -762,8 +798,11 @@
         <!-- Sub 3: Japanese Show Cards -->
         <section id="sub-jpcards" class="sub-view">
           <div class="card" style="background:var(--navy-soft);border-color:color-mix(in srgb, var(--navy) 20%, transparent);">
-            <div style="font-size:14px;font-weight:800;color:var(--navy);">🗣️ 指給當地人看・全螢幕大字卡</div>
-            <div class="small-muted" style="margin-top:4px;">點「🔍 放大出示」全螢幕顯示，點「✏️」可隨時修改飯店地址、人數或自訂外語句子。</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="font-size:14px;font-weight:800;color:var(--navy);">🗣️ 指給當地人看・全螢幕大字卡</div>
+              <button type="button" id="jpToggleAllBtn" class="jr-edit-toggle" style="flex-shrink:0;">全部展開</button>
+            </div>
+            <div class="small-muted" style="margin-top:4px;">點「🔍」立即全螢幕出示，點擊標題列可展開預覽與編輯內容。</div>
           </div>
           <div id="jpCardsList"></div>
           <div class="card">
@@ -1070,7 +1109,7 @@
         </div>
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v7)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v8)</button>
       </div>
     </div>
   </div>
@@ -1135,9 +1174,9 @@
 
   <!-- Official Supabase JS SDK v2 (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-config.js?v=7"></script>
-  <script src="./hiroshima-seed.js?v=7"></script>
-  <script src="./db.js?v=7"></script>
-  <script src="./app.js?v=7"></script>
+  <script src="./supabase-config.js?v=8"></script>
+  <script src="./hiroshima-seed.js?v=8"></script>
+  <script src="./db.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>

@@ -292,6 +292,120 @@
     DB.saveUiPref(pref);
   }
 
+  // ---------- Unified Collapsible State & Touch/Mouse Drag-to-Reorder ----------
+  function ensureCollapsedMap() {
+    if (!pref.uiCollapsed || typeof pref.uiCollapsed !== "object") pref.uiCollapsed = {};
+    return pref.uiCollapsed;
+  }
+  function isCollapsed(key, defaultCollapsed = false) {
+    const map = ensureCollapsedMap();
+    return Object.prototype.hasOwnProperty.call(map, key) ? !!map[key] : defaultCollapsed;
+  }
+  function toggleCollapsed(key, defaultCollapsed = false) {
+    const map = ensureCollapsedMap();
+    map[key] = !isCollapsed(key, defaultCollapsed);
+    savePref();
+    return map[key];
+  }
+  function setAllCollapsed(keys, collapsed) {
+    const map = ensureCollapsedMap();
+    keys.forEach(k => { map[k] = !!collapsed; });
+    savePref();
+  }
+  function syncToggleAllBtn(btnId, keys, defaultCollapsed, rerenderFn) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (!keys.length) {
+      btn.style.display = "none";
+      btn.onclick = null;
+      return;
+    }
+    btn.style.display = "inline-flex";
+    const anyCollapsed = keys.some(k => isCollapsed(k, defaultCollapsed));
+    btn.textContent = anyCollapsed ? "全部展開" : "全部收合";
+    btn.onclick = () => {
+      setAllCollapsed(keys, !anyCollapsed);
+      rerenderFn();
+    };
+  }
+
+  function attachPointerSortable(container, opts) {
+    if (!container) return;
+    const { itemSelector, handleSelector, onReorder } = opts;
+    container.querySelectorAll(handleSelector).forEach(handle => {
+      handle.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const dragEl = handle.closest(itemSelector);
+        if (!dragEl) return;
+        const items = Array.from(container.querySelectorAll(itemSelector)).filter(el => el.parentElement === dragEl.parentElement);
+        if (items.length < 2) return;
+        const fromIdx = items.indexOf(dragEl);
+        if (fromIdx < 0) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const startY = e.clientY;
+        let targetIdx = fromIdx;
+        let moved = false;
+
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        dragEl.classList.add("is-dragging");
+
+        const clearIndicators = () => {
+          items.forEach(it => it.classList.remove("drag-over-before", "drag-over-after"));
+        };
+
+        const onMove = (ev) => {
+          const dy = ev.clientY - startY;
+          if (Math.abs(dy) > 5) moved = true;
+          dragEl.style.transform = `translateY(${dy}px)`;
+
+          if (ev.clientY < 75) window.scrollBy(0, -10);
+          else if (ev.clientY > window.innerHeight - 95) window.scrollBy(0, 10);
+
+          clearIndicators();
+          let nextIdx = fromIdx;
+          for (let i = 0; i < items.length; i++) {
+            if (i === fromIdx) continue;
+            const rect = items[i].getBoundingClientRect();
+            const mid = rect.top + rect.height / 2;
+            if (ev.clientY < mid) {
+              nextIdx = i > fromIdx ? i - 1 : i;
+              items[i].classList.add("drag-over-before");
+              break;
+            }
+            if (i === items.length - 1 || (i === items.length - 2 && fromIdx === items.length - 1)) {
+              nextIdx = items.length - 1;
+              items[i].classList.add("drag-over-after");
+            }
+          }
+          targetIdx = Math.max(0, Math.min(items.length - 1, nextIdx));
+        };
+
+        const finish = (commit) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onCancel);
+          clearIndicators();
+          dragEl.classList.remove("is-dragging");
+          dragEl.style.transform = "";
+          if (commit && moved && targetIdx !== fromIdx && typeof onReorder === "function") {
+            onReorder(fromIdx, targetIdx);
+          }
+        };
+
+        const onUp = () => finish(true);
+        const onCancel = () => finish(false);
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onCancel);
+      });
+    });
+  }
+
   // ---------- Theme (Auto / Dark / Light) ----------
   const darkMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function applyTheme() {
@@ -1239,6 +1353,7 @@
     });
 
     document.getElementById("hubPlacesCount").textContent = `${filtered.length} / ${places.length} 筆`;
+    syncToggleAllBtn("hubPlacesToggleAllBtn", filtered.map(p => `pl::${p.id}`), true, renderHubPlaces);
     const listEl = document.getElementById("hubPlacesList");
     if (!filtered.length) {
       listEl.innerHTML = `<div class="card small-muted" style="text-align:center;padding:20px;">找不到符合條件的地點，試著清除篩選或新增口袋名單！</div>`;
@@ -1356,38 +1471,58 @@
       `;
     }
 
+    const collapsed = isCollapsed(`pl::${p.id}`, true);
+    const statusCls = (p.visit_status === "已訂位" || p.visit_status === "已造訪") ? "badge-teal" : "badge-amber";
     return `
-      <div class="rest-card">
-        <div class="rest-top">
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            ${p.city ? `<span class="badge badge-navy">${escapeHtml(p.city)}</span>` : ""}
-            ${!isHub && p.day_date ? `<span class="badge badge-teal">${fmtShortDate(p.day_date)}</span>` : ""}
-            ${isHub && p.trip_id && tripNameById[p.trip_id] ? `<span class="badge badge-purple">${escapeHtml(tripNameById[p.trip_id])}</span>` : ""}
-            <span class="badge badge-amber">${MEAL_ICONS[p.meal] || "📍"} ${escapeHtml(p.meal === "不限" ? p.category : p.meal)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}</span>
+      <div class="rest-card ${collapsed ? "is-collapsed" : ""}">
+        <div class="cc-head" data-place-toggle="${p.id}">
+          <div class="cc-main">
+            <div class="cc-title-row">
+              ${p.city ? `<span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.city)}</span>` : ""}
+              ${!isHub && p.day_date ? `<span class="badge badge-teal" style="font-size:10.5px;padding:1px 7px;">${fmtShortDate(p.day_date)}</span>` : ""}
+              ${isHub && p.trip_id && tripNameById[p.trip_id] ? `<span class="badge badge-purple" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(tripNameById[p.trip_id])}</span>` : ""}
+              <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${MEAL_ICONS[p.meal] || "📍"} ${escapeHtml(p.meal === "不限" ? p.category : p.meal)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}</span>
+              <span class="badge ${statusCls}" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.visit_status)}</span>
+            </div>
+            <div class="cc-title" style="margin-top:3px;">${escapeHtml(p.name)} ${starsHtml(p.rating)}</div>
+            ${collapsed && p.note ? `<div class="cc-sub">📝 ${escapeHtml(p.note)}</div>` : ""}
           </div>
-          <div style="display:flex;align-items:center;gap:3px;">
-            <button type="button" class="jr-edit-toggle" data-place-edit="${p.id}">✏️ 編輯</button>
-            <button type="button" class="del-btn" data-place-del="${p.id}" title="刪除">✕</button>
+          <div class="cc-actions">
+            <a class="map-chip link-chip" style="padding:3px 8px;font-size:11.5px;" target="_blank" rel="noopener" href="${escapeHtml(href)}" data-stop-toggle>${p.url ? "🔗" : "🗺️"}</a>
+            <span class="cc-chevron" aria-hidden="true">▾</span>
           </div>
         </div>
-        <div style="display:flex;gap:10px;align-items:flex-start;">
-          <div style="flex:1;min-width:0;">
-            <div class="rest-name">${escapeHtml(p.name)} ${starsHtml(p.rating)}</div>
-            ${p.note ? `<div class="small-muted" style="margin-bottom:6px;">📝 ${escapeHtml(p.note)}</div>` : ""}
+        <div class="cc-body">
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <div style="flex:1;min-width:0;">
+              ${p.note ? `<div class="small-muted" style="margin-bottom:6px;">📝 ${escapeHtml(p.note)}</div>` : `<div class="small-muted" style="margin-bottom:6px;">尚未填寫備註，可點「✏️ 編輯」補充必點菜色或心得。</div>`}
+            </div>
+            ${p.photo_url ? `<img class="attach-thumb" src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.name)}" data-zoom-img="${escapeHtml(p.photo_url)}" data-zoom-cap="${escapeHtml(p.name)}" />` : ""}
           </div>
-          ${p.photo_url ? `<img class="attach-thumb" src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.name)}" data-zoom-img="${escapeHtml(p.photo_url)}" data-zoom-cap="${escapeHtml(p.name)}" />` : ""}
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
-          <select class="jr-select ${p.visit_status === "已訂位" || p.visit_status === "已造訪" ? "status-done" : ""}" style="width:auto;min-width:115px;padding:5px 9px;" data-place-status="${p.id}">
-            ${PLACE_STATUSES.map(st => `<option value="${st}" ${p.visit_status === st ? "selected" : ""}>${st}</option>`).join("")}
-          </select>
-          <a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(href)}">${p.url ? "🔗 開啟連結 ↗" : "🗺️ 地圖 ↗"}</a>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            <select class="jr-select ${p.visit_status === "已訂位" || p.visit_status === "已造訪" ? "status-done" : ""}" style="width:auto;min-width:110px;padding:5px 9px;" data-place-status="${p.id}">
+              ${PLACE_STATUSES.map(st => `<option value="${st}" ${p.visit_status === st ? "selected" : ""}>${st}</option>`).join("")}
+            </select>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <a class="map-chip link-chip" target="_blank" rel="noopener" href="${escapeHtml(href)}">${p.url ? "🔗 開啟連結 ↗" : "🗺️ 地圖 ↗"}</a>
+              <button type="button" class="jr-edit-toggle" data-place-edit="${p.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-place-del="${p.id}" title="刪除">✕</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
   }
 
   function bindPlaceCardEvents(listEl, isHub) {
+    listEl.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    listEl.querySelectorAll("[data-place-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`pl::${head.dataset.placeToggle}`, true);
+        if (isHub) renderHubPlaces();
+        else renderTripPlaces();
+      });
+    });
     listEl.querySelectorAll("[data-zoom-img]").forEach(img => {
       img.addEventListener("click", () => openLightbox(img.dataset.zoomImg, img.dataset.zoomCap));
     });
@@ -1775,12 +1910,17 @@
     // Daily Bookings / JR Reference Card
     const dayBookings = getTripBookings(activeTripId).filter(b => b.day_date === d.day_date);
     if (dayBookings.length) {
+      const bkSecCol = isCollapsed("daysec::bookings", false);
       html += `
-        <div class="jr-ref-card">
-          <div class="jr-ref-head">
+        <div class="jr-ref-card ${bkSecCol ? "is-collapsed" : ""}">
+          <div class="jr-ref-head sec-card-toggle" data-daysec-toggle="daysec::bookings" style="${bkSecCol ? "margin-bottom:0;" : ""}">
             <span>🚅 今日交通＆票券時刻（${dayBookings.length} 筆）</span>
-            <button type="button" id="goBkTabBtn" class="jr-edit-toggle">編輯時刻 ↗</button>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" id="goBkTabBtn" class="jr-edit-toggle">編輯時刻 ↗</button>
+              <span class="cc-chevron">▾</span>
+            </div>
           </div>
+          <div class="sec-card-body">
           ${dayBookings.map(b => {
             const confirmed = b.status === "已網路預訂" || b.status === "已領取實體票" || b.status === "已預訂";
             let cdHtml = "";
@@ -1806,18 +1946,24 @@
               </div>
             `;
           }).join("")}
+          </div>
         </div>
       `;
     }
 
     // Daily Bound Documents / QR Tickets Quick-Access Card
     if (dayDocs.length) {
+      const docSecCol = isCollapsed("daysec::docs", false);
       html += `
-        <div class="doc-ref-card">
-          <div class="doc-ref-head">
+        <div class="doc-ref-card ${docSecCol ? "is-collapsed" : ""}">
+          <div class="doc-ref-head sec-card-toggle" data-daysec-toggle="daysec::docs" style="${docSecCol ? "margin-bottom:0;" : ""}">
             <span>📁 今日門票＆電子憑證（${dayDocs.length} 份）</span>
-            <button type="button" id="goDocsTabBtn" class="jr-edit-toggle">資料夾 ↗</button>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" id="goDocsTabBtn" class="jr-edit-toggle">資料夾 ↗</button>
+              <span class="cc-chevron">▾</span>
+            </div>
           </div>
+          <div class="sec-card-body">
           ${dayDocs.map(doc => {
             const dm = parseDocMeta(doc);
             return `
@@ -1830,6 +1976,7 @@
               </div>
             `;
           }).join("")}
+          </div>
         </div>
       `;
     }
@@ -1901,10 +2048,11 @@
       `;
     }
 
-    // Morning / Lunch / Afternoon / Dinner / Evening (every slot directly editable!)
+    // Morning / Lunch / Afternoon / Dinner / Evening (every slot directly editable & foldable!)
+    const slotFolded = (k) => editingSlotKey !== k && isCollapsed(`dayslot::${d.id}::${k}`, false);
     html += `
-      <div class="slot-card ${doneMap.morning ? "is-done" : ""}">
-        <div class="slot-head"><span class="slot-label">🌅 早上</span>${doneBtn("morning")}</div>
+      <div class="slot-card ${doneMap.morning ? "is-done" : ""} ${slotFolded("morning") ? "is-folded is-collapsed" : ""}">
+        <div class="slot-head"><span class="slot-label" data-slot-fold="morning">🌅 早上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("morning")}</div>
         <div class="slot-content-wrap">
           ${slots.morningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.morningTransit)}</div>` : ""}
           <p class="slot-body">${escapeHtml(slots.morningPlan || "（尚未填寫，點右上角 ✏️ 編輯）")}</p>
@@ -1913,8 +2061,8 @@
       </div>
     `;
     html += `
-      <div class="meal-card ${doneMap.lunch ? "is-done" : ""}">
-        <div class="meal-top"><div class="meal-title">🍜 午餐</div>${doneBtn("lunch")}</div>
+      <div class="meal-card ${doneMap.lunch ? "is-done" : ""} ${slotFolded("lunch") ? "is-folded is-collapsed" : ""}">
+        <div class="meal-top"><div class="meal-title" data-slot-fold="lunch">🍜 午餐 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></div>${doneBtn("lunch")}</div>
         <div class="meal-content-wrap">
           <div class="meal-text">${escapeHtml(slots.lunch || "尚未安排")}</div>
           ${slotEditorHtml("lunch")}
@@ -1923,8 +2071,8 @@
       </div>
     `;
     html += `
-      <div class="slot-card ${doneMap.afternoon ? "is-done" : ""}">
-        <div class="slot-head"><span class="slot-label">☀️ 下午</span>${doneBtn("afternoon")}</div>
+      <div class="slot-card ${doneMap.afternoon ? "is-done" : ""} ${slotFolded("afternoon") ? "is-folded is-collapsed" : ""}">
+        <div class="slot-head"><span class="slot-label" data-slot-fold="afternoon">☀️ 下午 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("afternoon")}</div>
         <div class="slot-content-wrap">
           ${slots.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.afternoonTransit)}</div>` : ""}
           <p class="slot-body">${escapeHtml(slots.afternoonPlan || "（尚未填寫，點右上角 ✏️ 編輯）")}</p>
@@ -1934,8 +2082,8 @@
       </div>
     `;
     html += `
-      <div class="meal-card ${doneMap.dinner ? "is-done" : ""}">
-        <div class="meal-top"><div class="meal-title">🍻 晚餐</div>${doneBtn("dinner")}</div>
+      <div class="meal-card ${doneMap.dinner ? "is-done" : ""} ${slotFolded("dinner") ? "is-folded is-collapsed" : ""}">
+        <div class="meal-top"><div class="meal-title" data-slot-fold="dinner">🍻 晚餐 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></div>${doneBtn("dinner")}</div>
         <div class="meal-content-wrap">
           <div class="meal-text">${escapeHtml(slots.dinner || "尚未安排")}</div>
           ${slotEditorHtml("dinner")}
@@ -1945,8 +2093,8 @@
     `;
     if (slots.eveningTransit || slots.eveningPlan || editingSlotKey === "evening") {
       html += `
-        <div class="slot-card ${doneMap.evening ? "is-done" : ""}">
-          <div class="slot-head"><span class="slot-label">🌙 晚上</span>${doneBtn("evening")}</div>
+        <div class="slot-card ${doneMap.evening ? "is-done" : ""} ${slotFolded("evening") ? "is-folded is-collapsed" : ""}">
+          <div class="slot-head"><span class="slot-label" data-slot-fold="evening">🌙 晚上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("evening")}</div>
           <div class="slot-content-wrap">
             ${slots.eveningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.eveningTransit)}</div>` : ""}
             <p class="slot-body">${escapeHtml(slots.eveningPlan || "")}</p>
@@ -1958,12 +2106,17 @@
 
     // Custom Stops
     const stops = Array.isArray(d.custom_stops) ? d.custom_stops : [];
+    const stopsCol = isCollapsed("daysec::stops", false) && !editingStopKey;
     html += `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div class="card ${stopsCol ? "is-collapsed" : ""}">
+        <div class="sec-card-toggle" data-daysec-toggle="daysec::stops" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <span style="font-size:13px;font-weight:800;">📌 本日臨時加點行程（${stops.length}）</span>
-          <button type="button" id="dayStopToggleBtn" class="jr-edit-toggle">➕ 插入行程</button>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" id="dayStopToggleBtn" class="jr-edit-toggle">➕ 插入行程</button>
+            <span class="cc-chevron">▾</span>
+          </div>
         </div>
+        <div class="sec-card-body">
         ${stops.map(st => {
           if (editingStopKey === `${d.id}::${st.id}`) {
             return `
@@ -2011,17 +2164,24 @@
             <button type="button" id="newStopAddBtn" class="add-btn">加入</button>
           </div>
         </div>
+        </div>
       </div>
     `;
 
     // Maps & Links
     if ((d.maps && d.maps.length) || trip.hotel_url) {
+      const mapsCol = isCollapsed("daysec::maps", false);
       html += `
-        <div class="card">
-          <div style="font-size:13px;font-weight:800;margin-bottom:4px;">📍 本日景點＆飯店一鍵導航</div>
-          <div class="map-chips">
-            ${trip.hotel_url ? `<a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 回飯店 (Maps)</a>` : ""}
-            ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
+        <div class="card ${mapsCol ? "is-collapsed" : ""}">
+          <div class="sec-card-toggle" data-daysec-toggle="daysec::maps" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${mapsCol ? "" : "margin-bottom:4px;"}">
+            <span style="font-size:13px;font-weight:800;">📍 本日景點＆飯店一鍵導航（${(d.maps || []).length + (trip.hotel_url ? 1 : 0)}）</span>
+            <span class="cc-chevron">▾</span>
+          </div>
+          <div class="sec-card-body">
+            <div class="map-chips">
+              ${trip.hotel_url ? `<a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 回飯店 (Maps)</a>` : ""}
+              ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
+            </div>
           </div>
         </div>
       `;
@@ -2036,12 +2196,17 @@
       editLinkIdx = Number(parts[2]);
       editLinkObj = editLinkKind === "curated" ? curatedLinks[editLinkIdx] : customLinks[editLinkIdx];
     }
+    const linksCol = isCollapsed("daysec::links", false) && !editLinkObj;
     html += `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-          <span style="font-size:13px;font-weight:800;">🔗 本日實用連結</span>
-          <button type="button" id="dayLinkToggleBtn" class="jr-edit-toggle">➕ 新增連結</button>
+      <div class="card ${linksCol ? "is-collapsed" : ""}">
+        <div class="sec-card-toggle" data-daysec-toggle="daysec::links" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${linksCol ? "" : "margin-bottom:4px;"}">
+          <span style="font-size:13px;font-weight:800;">🔗 本日實用連結（${curatedLinks.length + customLinks.length}）</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" id="dayLinkToggleBtn" class="jr-edit-toggle">➕ 新增連結</button>
+            <span class="cc-chevron">▾</span>
+          </div>
         </div>
+        <div class="sec-card-body">
         <div class="map-chips">
           ${curatedLinks.map((lk, ci) => `
             <span class="map-chip link-chip" style="padding-right:5px;">
@@ -2075,14 +2240,21 @@
             <button type="button" id="customLinkAddBtn" class="add-btn">加入</button>
           </div>
         </div>
+        </div>
       </div>
     `;
 
     // Note
+    const noteCol = isCollapsed("daysec::note", false);
     html += `
-      <div class="card note-box">
-        <div style="font-size:13px;font-weight:800;">📝 今日隨手筆記（自動同步雲端）</div>
-        <textarea id="dayNoteInput" placeholder="可記錄集合時間、臨時想法或戰利品清單...">${escapeHtml(d.note || "")}</textarea>
+      <div class="card note-box ${noteCol ? "is-collapsed" : ""}">
+        <div class="sec-card-toggle" data-daysec-toggle="daysec::note" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-size:13px;font-weight:800;">📝 今日隨手筆記${d.note && noteCol ? "（有內容）" : "（自動同步雲端）"}</span>
+          <span class="cc-chevron">▾</span>
+        </div>
+        <div class="sec-card-body">
+          <textarea id="dayNoteInput" placeholder="可記錄集合時間、臨時想法或戰利品清單...">${escapeHtml(d.note || "")}</textarea>
+        </div>
       </div>
     `;
 
@@ -2093,9 +2265,21 @@
     document.getElementById("heroDocsBtn").addEventListener("click", () => switchTripTab("more", "docs"));
     document.getElementById("heroJpBtn").addEventListener("click", () => switchTripTab("more", "jpcards"));
     const goBk = document.getElementById("goBkTabBtn");
-    if (goBk) goBk.addEventListener("click", () => switchTripTab("bookings"));
+    if (goBk) goBk.addEventListener("click", (e) => { e.stopPropagation(); switchTripTab("bookings"); });
     const goDocsBtn = document.getElementById("goDocsTabBtn");
-    if (goDocsBtn) goDocsBtn.addEventListener("click", () => switchTripTab("more", "docs"));
+    if (goDocsBtn) goDocsBtn.addEventListener("click", (e) => { e.stopPropagation(); switchTripTab("more", "docs"); });
+    container.querySelectorAll("[data-daysec-toggle]").forEach(el => {
+      el.addEventListener("click", () => {
+        toggleCollapsed(el.dataset.daysecToggle, false);
+        renderDayContent();
+      });
+    });
+    container.querySelectorAll("[data-slot-fold]").forEach(el => {
+      el.addEventListener("click", () => {
+        toggleCollapsed(`dayslot::${d.id}::${el.dataset.slotFold}`, false);
+        renderDayContent();
+      });
+    });
     container.querySelectorAll("[data-day-doc-open]").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = allTripDocs.find(x => x.id === btn.dataset.dayDocOpen);
@@ -2205,7 +2389,17 @@
     });
 
     // Stops
-    document.getElementById("dayStopToggleBtn").addEventListener("click", () => {
+    document.getElementById("dayStopToggleBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (isCollapsed("daysec::stops", false)) {
+        toggleCollapsed("daysec::stops", false);
+        renderDayContent();
+        const p = document.getElementById("dayStopPanel");
+        if (p) p.classList.add("open");
+        const b = document.getElementById("dayStopToggleBtn");
+        if (b) b.textContent = "收起";
+        return;
+      }
       const open = document.getElementById("dayStopPanel").classList.toggle("open");
       document.getElementById("dayStopToggleBtn").textContent = open ? "收起" : "➕ 插入行程";
     });
@@ -2246,7 +2440,17 @@
     });
 
     // Links
-    document.getElementById("dayLinkToggleBtn").addEventListener("click", () => {
+    document.getElementById("dayLinkToggleBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (isCollapsed("daysec::links", false)) {
+        toggleCollapsed("daysec::links", false);
+        renderDayContent();
+        const p = document.getElementById("dayLinkPanel");
+        if (p) p.classList.add("open");
+        const b = document.getElementById("dayLinkToggleBtn");
+        if (b) b.textContent = "收起";
+        return;
+      }
       const open = document.getElementById("dayLinkPanel").classList.toggle("open");
       document.getElementById("dayLinkToggleBtn").textContent = open ? "收起" : "➕ 新增連結";
     });
@@ -2331,6 +2535,7 @@
     fBar.querySelectorAll("[data-bkf]").forEach(b => b.addEventListener("click", () => { bkFilter = b.dataset.bkf; renderBookings(); }));
 
     const filtered = bkFilter === "全部" ? all : all.filter(b => b.kind === bkFilter);
+    syncToggleAllBtn("bkToggleAllBtn", filtered.map(b => `bk::${b.id}`), true, renderBookings);
     const box = document.getElementById("bookingsList");
     if (!filtered.length) {
       box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:18px;">此分類尚無交通或票券紀錄，可從上方「➕ 新增」建立！</div>`;
@@ -2369,38 +2574,59 @@
           </div>
         `;
       }
+      const collapsed = isCollapsed(`bk::${b.id}`, true);
+      const isBooked = b.status === "已領取實體票" || b.status === "已預訂" || b.status === "已網路預訂";
       return `
-        <div class="jr-card">
-          <div class="jr-top">
-            <span class="badge badge-navy">${b.day_date ? fmtShortDate(b.day_date) + " " : ""}${BK_KIND_LABELS[b.kind] || ""}${b.direction ? "・" + escapeHtml(b.direction) : ""}</span>
-            <div style="display:flex;align-items:center;gap:4px;">
-              ${b.priority_label ? `<span class="badge ${b.priority === "high" ? "badge-red" : b.priority === "medium" ? "badge-amber" : "badge-teal"}">${escapeHtml(b.priority_label)}</span>` : ""}
-              <button type="button" class="jr-edit-toggle" data-bk-edit="${b.id}">✏️ 編輯</button>
-              <button type="button" class="del-btn" data-bk-del="${b.id}">✕</button>
-            </div>
-          </div>
-          <div style="display:flex;gap:10px;align-items:flex-start;">
-            <div style="flex:1;min-width:0;">
-              <div class="jr-route">${escapeHtml(b.route)}</div>
-              <div class="jr-meta">
-                ${b.carrier ? `<span>🚄 ${escapeHtml(b.carrier)}</span>` : ""}
-                ${b.time_window ? `<span>🕒 ${escapeHtml(b.time_window)}</span>` : ""}
-                ${b.duration ? `<span>⏱️ ${escapeHtml(b.duration)}</span>` : ""}
+        <div class="jr-card ${collapsed ? "is-collapsed" : ""}">
+          <div class="cc-head" data-bk-toggle="${b.id}">
+            <div class="cc-main">
+              <div class="cc-title-row">
+                <span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${b.day_date ? fmtShortDate(b.day_date) + " " : ""}${BK_KIND_LABELS[b.kind] || ""}${b.direction ? "・" + escapeHtml(b.direction) : ""}</span>
+                <span class="badge ${isBooked ? "badge-teal" : "badge-amber"}" style="font-size:10.5px;padding:1px 7px;">${isBooked ? "✅ " : ""}${escapeHtml(b.status || "未預訂")}</span>
+                ${b.priority_label && !collapsed ? `<span class="badge ${b.priority === "high" ? "badge-red" : b.priority === "medium" ? "badge-amber" : "badge-teal"}" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(b.priority_label)}</span>` : ""}
               </div>
+              <div class="cc-title" style="margin-top:3px;">${escapeHtml(b.route)}</div>
+              <div class="cc-sub">${b.time_window ? `🕒 ${escapeHtml(b.time_window)}` : ""}${b.seat_or_code ? `・💺 ${escapeHtml(b.seat_or_code)}` : ""}${!b.seat_or_code && b.carrier ? `・${escapeHtml(b.carrier)}` : ""}</div>
             </div>
-            ${b.attachment_url ? `<img class="attach-thumb" src="${escapeHtml(b.attachment_url)}" alt="票券截圖" data-zoom-img="${escapeHtml(b.attachment_url)}" data-zoom-cap="${escapeHtml(b.route)}" />` : ""}
+            <div class="cc-actions">
+              ${b.attachment_url ? `<button type="button" class="jr-edit-toggle" style="padding:3px 7px;" data-zoom-img="${escapeHtml(b.attachment_url)}" data-zoom-cap="${escapeHtml(b.route)}" data-stop-toggle>📷</button>` : ""}
+              <span class="cc-chevron" aria-hidden="true">▾</span>
+            </div>
           </div>
-          ${b.note ? `<div class="jr-note">${escapeHtml(b.note)}</div>` : ""}
-          <div class="jr-controls">
-            <select class="jr-select ${selCls}" data-bk-status="${b.id}">
-              ${["未預訂", "已網路預訂", "已領取實體票", "已預訂", "改搭自由席"].map(o => `<option value="${o}" ${b.status === o ? "selected" : ""}>${o}</option>`).join("")}
-            </select>
-            <input class="jr-input" type="text" data-bk-seat="${b.id}" placeholder="車廂座位／訂位代號" value="${escapeHtml(b.seat_or_code || "")}" />
+          <div class="cc-body">
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              <div style="flex:1;min-width:0;">
+                <div class="jr-meta" style="margin-bottom:6px;">
+                  ${b.carrier ? `<span>🚄 ${escapeHtml(b.carrier)}</span>` : ""}
+                  ${b.time_window ? `<span>🕒 ${escapeHtml(b.time_window)}</span>` : ""}
+                  ${b.duration ? `<span>⏱️ ${escapeHtml(b.duration)}</span>` : ""}
+                </div>
+              </div>
+              ${b.attachment_url ? `<img class="attach-thumb" src="${escapeHtml(b.attachment_url)}" alt="票券截圖" data-zoom-img="${escapeHtml(b.attachment_url)}" data-zoom-cap="${escapeHtml(b.route)}" />` : ""}
+            </div>
+            ${b.note ? `<div class="jr-note">${escapeHtml(b.note)}</div>` : ""}
+            <div class="jr-controls">
+              <select class="jr-select ${selCls}" data-bk-status="${b.id}">
+                ${["未預訂", "已網路預訂", "已領取實體票", "已預訂", "改搭自由席"].map(o => `<option value="${o}" ${b.status === o ? "selected" : ""}>${o}</option>`).join("")}
+              </select>
+              <input class="jr-input" type="text" data-bk-seat="${b.id}" placeholder="車廂座位／訂位代號" value="${escapeHtml(b.seat_or_code || "")}" />
+            </div>
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:8px;">
+              <button type="button" class="jr-edit-toggle" data-bk-edit="${b.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-bk-del="${b.id}">✕ 刪除</button>
+            </div>
           </div>
         </div>
       `;
     }).join("");
 
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-bk-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`bk::${head.dataset.bkToggle}`, true);
+        renderBookings();
+      });
+    });
     box.querySelectorAll("[data-zoom-img]").forEach(img => img.addEventListener("click", () => openLightbox(img.dataset.zoomImg, img.dataset.zoomCap)));
     box.querySelectorAll("[data-bk-edit]").forEach(btn => btn.addEventListener("click", () => { editingBookingId = btn.dataset.bkEdit; renderBookings(); }));
     box.querySelectorAll("[data-bk-cancel]").forEach(btn => btn.addEventListener("click", () => { editingBookingId = null; renderBookings(); }));
@@ -2518,6 +2744,7 @@
     fBar.querySelectorAll("[data-tpf]").forEach(b => b.addEventListener("click", () => { tpFilter = b.dataset.tpf; renderTripPlaces(); }));
 
     const filtered = tpFilter === "全部" ? all : tpFilter === "備用" ? all.filter(p => !p.day_date) : all.filter(p => p.day_date === tpFilter);
+    syncToggleAllBtn("tpToggleAllBtn", filtered.map(p => `pl::${p.id}`), true, renderTripPlaces);
     const listEl = document.getElementById("tripPlacesList");
     if (!filtered.length) {
       listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px;">此條件尚無餐廳或景點，可從上方新增！</div>`;
@@ -2559,6 +2786,8 @@
       await DB.upsertPlace(pObj);
       ["tpName", "tpTime", "tpUrl", "tpNote"].forEach(id => { document.getElementById(id).value = ""; });
       fEl.value = "";
+      const tpDet = document.getElementById("tpAddDetails");
+      if (tpDet) tpDet.open = false;
       renderTripPlaces();
       renderDayContent();
       showToast("已加入本趟清單並同步至全站口袋庫 ✓");
@@ -3134,6 +3363,8 @@
       return true;
     });
 
+    syncToggleAllBtn("docToggleAllBtn", filtered.map(d => `doc::${d.id}`), true, renderDocs);
+
     if (!filtered.length) {
       box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:22px;">${all.length ? "找不到符合條件的憑證，試著切換分類或清除搜尋關鍵字。" : "電子資料夾目前是空的！點上方「➕ 上傳憑證／文件」或快速範本，把門票 QR、機票或飯店確認信存進來吧！"}</div>`;
       return;
@@ -3186,6 +3417,7 @@
         `;
       }
 
+      const collapsed = isCollapsed(`doc::${d.id}`, true);
       let thumbHtml = "";
       if (d.photo_url) {
         if (m.fileKind === "image") {
@@ -3201,38 +3433,49 @@
       const primaryBtnText = d.photo_url
         ? (m.fileKind === "pdf" ? "📄 檢視／開啟 PDF" : m.fileKind === "image" ? "🔍 出示 QR／圖片" : "📎 開啟檔案")
         : "🔍 檢視憑證資訊";
+      const quickOpenIcon = m.fileKind === "pdf" && d.photo_url ? "📄" : "🔍";
 
       return `
-        <div class="doc-card ${accentCls} ${m.status === "已使用" ? "is-used" : ""}">
-          <div class="rest-top" style="margin-bottom:5px;">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <span class="badge badge-navy">${escapeHtml(m.docType)}</span>
-              ${d.day_date ? `<span class="badge badge-teal">📅 ${fmtShortDate(d.day_date)}</span>` : ""}
-              ${m.fileKind === "pdf" && d.photo_url ? `<span class="badge badge-red">PDF</span>` : ""}
-              ${String(d.photo_url || "").startsWith("idb://") ? `<span class="badge badge-purple" title="存於此裝置本機 IndexedDB">💾 本機檔</span>` : ""}
+        <div class="doc-card ${accentCls} ${m.status === "已使用" ? "is-used" : ""} ${collapsed ? "is-collapsed" : ""}">
+          <div class="cc-head" data-doc-toggle="${d.id}">
+            <div class="cc-main">
+              <div class="cc-title-row">
+                <span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(m.docType)}</span>
+                ${d.day_date ? `<span class="badge badge-teal" style="font-size:10.5px;padding:1px 7px;">📅 ${fmtShortDate(d.day_date)}</span>` : ""}
+                ${m.fileKind === "pdf" && d.photo_url ? `<span class="badge badge-red" style="font-size:10.5px;padding:1px 6px;">PDF</span>` : ""}
+                ${m.status === "已使用" ? `<span class="badge badge-amber" style="font-size:10.5px;padding:1px 6px;">✔️ 已使用</span>` : ""}
+                ${String(d.photo_url || "").startsWith("idb://") ? `<span class="badge badge-purple" style="font-size:10.5px;padding:1px 6px;" title="存於此裝置本機 IndexedDB">💾 本機</span>` : ""}
+              </div>
+              <div class="cc-title" style="margin-top:3px;">${m.pinned ? "⭐ " : ""}${escapeHtml(d.name)}</div>
+              ${collapsed && (d.visit_time || d.note) ? `<div class="cc-sub">${d.visit_time ? `🔑 ${escapeHtml(d.visit_time)}` : ""}${d.visit_time && d.note ? "・" : ""}${d.note ? escapeHtml(d.note) : ""}</div>` : ""}
             </div>
-            <div style="display:flex;align-items:center;gap:3px;">
-              <button type="button" class="doc-pin-btn ${m.pinned ? "pinned" : ""}" data-doc-pin="${d.id}" title="${m.pinned ? "取消置頂" : "置頂"}">${m.pinned ? "⭐" : "☆"}</button>
+            <div class="cc-actions">
+              <button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);padding:4px 8px;" data-doc-open="${d.id}" data-stop-toggle title="直接出示／檢視">${quickOpenIcon}</button>
+              <span class="cc-chevron" aria-hidden="true">▾</span>
+            </div>
+          </div>
+          <div class="cc-body">
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              <div style="flex:1;min-width:0;">
+                ${d.visit_time ? `<button type="button" class="coupon-code-pill" data-doc-copy="${escapeHtml(d.visit_time)}" title="點擊複製">🔑 ${escapeHtml(d.visit_time)} 📋</button>` : ""}
+                ${d.photo_url && m.fileName ? `<div class="small-muted" style="margin-top:4px;word-break:break-all;">📎 ${escapeHtml(m.fileName)}</div>` : ""}
+                ${d.note ? `<div class="small-muted" style="margin-top:4px;">📝 ${escapeHtml(d.note)}</div>` : ""}
+              </div>
+              ${thumbHtml}
+            </div>
+            <hr class="coupon-divider" />
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <select class="jr-select ${m.status === "已備妥" ? "status-done" : m.status === "待領取" ? "status-booked" : ""}" style="width:auto;min-width:96px;padding:6px 8px;font-size:12px;" data-doc-status="${d.id}">
+                ${DOC_STATUSES.map(st => `<option value="${st}" ${m.status === st ? "selected" : ""}>${st === "已備妥" ? "✅ 已備妥" : st === "待領取" ? "⏳ 待領取" : "✔️ 已使用"}</option>`).join("")}
+              </select>
+              <button type="button" class="primary-btn" style="margin-top:0;padding:7px 10px;font-size:12.5px;flex:1.2;" data-doc-open="${d.id}">${primaryBtnText}</button>
+              ${d.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:0.7;padding:7px 8px;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(d.url)}">🔗 連結 ↗</a>` : ""}
+            </div>
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:8px;">
+              <button type="button" class="doc-pin-btn ${m.pinned ? "pinned" : ""}" data-doc-pin="${d.id}" title="${m.pinned ? "取消置頂" : "置頂"}">${m.pinned ? "⭐ 已置頂" : "☆ 置頂"}</button>
               <button type="button" class="jr-edit-toggle" data-doc-edit="${d.id}">✏️ 編輯</button>
-              <button type="button" class="del-btn" data-doc-del="${d.id}">✕</button>
+              <button type="button" class="del-btn" data-doc-del="${d.id}">✕ 刪除</button>
             </div>
-          </div>
-          <div style="display:flex;gap:10px;align-items:flex-start;">
-            <div style="flex:1;min-width:0;">
-              <div class="rest-name">${escapeHtml(d.name)}</div>
-              ${d.visit_time ? `<button type="button" class="coupon-code-pill" data-doc-copy="${escapeHtml(d.visit_time)}" title="點擊複製">🔑 ${escapeHtml(d.visit_time)} 📋</button>` : ""}
-              ${d.photo_url && m.fileName ? `<div class="small-muted" style="margin-top:4px;word-break:break-all;">📎 ${escapeHtml(m.fileName)}</div>` : ""}
-              ${d.note ? `<div class="small-muted" style="margin-top:4px;">📝 ${escapeHtml(d.note)}</div>` : ""}
-            </div>
-            ${thumbHtml}
-          </div>
-          <hr class="coupon-divider" />
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-            <select class="jr-select ${m.status === "已備妥" ? "status-done" : m.status === "待領取" ? "status-booked" : ""}" style="width:auto;min-width:96px;padding:6px 8px;font-size:12px;" data-doc-status="${d.id}">
-              ${DOC_STATUSES.map(st => `<option value="${st}" ${m.status === st ? "selected" : ""}>${st === "已備妥" ? "✅ 已備妥" : st === "待領取" ? "⏳ 待領取" : "✔️ 已使用"}</option>`).join("")}
-            </select>
-            <button type="button" class="primary-btn" style="margin-top:0;padding:7px 10px;font-size:12.5px;flex:1.3;" data-doc-open="${d.id}">${primaryBtnText}</button>
-            ${d.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:0.8;padding:7px 8px;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(d.url)}">🔗 連結 ↗</a>` : ""}
           </div>
         </div>
       `;
@@ -3244,6 +3487,13 @@
       if (resolved) img.src = resolved;
     });
 
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-doc-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`doc::${head.dataset.docToggle}`, true);
+        renderDocs();
+      });
+    });
     box.querySelectorAll("[data-doc-open]").forEach(el => {
       el.addEventListener("click", () => {
         const target = all.find(x => x.id === el.dataset.docOpen);
@@ -3421,53 +3671,106 @@
     const box = document.getElementById("checklistsContainer");
     if (!trip) return;
     const groups = Array.isArray(trip.checklists) ? trip.checklists : [];
+    syncToggleAllBtn("clToggleAllBtn", groups.map(g => `cl::${trip.id}::${g.id}`), false, renderChecklists);
     if (!groups.length) { box.innerHTML = `<div class="card small-muted" style="text-align:center;">尚無清單分類</div>`; return; }
 
     box.innerHTML = groups.map(g => {
       const items = g.items || [];
       const done = items.filter(i => i.done).length;
+      const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+      const isEditingThisGroup = editingClGroupId === g.id || (editingClItemKey && editingClItemKey.startsWith(g.id + "::"));
+      const collapsed = !isEditingThisGroup && isCollapsed(`cl::${trip.id}::${g.id}`, false);
       return `
-        <div class="card">
+        <div class="card cl-group-card ${collapsed ? "is-collapsed" : ""}" data-cl-group="${g.id}">
           ${editingClGroupId === g.id ? `
             <div class="inline-edit-box" style="margin-top:0;margin-bottom:8px;">
               <div class="form-row-amt"><input id="eclGT" class="jr-input" type="text" value="${escapeHtml(g.title)}" /><input id="eclGI" class="jr-input" type="text" value="${escapeHtml(g.icon || "✅")}" /></div>
               <div class="inline-edit-actions"><button type="button" class="btn-save-sm" data-cl-sg="${g.id}">💾 儲存</button><button type="button" class="btn-cancel-sm" data-cl-cg>取消</button></div>
             </div>
           ` : `
-            <div class="sec-title" style="margin:0 0 6px;">
-              <span>${escapeHtml(g.icon || "✅")} ${escapeHtml(g.title)}</span>
-              <div class="cl-head-actions">
-                <span class="badge badge-teal">${done}/${items.length}</span>
-                <button type="button" class="jr-edit-toggle" data-cl-rg="${g.id}">✏️</button>
-                <button type="button" class="del-btn" data-cl-dg="${g.id}">🗑️</button>
+            <div class="cc-head" data-cl-toggle="${g.id}">
+              <span class="drag-handle" data-drag-group="${g.id}" title="拖曳調整分類順序" aria-label="拖曳調整分類順序">⠿</span>
+              <div class="cc-main">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-size:14.5px;font-weight:800;">${escapeHtml(g.icon || "✅")} ${escapeHtml(g.title)}</span>
+                  <span class="badge ${done === items.length && items.length > 0 ? "badge-teal" : "badge-navy"}" style="font-size:11px;padding:1px 7px;">${done}/${items.length}</span>
+                </div>
+                <div class="cl-mini-bar"><div class="cl-mini-fill" style="width:${pct}%"></div></div>
+              </div>
+              <div class="cc-actions">
+                <button type="button" class="jr-edit-toggle" data-cl-rg="${g.id}" data-stop-toggle>✏️</button>
+                <button type="button" class="del-btn" data-cl-dg="${g.id}" data-stop-toggle>🗑️</button>
+                <span class="cc-chevron" aria-hidden="true">▾</span>
               </div>
             </div>
           `}
-          <div>
-            ${items.map(it => {
-              const key = `${g.id}::${it.id}`;
-              if (editingClItemKey === key) {
-                return `<div class="inline-edit-box" style="margin:6px 0;"><input id="eclIT" class="jr-input" type="text" value="${escapeHtml(it.text)}" /><div class="inline-edit-actions"><button type="button" class="btn-save-sm" data-cl-si="${g.id}" data-it="${it.id}">💾 儲存</button><button type="button" class="btn-cancel-sm" data-cl-ci>取消</button></div></div>`;
-              }
-              return `
-                <div class="check-item ${it.done ? "checked" : ""}">
-                  <input type="checkbox" data-cl-t="${g.id}" data-it="${it.id}" ${it.done ? "checked" : ""} />
-                  <span class="check-text" data-cl-t="${g.id}" data-it="${it.id}">${escapeHtml(it.text)}</span>
-                  <button type="button" class="del-btn" data-cl-ei="${g.id}" data-it="${it.id}">✏️</button>
-                  <button type="button" class="del-btn" data-cl-di="${g.id}" data-it="${it.id}">✕</button>
-                </div>
-              `;
-            }).join("")}
-          </div>
-          <div class="add-row">
-            <input class="jr-input" type="text" data-cl-in="${g.id}" placeholder="新增項目..." />
-            <button type="button" class="add-btn" data-cl-add="${g.id}">新增</button>
+          <div class="cc-body" style="border-top:none;padding-top:4px;margin-top:4px;">
+            <div class="cl-items-list" data-cl-list="${g.id}">
+              ${items.map(it => {
+                const key = `${g.id}::${it.id}`;
+                if (editingClItemKey === key) {
+                  return `<div class="inline-edit-box" style="margin:6px 0;"><input id="eclIT" class="jr-input" type="text" value="${escapeHtml(it.text)}" /><div class="inline-edit-actions"><button type="button" class="btn-save-sm" data-cl-si="${g.id}" data-it="${it.id}">💾 儲存</button><button type="button" class="btn-cancel-sm" data-cl-ci>取消</button></div></div>`;
+                }
+                return `
+                  <div class="check-item ${it.done ? "checked" : ""}" data-cl-item="${it.id}">
+                    <span class="drag-handle drag-handle-sm" data-drag-item="${g.id}::${it.id}" title="拖曳調整項目順序" aria-label="拖曳排序">⠿</span>
+                    <input type="checkbox" data-cl-t="${g.id}" data-it="${it.id}" ${it.done ? "checked" : ""} />
+                    <span class="check-text" data-cl-t="${g.id}" data-it="${it.id}">${escapeHtml(it.text)}</span>
+                    <button type="button" class="del-btn" data-cl-ei="${g.id}" data-it="${it.id}">✏️</button>
+                    <button type="button" class="del-btn" data-cl-di="${g.id}" data-it="${it.id}">✕</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+            <div class="add-row">
+              <input class="jr-input" type="text" data-cl-in="${g.id}" placeholder="新增項目..." />
+              <button type="button" class="add-btn" data-cl-add="${g.id}">新增</button>
+            </div>
           </div>
         </div>
       `;
     }).join("");
 
     async function saveCl(next) { await DB.updateTrip(trip.id, { checklists: next }); renderChecklists(); }
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-cl-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`cl::${trip.id}::${head.dataset.clToggle}`, false);
+        renderChecklists();
+      });
+    });
+
+    // Drag-to-reorder checklist groups
+    attachPointerSortable(box, {
+      itemSelector: ".cl-group-card",
+      handleSelector: "[data-drag-group]",
+      onReorder: (fromIdx, toIdx) => {
+        const next = groups.slice();
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        saveCl(next).then(() => showToast("已調整清單分類順序 ✓"));
+      }
+    });
+
+    // Drag-to-reorder items inside each checklist group
+    box.querySelectorAll(".cl-items-list").forEach(listEl => {
+      const gid = listEl.dataset.clList;
+      attachPointerSortable(listEl, {
+        itemSelector: ".check-item",
+        handleSelector: "[data-drag-item]",
+        onReorder: (fromIdx, toIdx) => {
+          const next = groups.map(g => {
+            if (g.id !== gid) return g;
+            const arr = (g.items || []).slice();
+            const [moved] = arr.splice(fromIdx, 1);
+            arr.splice(toIdx, 0, moved);
+            return Object.assign({}, g, { items: arr });
+          });
+          saveCl(next).then(() => showToast("已調整項目順序 ✓"));
+        }
+      });
+    });
+
     box.querySelectorAll("[data-cl-t]").forEach(el => {
       el.addEventListener(el.tagName === "INPUT" ? "change" : "click", () => {
         const next = groups.map(g => g.id !== el.dataset.clT ? g : Object.assign({}, g, { items: g.items.map(it => it.id !== el.dataset.it ? it : Object.assign({}, it, { done: el.tagName === "INPUT" ? el.checked : !it.done })) }));
@@ -3516,6 +3819,8 @@
     if (!trip || !title) return;
     const next = (trip.checklists || []).concat([{ id: "cl_" + Date.now(), icon: document.getElementById("newClIcon").value, title, items: [] }]);
     inp.value = "";
+    const clDet = document.getElementById("clAddGroupDetails");
+    if (clDet) clDet.open = false;
     await DB.updateTrip(trip.id, { checklists: next });
     renderChecklists();
     showToast("已新增清單分類 ✓");
@@ -3648,38 +3953,56 @@
       `;
     }
 
+    const collapsed = isCollapsed(`cp::${c.id}`, true);
     return `
-      <div class="coupon-card ${accentCls}">
-        <div class="rest-top" style="margin-bottom:5px;">
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            <span class="badge badge-navy">${escapeHtml(countryFlag(meta.country))}・${escapeHtml(meta.region)}</span>
-            <span class="badge badge-amber">${escapeHtml(meta.storeType)}</span>
-            ${meta.expiry ? `<span class="badge badge-purple">⏳ ${escapeHtml(meta.expiry)}</span>` : ""}
-            ${c.trip_id ? `<span class="badge badge-teal">📍 單趟</span>` : ""}
+      <div class="coupon-card ${accentCls} ${collapsed ? "is-collapsed" : ""}">
+        <div class="cc-head" data-cp-toggle="${c.id}">
+          <div class="cc-main">
+            <div class="cc-title-row">
+              <span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(countryFlag(meta.country))}・${escapeHtml(meta.region)}</span>
+              <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(meta.storeType)}</span>
+              ${meta.expiry ? `<span class="badge badge-purple" style="font-size:10.5px;padding:1px 6px;">⏳ ${escapeHtml(meta.expiry)}</span>` : ""}
+              ${c.trip_id ? `<span class="badge badge-teal" style="font-size:10.5px;padding:1px 6px;">📍 單趟</span>` : ""}
+            </div>
+            <div class="cc-title" style="margin-top:3px;">${escapeHtml(c.name)}</div>
+            ${collapsed && (c.visit_time || c.note) ? `<div class="cc-sub">${c.visit_time ? `🎟️ ${escapeHtml(c.visit_time)}` : ""}${c.visit_time && c.note ? "・" : ""}${c.note ? escapeHtml(c.note) : ""}</div>` : ""}
           </div>
-          <div style="display:flex;align-items:center;gap:3px;">
+          <div class="cc-actions">
+            <button type="button" class="jr-edit-toggle" style="background:var(--accent-soft);color:var(--accent);padding:4px 8px;" data-cp-show="${c.id}" data-stop-toggle title="立即出示條碼／折扣">🔍</button>
+            <span class="cc-chevron" aria-hidden="true">▾</span>
+          </div>
+        </div>
+        <div class="cc-body">
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <div style="flex:1;min-width:0;">
+              ${c.visit_time ? `<button type="button" class="coupon-code-pill" data-cp-copy="${escapeHtml(c.visit_time)}" title="點擊複製">🎟️ ${escapeHtml(c.visit_time)} 📋</button>` : ""}
+              ${c.note ? `<div class="small-muted" style="margin-top:5px;">📝 ${escapeHtml(c.note)}</div>` : ""}
+            </div>
+            ${c.photo_url ? `<img class="attach-thumb" style="width:72px;height:72px;background:#fff;" src="${escapeHtml(c.photo_url)}" alt="條碼" data-cp-show="${c.id}" />` : ""}
+          </div>
+          <hr class="coupon-divider" />
+          <div class="exp-actions" style="margin-top:0;">
+            <button type="button" class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.3;" data-cp-show="${c.id}">🔍 結帳出示條碼／折扣</button>
+            ${c.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:1;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(c.url)}">🔗 優惠券網頁 ↗</a>` : ""}
+          </div>
+          <div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:8px;">
             <button type="button" class="jr-edit-toggle" data-cp-edit="${c.id}">✏️ 編輯</button>
-            <button type="button" class="del-btn" data-cp-del="${c.id}">✕</button>
+            <button type="button" class="del-btn" data-cp-del="${c.id}">✕ 刪除</button>
           </div>
-        </div>
-        <div style="display:flex;gap:10px;align-items:flex-start;">
-          <div style="flex:1;min-width:0;">
-            <div class="rest-name">${escapeHtml(c.name)}</div>
-            ${c.visit_time ? `<button type="button" class="coupon-code-pill" data-cp-copy="${escapeHtml(c.visit_time)}" title="點擊複製">🎟️ ${escapeHtml(c.visit_time)} 📋</button>` : ""}
-            ${c.note ? `<div class="small-muted" style="margin-top:5px;">📝 ${escapeHtml(c.note)}</div>` : ""}
-          </div>
-          ${c.photo_url ? `<img class="attach-thumb" style="width:72px;height:72px;background:#fff;" src="${escapeHtml(c.photo_url)}" alt="條碼" data-cp-show="${c.id}" />` : ""}
-        </div>
-        <hr class="coupon-divider" />
-        <div class="exp-actions" style="margin-top:0;">
-          <button type="button" class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.3;" data-cp-show="${c.id}">🔍 結帳出示條碼／折扣</button>
-          ${c.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:1;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(c.url)}">🔗 優惠券網頁 ↗</a>` : ""}
         </div>
       </div>
     `;
   }
 
   function bindCouponEvents(box, sourceList, isHub) {
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-cp-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`cp::${head.dataset.cpToggle}`, true);
+        if (isHub) renderHubCoupons();
+        else renderCoupons();
+      });
+    });
     box.querySelectorAll("[data-cp-show]").forEach(el => el.addEventListener("click", () => openCouponOverlay(sourceList.find(x => x.id === el.dataset.cpShow))));
     box.querySelectorAll("[data-cp-copy]").forEach(btn => btn.addEventListener("click", () => {
       const code = btn.dataset.cpCopy;
@@ -3803,6 +4126,7 @@
       return true;
     });
 
+    syncToggleAllBtn("hubCpToggleAllBtn", filtered.map(c => `cp::${c.id}`), true, renderHubCoupons);
     const box = document.getElementById("hubCouponsList");
     if (!filtered.length) {
       box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:22px;">此分類尚無好康券，點上方「➕ Bic Camera／唐吉訶德／藥妝」快速收錄一張吧！</div>`;
@@ -3907,6 +4231,7 @@
       if (couponFilter !== "全部" && m.storeType !== couponFilter) return false;
       return true;
     });
+    syncToggleAllBtn("cpToggleAllBtn", filtered.map(c => `cp::${c.id}`), true, renderCoupons);
     if (!filtered.length) {
       box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:20px;">尚無此條件的優惠券，點上方快速範本或到主頁「🏷️ 好康庫」新增即可跨旅程共用！</div>`;
       return;
@@ -3963,6 +4288,7 @@
     const box = document.getElementById("jpCardsList");
     if (!trip) return;
     const cards = Array.isArray(trip.jp_cards) ? trip.jp_cards : [];
+    syncToggleAllBtn("jpToggleAllBtn", cards.map(c => `jp::${trip.id}::${c.id}`), true, renderJpCards);
     box.innerHTML = cards.map(c => {
       if (editingJpCardId === c.id) {
         return `
@@ -3974,23 +4300,42 @@
           </div>
         `;
       }
+      const collapsed = isCollapsed(`jp::${trip.id}::${c.id}`, true);
       return `
-        <div class="jp-card">
-          <div class="rest-top" style="margin-bottom:4px;">
-            <span class="badge badge-navy">${escapeHtml(c.cat || "🗣️ 大字卡")}</span>
-            <div style="display:flex;gap:4px;">
-              <button type="button" class="jr-edit-toggle" data-jp-show="${c.id}">🔍 放大出示</button>
-              <button type="button" class="del-btn" data-jp-e="${c.id}">✏️</button>
-              <button type="button" class="del-btn" data-jp-d="${c.id}">✕</button>
+        <div class="jp-card ${collapsed ? "is-collapsed" : ""}">
+          <div class="cc-head" data-jp-toggle="${c.id}">
+            <div class="cc-main">
+              <div class="cc-title-row">
+                <span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(c.cat || "🗣️ 大字卡")}</span>
+              </div>
+              <div class="cc-title" style="margin-top:3px;">${escapeHtml(c.title)}</div>
+              ${collapsed && c.jp ? `<div class="cc-sub">${escapeHtml(c.jp.replace(/\n/g, " "))}</div>` : ""}
+            </div>
+            <div class="cc-actions">
+              <button type="button" class="jr-edit-toggle" style="background:var(--navy-soft);color:var(--navy);padding:4px 8px;" data-jp-show="${c.id}" data-stop-toggle title="放大出示">🔍 放大</button>
+              <span class="cc-chevron" aria-hidden="true">▾</span>
             </div>
           </div>
-          <div style="font-size:13px;font-weight:700;color:var(--muted);">${escapeHtml(c.title)}</div>
-          <div class="jp-card-jp">${escapeHtml(c.jp)}</div>
-          ${c.sub ? `<div class="small-muted">${escapeHtml(c.sub)}</div>` : ""}
+          <div class="cc-body">
+            <div class="jp-card-jp">${escapeHtml(c.jp)}</div>
+            ${c.sub ? `<div class="small-muted">${escapeHtml(c.sub)}</div>` : ""}
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:8px;">
+              <button type="button" class="jr-edit-toggle" data-jp-show="${c.id}">🔍 全螢幕出示</button>
+              <button type="button" class="jr-edit-toggle" data-jp-e="${c.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-jp-d="${c.id}">✕ 刪除</button>
+            </div>
+          </div>
         </div>
       `;
     }).join("");
 
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-jp-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`jp::${trip.id}::${head.dataset.jpToggle}`, true);
+        renderJpCards();
+      });
+    });
     box.querySelectorAll("[data-jp-show]").forEach(b => b.addEventListener("click", () => openJpOverlay(cards.find(x => x.id === b.dataset.jpShow), trip.hotel_url)));
     box.querySelectorAll("[data-jp-e]").forEach(b => b.addEventListener("click", () => { editingJpCardId = b.dataset.jpE; renderJpCards(); }));
     box.querySelectorAll("[data-jp-c]").forEach(b => b.addEventListener("click", () => { editingJpCardId = null; renderJpCards(); }));
