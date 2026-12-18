@@ -49,6 +49,10 @@
   let hubCpCountry = "全部";
   let hubCpRegion = "全部";
   let hubCpType = "全部";
+  let editingDocId = null;
+  let docCatFilter = "全部";
+  let docSearchQuery = "";
+  let pendingDocFiles = [];
   let editingExpId = null;
   let editingClGroupId = null;
   let editingClItemKey = null;
@@ -138,12 +142,75 @@
     return (DB.store.bookings || []).filter(b => b.trip_id === tripId).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.day_date || "").localeCompare(String(b.day_date || "")));
   }
 
+  const DOC_PLACE_CAT = "憑證資料夾";
+  const SPECIAL_PLACE_CATS = new Set(["優惠券", DOC_PLACE_CAT]);
+  function isNormalPlace(p) {
+    return !SPECIAL_PLACE_CATS.has(p.category);
+  }
+
   function getTripPlaces(tripId) {
-    return (DB.store.places || []).filter(p => p.trip_id === tripId && p.category !== "優惠券");
+    return (DB.store.places || []).filter(p => p.trip_id === tripId && isNormalPlace(p));
   }
 
   function getAllCoupons() {
     return (DB.store.places || []).filter(p => p.category === "優惠券");
+  }
+
+  function getTripDocs(tripId) {
+    return (DB.store.places || [])
+      .filter(p => p.trip_id === tripId && p.category === DOC_PLACE_CAT)
+      .sort((a, b) => {
+        const pinDiff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+        if (pinDiff !== 0) return pinDiff;
+        const usedA = a.visit_status === "已使用" ? 1 : 0;
+        const usedB = b.visit_status === "已使用" ? 1 : 0;
+        if (usedA !== usedB) return usedA - usedB;
+        const da = a.day_date || "9999-99-99";
+        const db = b.day_date || "9999-99-99";
+        if (da !== db) return da.localeCompare(db);
+        return String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant");
+      });
+  }
+
+  function parseDocMeta(doc) {
+    const raw = String((doc && doc.meal) || "").trim();
+    let fileKind = "";
+    let fileName = "";
+    if (raw.includes("|")) {
+      const idx = raw.indexOf("|");
+      fileKind = raw.slice(0, idx).trim();
+      fileName = raw.slice(idx + 1).trim();
+    } else if (raw === "image" || raw === "pdf" || raw === "file" || raw === "link") {
+      fileKind = raw;
+    }
+    const u = String((doc && doc.photo_url) || "").toLowerCase();
+    if (!fileKind) {
+      if (!u) fileKind = "link";
+      else if (u.includes(".pdf") || u.startsWith("data:application/pdf")) fileKind = "pdf";
+      else fileKind = "image";
+    }
+    return {
+      docType: (doc && doc.city) || "📄 其他文件",
+      fileKind,
+      fileName: fileName || ((doc && doc.name) || "document") + (fileKind === "pdf" ? ".pdf" : fileKind === "image" ? ".png" : ""),
+      status: (doc && doc.visit_status) || "已備妥",
+      pinned: Number(doc && doc.rating) > 0
+    };
+  }
+
+  function encodeDocMeta(fileKind, fileName) {
+    if (!fileKind) return "link";
+    return fileName ? `${fileKind}|${fileName}` : fileKind;
+  }
+
+  function docAccentClass(docType) {
+    if (!docType) return "dtype-other";
+    if (docType.includes("機票")) return "dtype-flight";
+    if (docType.includes("飯店")) return "dtype-hotel";
+    if (docType.includes("門票")) return "dtype-ticket";
+    if (docType.includes("交通")) return "dtype-transit";
+    if (docType.includes("保險") || docType.includes("簽證")) return "dtype-insurance";
+    return "dtype-other";
   }
 
   function parseCouponMeta(c) {
@@ -309,6 +376,97 @@
   document.getElementById("cpFullCopyBtn").addEventListener("click", () => {
     if (activeOverlayCouponCode && navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(activeOverlayCouponCode).then(() => showToast(`已複製「${activeOverlayCouponCode}」✓`));
+    }
+  });
+
+  // Fullscreen Pure-White High-Contrast Document / QR / PDF Overlay
+  const docOverlay = document.getElementById("docFullOverlay");
+  let activeOverlayDocCode = "";
+  async function openDocOverlay(doc) {
+    if (!doc) return;
+    const meta = parseDocMeta(doc);
+    document.getElementById("docFullBadge").textContent = meta.docType;
+    const dayBadge = document.getElementById("docFullDayBadge");
+    if (doc.day_date) {
+      dayBadge.textContent = `📅 ${fmtShortDate(doc.day_date)} (週${getDowZh(doc.day_date)})`;
+      dayBadge.style.display = "inline-flex";
+    } else {
+      dayBadge.style.display = "none";
+    }
+    document.getElementById("docFullTitle").textContent = doc.name || "";
+
+    const code = (doc.visit_time || "").trim();
+    activeOverlayDocCode = code;
+    document.getElementById("docFullCodeWrap").style.display = code ? "block" : "none";
+    document.getElementById("docFullCode").textContent = code;
+    document.getElementById("docFullCopyBtn").style.display = code ? "inline-block" : "none";
+
+    const imgEl = document.getElementById("docFullImg");
+    const pdfWrap = document.getElementById("docFullPdfWrap");
+    const pdfFrame = document.getElementById("docFullPdfFrame");
+    const fileWrap = document.getElementById("docFullFileWrap");
+    const openBtn = document.getElementById("docFullOpenBtn");
+    const dlBtn = document.getElementById("docFullDownloadBtn");
+
+    imgEl.classList.remove("zoomed");
+    imgEl.style.display = "none";
+    imgEl.src = "";
+    pdfWrap.style.display = "none";
+    pdfFrame.src = "about:blank";
+    fileWrap.style.display = "none";
+    openBtn.style.display = "none";
+    dlBtn.style.display = "none";
+
+    if (doc.photo_url) {
+      const resolved = await DB.resolveFileUrl(doc.photo_url);
+      const openable = await DB.getOpenableFileUrl(doc.photo_url);
+      if (!resolved && !openable) {
+        fileWrap.style.display = "block";
+        document.getElementById("docFullFileName").textContent = `${meta.fileName}（本機暫存檔案未在此裝置找到，請於原上傳裝置同步至雲端）`;
+      } else {
+        if (meta.fileKind === "image") {
+          imgEl.src = resolved || openable;
+          imgEl.style.display = "block";
+        } else if (meta.fileKind === "pdf") {
+          pdfFrame.src = openable || resolved;
+          pdfWrap.style.display = "block";
+        } else {
+          document.getElementById("docFullFileName").textContent = meta.fileName;
+          fileWrap.style.display = "block";
+        }
+        if (openable) {
+          openBtn.href = openable;
+          openBtn.style.display = "inline-flex";
+          dlBtn.href = openable;
+          dlBtn.setAttribute("download", meta.fileName);
+          dlBtn.style.display = "inline-flex";
+        }
+      }
+    }
+
+    document.getElementById("docFullNote").textContent = doc.note || "";
+    const lk = document.getElementById("docFullLinkBtn");
+    if (doc.url) {
+      lk.href = doc.url;
+      lk.style.display = "inline-flex";
+    } else {
+      lk.style.display = "none";
+    }
+    docOverlay.classList.add("open");
+  }
+  function closeDocOverlay() {
+    docOverlay.classList.remove("open");
+    const pdfFrame = document.getElementById("docFullPdfFrame");
+    if (pdfFrame) pdfFrame.src = "about:blank";
+  }
+  document.getElementById("docFullCloseBtn").addEventListener("click", closeDocOverlay);
+  document.getElementById("docFullDoneBtn").addEventListener("click", closeDocOverlay);
+  document.getElementById("docFullImg").addEventListener("click", (e) => {
+    e.currentTarget.classList.toggle("zoomed");
+  });
+  document.getElementById("docFullCopyBtn").addEventListener("click", () => {
+    if (activeOverlayDocCode && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(activeOverlayDocCode).then(() => showToast(`已複製「${activeOverlayDocCode}」✓`));
     }
   });
 
@@ -588,6 +746,7 @@
     editingDayPanel = false;
     editingBookingId = null;
     editingPlaceId = null;
+    editingDocId = null;
     editingExpId = null;
     editingStopKey = null;
     editingLinkKey = null;
@@ -630,6 +789,7 @@
     savePref();
     document.querySelectorAll(".sub-nav-btn").forEach(b => b.classList.toggle("active", b.dataset.sub === sub));
     document.querySelectorAll(".sub-view").forEach(v => v.classList.toggle("active", v.id === "sub-" + sub));
+    if (sub === "docs") renderDocs();
     if (sub === "coupons") renderCoupons();
     if (sub === "weather" && weatherLoadedForTrip !== activeTripId) loadTripWeather(false);
     if (sub === "settings") fillTripSettingsForm();
@@ -659,7 +819,7 @@
 
   function renderHubTrips() {
     const trips = DB.store.trips || [];
-    const places = (DB.store.places || []).filter(p => p.category !== "優惠券");
+    const places = (DB.store.places || []).filter(isNormalPlace);
     const expenses = DB.store.expenses || [];
     const rateByTrip = {};
     trips.forEach(t => { rateByTrip[t.id] = Number(t.exchange_rate) || 0.215; });
@@ -684,6 +844,7 @@
       const tSpend = tExps.reduce((s, e) => s + expenseToTwd(e, t.exchange_rate), 0);
       const tDays = getTripDays(t.id).length;
       const tPlaces = getTripPlaces(t.id).length;
+      const tDocs = getTripDocs(t.id).length;
       const [stText, stCls] = statusBadge[t.status || "planned"] || statusBadge.planned;
       const pct = t.budget_twd > 0 ? Math.min(100, Math.round((tSpend / t.budget_twd) * 100)) : 0;
       const hasPin = !!(t.share_pin && t.share_pin.trim());
@@ -709,6 +870,7 @@
             <div class="trip-card-meta">
               <span>💰 花費 NT$ ${fmtNum(tSpend)}${t.budget_twd ? ` / ${fmtNum(t.budget_twd)} (${pct}%)` : ""}</span>
               <span>🍽️ ${tPlaces} 處地點</span>
+              ${tDocs ? `<span>📁 ${tDocs} 份憑證</span>` : ""}
               <span>👥 ${(t.travelers || []).length || 1} 人</span>
             </div>
             <div class="exp-actions" style="margin-top:10px;">
@@ -1043,7 +1205,7 @@
   });
 
   function renderHubPlaces() {
-    const places = (DB.store.places || []).filter(p => p.category !== "優惠券");
+    const places = (DB.store.places || []).filter(isNormalPlace);
     const trips = DB.store.trips || [];
     const tripNameById = {};
     trips.forEach(t => { tripNameById[t.id] = `${t.icon || "✈️"} ${t.title}`; });
@@ -1422,6 +1584,7 @@
     renderBookings();
     renderTripPlaces();
     renderTripExpenses();
+    renderDocs();
     renderChecklists();
     renderCoupons();
     renderJpCards();
@@ -1528,6 +1691,9 @@
       ? `<button type="button" id="heroWeatherBtn" class="badge badge-glass-link">${weatherCache[d.day_date].icon} ${escapeHtml(d.loc_name || "")} ${weatherCache[d.day_date].shortText} ↗</button>`
       : `<button type="button" id="heroWeatherBtn" class="badge badge-glass-link">🌤️ 查看當地天氣 ↗</button>`;
 
+    const allTripDocs = getTripDocs(activeTripId);
+    const dayDocs = allTripDocs.filter(doc => doc.day_date === d.day_date);
+
     let html = `
       <div class="card hero-card">
         <div class="hero-day-label">
@@ -1539,6 +1705,7 @@
           ${d.pass_tag ? `<span class="badge badge-glass">🎫 ${escapeHtml(d.pass_tag)}</span>` : ""}
           ${trip.hotel_url ? `<a class="badge badge-glass-link" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 住宿導航 ↗</a>` : ""}
           ${wBadge}
+          <button type="button" id="heroDocsBtn" class="badge badge-glass-link">📁 資料夾${allTripDocs.length ? ` (${allTripDocs.length})` : ""}</button>
           <button type="button" id="heroJpBtn" class="badge badge-glass-link">🗣️ 大字卡</button>
         </div>
         ${d.tip ? `<div class="alert-box">${escapeHtml(d.tip)}</div>` : ""}
@@ -1636,6 +1803,30 @@
                   <div>${confirmed ? "✅ " : "🕒 "}${escapeHtml(b.time_window || "待填")}</div>
                   ${cdHtml}
                 </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    // Daily Bound Documents / QR Tickets Quick-Access Card
+    if (dayDocs.length) {
+      html += `
+        <div class="doc-ref-card">
+          <div class="doc-ref-head">
+            <span>📁 今日門票＆電子憑證（${dayDocs.length} 份）</span>
+            <button type="button" id="goDocsTabBtn" class="jr-edit-toggle">資料夾 ↗</button>
+          </div>
+          ${dayDocs.map(doc => {
+            const dm = parseDocMeta(doc);
+            return `
+              <div class="jr-ref-row confirmed">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:700;">${escapeHtml(dm.docType.split(" ")[0])} ${escapeHtml(doc.name)}</div>
+                  <div class="jr-ref-sub">${doc.visit_time ? `代號：${escapeHtml(doc.visit_time)}` : escapeHtml(dm.docType)}${doc.note ? "・" + escapeHtml(doc.note) : ""}</div>
+                </div>
+                <button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-day-doc-open="${doc.id}">${dm.fileKind === "pdf" ? "📄 檢視" : "🔍 出示"}</button>
               </div>
             `;
           }).join("")}
@@ -1899,9 +2090,18 @@
 
     // Bindings
     document.getElementById("heroWeatherBtn").addEventListener("click", () => switchTripTab("more", "weather"));
+    document.getElementById("heroDocsBtn").addEventListener("click", () => switchTripTab("more", "docs"));
     document.getElementById("heroJpBtn").addEventListener("click", () => switchTripTab("more", "jpcards"));
     const goBk = document.getElementById("goBkTabBtn");
     if (goBk) goBk.addEventListener("click", () => switchTripTab("bookings"));
+    const goDocsBtn = document.getElementById("goDocsTabBtn");
+    if (goDocsBtn) goDocsBtn.addEventListener("click", () => switchTripTab("more", "docs"));
+    container.querySelectorAll("[data-day-doc-open]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = allTripDocs.find(x => x.id === btn.dataset.dayDocOpen);
+        if (target) openDocOverlay(target);
+      });
+    });
 
     document.getElementById("toggleEditDayBtn").addEventListener("click", () => {
       editingDayPanel = !editingDayPanel;
@@ -2794,7 +2994,428 @@
     showToast("已匯出 CSV ✓");
   });
 
-  // ---- Trip View 5 Sub-views: Checklists, Weather, JP Cards, Settings (+ Per-Trip PIN!) ----
+  // ---- Trip View 5 Sub-views: Digital Folder, Checklists, Weather, JP Cards, Settings (+ Per-Trip PIN!) ----
+  const DOC_TYPES = ["🎟️ 門票／QR Code", "✈️ 電子機票", "🏨 飯店確認信", "🚆 交通票券", "🛡️ 保險／簽證", "📄 其他文件"];
+  const DOC_STATUSES = ["已備妥", "待領取", "已使用"];
+  const QUICK_DOC_PRESETS = {
+    flight: { cat: "✈️ 電子機票", name: "去程／回程電子機票", note: "建議將航空公司寄來的電子機票 PDF 或登機證 QR 截圖上傳，並填入訂位代號 (PNR)", pinned: true },
+    hotel: { cat: "🏨 飯店確認信", name: "飯店訂房確認信", note: "入住出示訂房確認編號或 PDF；可備註入住／退房時間與飯店電話", pinned: true },
+    ticket: { cat: "🎟️ 門票／QR Code", name: "預購景點門票 QR", note: "過閘門點「🔍 出示憑證」即切換純白高對比畫面供掃碼", pinned: false },
+    transit: { cat: "🚆 交通票券", name: "JR Pass／交通票券憑證", note: "領票記得攜帶護照與當初刷卡的原實體信用卡", pinned: false },
+    insurance: { cat: "🛡️ 保險／簽證", name: "Visit Japan Web QR／旅平險保單", note: "入境審查與海關申報 QR 截圖或海外緊急救援電話", pinned: true }
+  };
+
+  function stripFileExt(name) {
+    return String(name || "").replace(/\.[^.]+$/, "").trim() || "未命名文件";
+  }
+
+  function updatePendingFilesPreview() {
+    const preview = document.getElementById("docSelectedPreview");
+    if (!preview) return;
+    if (!pendingDocFiles.length) {
+      preview.style.display = "none";
+      preview.textContent = "";
+      return;
+    }
+    const labels = pendingDocFiles.map(f => {
+      const kb = Math.max(1, Math.round((f.size || 0) / 1024));
+      const sizeStr = kb >= 1024 ? `${(kb / 1024).toFixed(1)}MB` : `${kb}KB`;
+      return `${f.type === "application/pdf" || /\.pdf$/i.test(f.name) ? "📄" : "🖼️"} ${f.name} (${sizeStr})`;
+    });
+    preview.style.display = "block";
+    preview.innerHTML = `已選取 ${pendingDocFiles.length} 個檔案：${escapeHtml(labels.join("、"))} <button type="button" id="clearPendingDocFilesBtn" class="link-del" style="color:var(--accent);font-weight:800;margin-left:6px;">✕ 清除</button>`;
+    const clr = document.getElementById("clearPendingDocFilesBtn");
+    if (clr) {
+      clr.addEventListener("click", () => {
+        pendingDocFiles = [];
+        const inp = document.getElementById("docFiles");
+        if (inp) inp.value = "";
+        updatePendingFilesPreview();
+      });
+    }
+  }
+
+  const docFilesInput = document.getElementById("docFiles");
+  const docDropzone = document.getElementById("docDropzone");
+  if (docFilesInput) {
+    docFilesInput.addEventListener("change", () => {
+      pendingDocFiles = Array.from(docFilesInput.files || []);
+      const nameEl = document.getElementById("docName");
+      if (pendingDocFiles.length === 1 && nameEl && !nameEl.value.trim()) {
+        nameEl.value = stripFileExt(pendingDocFiles[0].name);
+      }
+      updatePendingFilesPreview();
+    });
+  }
+  if (docDropzone) {
+    ["dragenter", "dragover"].forEach(evt => {
+      docDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        docDropzone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(evt => {
+      docDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        docDropzone.classList.remove("dragover");
+      });
+    });
+    docDropzone.addEventListener("drop", (e) => {
+      const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (!files.length) return;
+      pendingDocFiles = files;
+      const nameEl = document.getElementById("docName");
+      if (pendingDocFiles.length === 1 && nameEl && !nameEl.value.trim()) {
+        nameEl.value = stripFileExt(pendingDocFiles[0].name);
+      }
+      updatePendingFilesPreview();
+      showToast(`已加入 ${files.length} 個檔案，按「💾 存入電子資料夾」即可上傳`);
+    });
+  }
+
+  document.querySelectorAll("[data-quick-doc]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = QUICK_DOC_PRESETS[btn.dataset.quickDoc];
+      if (!p) return;
+      document.getElementById("docCat").value = p.cat;
+      document.getElementById("docName").value = p.name;
+      document.getElementById("docNote").value = p.note;
+      document.getElementById("docPinned").checked = !!p.pinned;
+      document.getElementById("docAddDetails").open = true;
+      document.getElementById("docName").focus();
+      showToast(`已帶入「${p.cat}」範本，選擇截圖或 PDF 即可存入`);
+    });
+  });
+
+  document.getElementById("docSearch").addEventListener("input", (e) => {
+    docSearchQuery = e.target.value.trim().toLowerCase();
+    renderDocs();
+  });
+
+  function renderDocs() {
+    const trip = getActiveTrip();
+    const box = document.getElementById("docsList");
+    const catBar = document.getElementById("docCatBar");
+    const daySel = document.getElementById("docDay");
+    if (!trip || !box) return;
+
+    const days = getTripDays(activeTripId);
+    const prevDay = daySel ? daySel.value : "";
+    if (daySel) {
+      daySel.innerHTML = `<option value="">📌 全程通用（不綁定單日）</option>` +
+        days.map(d => `<option value="${d.day_date}">${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})｜${escapeHtml(d.theme || d.loc_name || "")}</option>`).join("");
+      if (prevDay && days.some(d => d.day_date === prevDay)) daySel.value = prevDay;
+    }
+
+    const all = getTripDocs(trip.id);
+    const imgCount = all.filter(d => parseDocMeta(d).fileKind === "image" && d.photo_url).length;
+    const pdfCount = all.filter(d => parseDocMeta(d).fileKind === "pdf" && d.photo_url).length;
+    document.getElementById("docTotalBadge").textContent = `${all.length} 份`;
+    document.getElementById("docHeroSub").textContent = all.length
+      ? `已收納 ${all.length} 份憑證（🖼️ ${imgCount} 張圖片・📄 ${pdfCount} 份 PDF），點開即可純白高對比出示！`
+      : "集中上傳預購票券與 PDF，過閘門點開即純白高對比出示！";
+
+    catBar.innerHTML = ["全部", ...DOC_TYPES].map(t => {
+      const cnt = t === "全部" ? all.length : all.filter(d => parseDocMeta(d).docType === t).length;
+      return `<button type="button" class="filter-pill ${docCatFilter === t ? "active" : ""}" data-doc-cat="${escapeHtml(t)}">${escapeHtml(t)}${cnt ? ` (${cnt})` : ""}</button>`;
+    }).join("");
+    catBar.querySelectorAll("[data-doc-cat]").forEach(b => b.addEventListener("click", () => {
+      docCatFilter = b.dataset.docCat;
+      renderDocs();
+    }));
+
+    const filtered = all.filter(d => {
+      const m = parseDocMeta(d);
+      if (docCatFilter !== "全部" && m.docType !== docCatFilter) return false;
+      if (docSearchQuery) {
+        const hay = `${d.name} ${m.docType} ${m.fileName} ${d.day_date || ""} ${d.visit_time || ""} ${d.note || ""}`.toLowerCase();
+        if (!hay.includes(docSearchQuery)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:22px;">${all.length ? "找不到符合條件的憑證，試著切換分類或清除搜尋關鍵字。" : "電子資料夾目前是空的！點上方「➕ 上傳憑證／文件」或快速範本，把門票 QR、機票或飯店確認信存進來吧！"}</div>`;
+      return;
+    }
+
+    box.innerHTML = filtered.map(d => {
+      const m = parseDocMeta(d);
+      const accentCls = docAccentClass(m.docType);
+      const isEditing = editingDocId === d.id;
+
+      if (isEditing) {
+        return `
+          <div class="doc-card ${accentCls}">
+            <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯憑證／文件</div>
+            <div class="form-row-2">
+              <div>
+                <label class="jr-field-lbl">文件分類</label>
+                <select id="edDocCat" class="jr-select">${DOC_TYPES.map(t => `<option value="${t}" ${m.docType === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+              </div>
+              <div>
+                <label class="jr-field-lbl">綁定行程日期</label>
+                <select id="edDocDay" class="jr-select">
+                  <option value="">📌 全程通用</option>
+                  ${days.map(day => `<option value="${day.day_date}" ${d.day_date === day.day_date ? "selected" : ""}>${fmtShortDate(day.day_date)} (週${getDowZh(day.day_date)})</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <input id="edDocName" class="jr-input" type="text" value="${escapeHtml(d.name)}" placeholder="文件名稱" />
+              <input id="edDocCode" class="jr-input" type="text" value="${escapeHtml(d.visit_time || "")}" placeholder="訂位代號／訂單編號" />
+            </div>
+            <div class="form-row-2">
+              <select id="edDocStatus" class="jr-select">${DOC_STATUSES.map(st => `<option value="${st}" ${m.status === st ? "selected" : ""}>${st}</option>`).join("")}</select>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;padding:6px 4px;">
+                <input id="edDocPinned" type="checkbox" ${m.pinned ? "checked" : ""} style="width:17px;height:17px;accent-color:var(--amber);" />
+                ⭐ 置頂顯示
+              </label>
+            </div>
+            <input id="edDocUrl" class="jr-input" type="url" value="${escapeHtml(d.url || "")}" placeholder="相關連結（選填）" style="margin-bottom:6px;" />
+            <input id="edDocNote" class="jr-input" type="text" value="${escapeHtml(d.note || "")}" placeholder="備註／密碼提示" style="margin-bottom:6px;" />
+            <div style="margin-bottom:6px;">
+              <label class="jr-field-lbl">📤 更換／補上傳檔案（圖片或 PDF，選填）</label>
+              <input id="edDocFile" class="jr-input" type="file" accept="image/*,application/pdf,.pdf" />
+            </div>
+            <div class="inline-edit-actions">
+              <button type="button" class="btn-save-sm" data-doc-save="${d.id}">💾 儲存</button>
+              <button type="button" class="btn-cancel-sm" data-doc-cancel>取消</button>
+            </div>
+          </div>
+        `;
+      }
+
+      let thumbHtml = "";
+      if (d.photo_url) {
+        if (m.fileKind === "image") {
+          const isIdb = String(d.photo_url).startsWith("idb://");
+          thumbHtml = `<img class="attach-thumb" style="width:72px;height:72px;background:#fff;" ${isIdb ? `data-idb-src="${escapeHtml(d.photo_url)}"` : `src="${escapeHtml(d.photo_url)}"`} alt="${escapeHtml(d.name)}" data-doc-open="${d.id}" />`;
+        } else if (m.fileKind === "pdf") {
+          thumbHtml = `<div class="doc-pdf-thumb" data-doc-open="${d.id}" title="檢視 PDF"><span style="font-size:22px;">📄</span><span>PDF</span></div>`;
+        } else {
+          thumbHtml = `<div class="doc-file-thumb" data-doc-open="${d.id}" title="開啟檔案"><span style="font-size:22px;">📎</span><span>檔案</span></div>`;
+        }
+      }
+
+      const primaryBtnText = d.photo_url
+        ? (m.fileKind === "pdf" ? "📄 檢視／開啟 PDF" : m.fileKind === "image" ? "🔍 出示 QR／圖片" : "📎 開啟檔案")
+        : "🔍 檢視憑證資訊";
+
+      return `
+        <div class="doc-card ${accentCls} ${m.status === "已使用" ? "is-used" : ""}">
+          <div class="rest-top" style="margin-bottom:5px;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span class="badge badge-navy">${escapeHtml(m.docType)}</span>
+              ${d.day_date ? `<span class="badge badge-teal">📅 ${fmtShortDate(d.day_date)}</span>` : ""}
+              ${m.fileKind === "pdf" && d.photo_url ? `<span class="badge badge-red">PDF</span>` : ""}
+              ${String(d.photo_url || "").startsWith("idb://") ? `<span class="badge badge-purple" title="存於此裝置本機 IndexedDB">💾 本機檔</span>` : ""}
+            </div>
+            <div style="display:flex;align-items:center;gap:3px;">
+              <button type="button" class="doc-pin-btn ${m.pinned ? "pinned" : ""}" data-doc-pin="${d.id}" title="${m.pinned ? "取消置頂" : "置頂"}">${m.pinned ? "⭐" : "☆"}</button>
+              <button type="button" class="jr-edit-toggle" data-doc-edit="${d.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-doc-del="${d.id}">✕</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <div style="flex:1;min-width:0;">
+              <div class="rest-name">${escapeHtml(d.name)}</div>
+              ${d.visit_time ? `<button type="button" class="coupon-code-pill" data-doc-copy="${escapeHtml(d.visit_time)}" title="點擊複製">🔑 ${escapeHtml(d.visit_time)} 📋</button>` : ""}
+              ${d.photo_url && m.fileName ? `<div class="small-muted" style="margin-top:4px;word-break:break-all;">📎 ${escapeHtml(m.fileName)}</div>` : ""}
+              ${d.note ? `<div class="small-muted" style="margin-top:4px;">📝 ${escapeHtml(d.note)}</div>` : ""}
+            </div>
+            ${thumbHtml}
+          </div>
+          <hr class="coupon-divider" />
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <select class="jr-select ${m.status === "已備妥" ? "status-done" : m.status === "待領取" ? "status-booked" : ""}" style="width:auto;min-width:96px;padding:6px 8px;font-size:12px;" data-doc-status="${d.id}">
+              ${DOC_STATUSES.map(st => `<option value="${st}" ${m.status === st ? "selected" : ""}>${st === "已備妥" ? "✅ 已備妥" : st === "待領取" ? "⏳ 待領取" : "✔️ 已使用"}</option>`).join("")}
+            </select>
+            <button type="button" class="primary-btn" style="margin-top:0;padding:7px 10px;font-size:12.5px;flex:1.3;" data-doc-open="${d.id}">${primaryBtnText}</button>
+            ${d.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:0.8;padding:7px 8px;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(d.url)}">🔗 連結 ↗</a>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // Resolve any IndexedDB image thumbnails asynchronously
+    box.querySelectorAll("img[data-idb-src]").forEach(async img => {
+      const resolved = await DB.resolveFileUrl(img.dataset.idbSrc);
+      if (resolved) img.src = resolved;
+    });
+
+    box.querySelectorAll("[data-doc-open]").forEach(el => {
+      el.addEventListener("click", () => {
+        const target = all.find(x => x.id === el.dataset.docOpen);
+        if (target) openDocOverlay(target);
+      });
+    });
+    box.querySelectorAll("[data-doc-copy]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.docCopy;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast(`已複製「${code}」✓`));
+        }
+      });
+    });
+    box.querySelectorAll("[data-doc-pin]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const target = all.find(x => x.id === btn.dataset.docPin);
+        if (!target) return;
+        const nextPin = Number(target.rating) > 0 ? 0 : 1;
+        await DB.upsertPlace(Object.assign({}, target, { rating: nextPin }));
+        renderDocs();
+        showToast(nextPin ? "已置頂憑證 ⭐" : "已取消置頂");
+      });
+    });
+    box.querySelectorAll("[data-doc-status]").forEach(sel => {
+      sel.addEventListener("change", async () => {
+        const target = all.find(x => x.id === sel.dataset.docStatus);
+        if (!target) return;
+        await DB.upsertPlace(Object.assign({}, target, { visit_status: sel.value }));
+        renderDocs();
+      });
+    });
+    box.querySelectorAll("[data-doc-edit]").forEach(b => b.addEventListener("click", () => { editingDocId = b.dataset.docEdit; renderDocs(); }));
+    box.querySelectorAll("[data-doc-cancel]").forEach(b => b.addEventListener("click", () => { editingDocId = null; renderDocs(); }));
+    box.querySelectorAll("[data-doc-save]").forEach(b => {
+      b.addEventListener("click", async () => {
+        const target = all.find(x => x.id === b.dataset.docSave);
+        const name = document.getElementById("edDocName").value.trim();
+        if (!target || !name) { showToast("文件名稱不能為空"); return; }
+        let url = document.getElementById("edDocUrl").value.trim();
+        if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+        let photoUrl = target.photo_url || "";
+        let mealMeta = target.meal || "link";
+        const fEl = document.getElementById("edDocFile");
+        if (fEl && fEl.files && fEl.files[0]) {
+          try {
+            showToast("正在上傳新檔案...");
+            const up = await DB.uploadDocument(fEl.files[0], "docs");
+            photoUrl = up.url;
+            mealMeta = encodeDocMeta(up.fileKind, up.fileName);
+            if (up.fallbackLocal) showToast("檔案已存於本機資料夾（雲端空間不支援此格式）");
+          } catch (err) {
+            showToast("檔案上傳失敗：" + (err.message || err));
+            return;
+          }
+        }
+        try {
+          await DB.upsertPlace(Object.assign({}, target, {
+            city: document.getElementById("edDocCat").value,
+            day_date: document.getElementById("edDocDay").value || null,
+            meal: mealMeta,
+            name,
+            visit_status: document.getElementById("edDocStatus").value,
+            rating: document.getElementById("edDocPinned").checked ? 1 : 0,
+            visit_time: document.getElementById("edDocCode").value.trim(),
+            url,
+            photo_url: photoUrl,
+            note: document.getElementById("edDocNote").value.trim()
+          }));
+          editingDocId = null;
+          renderDocs();
+          renderDayContent();
+          showToast("已更新憑證 ✓");
+        } catch (err) { showToast("儲存失敗：" + (err.message || err)); }
+      });
+    });
+    box.querySelectorAll("[data-doc-del]").forEach(b => {
+      b.addEventListener("click", async () => {
+        if (!confirm("確定刪除這份憑證／文件嗎？")) return;
+        await DB.deletePlace(b.dataset.docDel);
+        renderDocs();
+        renderDayContent();
+        showToast("已刪除憑證");
+      });
+    });
+  }
+
+  document.getElementById("docAddBtn").addEventListener("click", async () => {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const baseName = document.getElementById("docName").value.trim();
+    const files = pendingDocFiles.slice();
+    let url = document.getElementById("docUrl").value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    const code = document.getElementById("docCode").value.trim();
+    const note = document.getElementById("docNote").value.trim();
+
+    if (!files.length && !baseName) {
+      showToast("請選擇檔案或輸入文件名稱");
+      return;
+    }
+
+    const docType = document.getElementById("docCat").value;
+    const dayDate = document.getElementById("docDay").value || null;
+    const status = document.getElementById("docStatus").value || "已備妥";
+    const pinned = document.getElementById("docPinned").checked ? 1 : 0;
+
+    try {
+      let localFallbackCount = 0;
+      if (!files.length) {
+        await DB.upsertPlace({
+          id: DB.makeUuid(),
+          owner_id: DB.user ? DB.user.id : "local",
+          trip_id: trip.id,
+          day_date: dayDate,
+          city: docType,
+          category: DOC_PLACE_CAT,
+          meal: "link",
+          name: baseName,
+          visit_status: status,
+          rating: pinned,
+          visit_time: code,
+          url,
+          photo_url: "",
+          note
+        });
+      } else {
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          showToast(files.length > 1 ? `正在上傳 (${i + 1}/${files.length})：${f.name}` : `正在處理上傳：${f.name}...`);
+          const up = await DB.uploadDocument(f, "docs");
+          if (up.fallbackLocal) localFallbackCount++;
+          const itemTitle = files.length === 1
+            ? (baseName || stripFileExt(f.name))
+            : (baseName ? `${baseName} - ${stripFileExt(f.name)}` : stripFileExt(f.name));
+          await DB.upsertPlace({
+            id: DB.makeUuid(),
+            owner_id: DB.user ? DB.user.id : "local",
+            trip_id: trip.id,
+            day_date: dayDate,
+            city: docType,
+            category: DOC_PLACE_CAT,
+            meal: encodeDocMeta(up.fileKind, up.fileName),
+            name: itemTitle,
+            visit_status: status,
+            rating: pinned,
+            visit_time: code,
+            url,
+            photo_url: up.url,
+            note
+          });
+        }
+      }
+
+      ["docName", "docCode", "docUrl", "docNote"].forEach(id => { document.getElementById(id).value = ""; });
+      document.getElementById("docPinned").checked = false;
+      pendingDocFiles = [];
+      if (docFilesInput) docFilesInput.value = "";
+      updatePendingFilesPreview();
+      document.getElementById("docAddDetails").open = false;
+      renderDocs();
+      renderDayContent();
+      if (localFallbackCount > 0) {
+        showToast(`已存入 ${files.length} 份（${localFallbackCount} 份因雲端格式限制暫存於本機）`);
+      } else {
+        showToast(files.length > 1 ? `已批次存入 ${files.length} 份憑證至電子資料夾 ✓` : "已存入電子資料夾 ✓");
+      }
+    } catch (err) {
+      showToast("存入失敗：" + (err.message || err));
+    }
+  });
+
   function renderChecklists() {
     const trip = getActiveTrip();
     const box = document.getElementById("checklistsContainer");

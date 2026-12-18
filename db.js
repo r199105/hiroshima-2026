@@ -11,6 +11,87 @@
   const SB_CFG_KEY = "travel_hub_sb_cfg_v1";
   const GUEST_CFG_KEY = "travel_hub_guest_v1";
   const UI_PREF_KEY = "travel_hub_ui_v1";
+  const IDB_NAME = "travel_hub_files_v1";
+  const IDB_STORE = "files";
+  const objectUrlCache = new Map();
+
+  function openFileDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error("瀏覽器不支援 IndexedDB")); return; }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("無法開啟本機檔案庫"));
+    });
+  }
+
+  async function idbPutFile(key, record) {
+    const db = await openFileDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(record, key);
+      tx.oncomplete = () => resolve(key);
+      tx.onerror = () => reject(tx.error || new Error("檔案儲存失敗"));
+    });
+  }
+
+  async function idbGetFile(key) {
+    const db = await openFileDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error("檔案讀取失敗"));
+    });
+  }
+
+  async function idbDeleteFile(key) {
+    if (!key) return;
+    const prevUrl = objectUrlCache.get(key);
+    if (prevUrl) {
+      try { URL.revokeObjectURL(prevUrl); } catch (e) {}
+      objectUrlCache.delete(key);
+    }
+    try {
+      const db = await openFileDb();
+      await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch (e) {}
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("無法讀取檔案內容"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const parts = String(dataUrl).split(",");
+    const mimeMatch = (parts[0] || "").match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+    const bin = atob(parts[1] || "");
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  function detectFileKind(file) {
+    const mime = String((file && file.type) || "").toLowerCase();
+    const name = String((file && file.name) || "").toLowerCase();
+    if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(name)) return "image";
+    if (mime === "application/pdf" || /\.pdf$/i.test(name)) return "pdf";
+    return "file";
+  }
 
   function makeUuid() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -501,6 +582,10 @@
     }
 
     async deletePlace(id) {
+      const target = (this.store.places || []).find(x => x.id === id);
+      if (target && typeof target.photo_url === "string" && target.photo_url.startsWith("idb://")) {
+        await idbDeleteFile(target.photo_url.slice(6));
+      }
       this.store.places = this.store.places.filter(x => x.id !== id);
       saveLocalStore(this.store);
       if (this.isCloudActive()) {
@@ -547,6 +632,90 @@
       return data.publicUrl;
     }
 
+    // ---- Document / QR / PDF Upload (High-Clarity Images + PDFs + IndexedDB Local Fallback) ----
+    async uploadDocument(file, folder = "docs") {
+      if (!file) throw new Error("請選擇要上傳的檔案");
+      const fileKind = detectFileKind(file);
+      const fileName = file.name || (fileKind === "pdf" ? "document.pdf" : fileKind === "image" ? "ticket.png" : "attachment");
+
+      let uploadBlob = file;
+      let contentType = file.type || (fileKind === "pdf" ? "application/pdf" : "application/octet-stream");
+      let ext = (fileName.includes(".") ? fileName.split(".").pop() : "").toLowerCase().replace(/[^a-z0-9]/g, "") || (fileKind === "pdf" ? "pdf" : "bin");
+      let smallDataUrl = "";
+
+      if (fileKind === "image") {
+        // Keep small PNGs lossless so QR codes & barcodes remain razor-sharp
+        if (contentType === "image/png" && file.size <= 450 * 1024) {
+          uploadBlob = file;
+          ext = "png";
+          if (file.size <= 260 * 1024) smallDataUrl = await blobToDataUrl(file);
+        } else {
+          const compressed = await compressImage(file, 1600, 0.90);
+          uploadBlob = compressed.blob;
+          contentType = "image/jpeg";
+          ext = "jpg";
+          if (uploadBlob.size <= 260 * 1024) smallDataUrl = compressed.dataUrl;
+        }
+      } else {
+        const maxBytes = (this.isCloudActive() && this.user) ? 15 * 1024 * 1024 : 10 * 1024 * 1024;
+        if (file.size > maxBytes) {
+          throw new Error(`檔案大小超過上限（${Math.round(maxBytes / 1024 / 1024)} MB）`);
+        }
+      }
+
+      if (this.isCloudActive() && this.user) {
+        const path = `${this.user.id}/${folder}/${makeUuid()}.${ext}`;
+        const { error } = await this.sb.storage.from("travel-media").upload(path, uploadBlob, {
+          contentType,
+          upsert: true
+        });
+        if (!error) {
+          const { data } = this.sb.storage.from("travel-media").getPublicUrl(path);
+          return { url: data.publicUrl, fileKind, fileName, mimeType: contentType, fallbackLocal: false };
+        }
+        // Fallback to local IndexedDB if Supabase Storage rejects MIME type (e.g. PDF on image-only bucket)
+        const key = makeUuid();
+        await idbPutFile(key, { blob: uploadBlob, name: fileName, type: contentType, size: uploadBlob.size });
+        return { url: `idb://${key}`, fileKind, fileName, mimeType: contentType, fallbackLocal: true, reason: error.message || "雲端空間拒絕此格式" };
+      }
+
+      // Offline / Local / Guest-PIN mode
+      if (fileKind === "image" && smallDataUrl) {
+        return { url: smallDataUrl, fileKind, fileName, mimeType: contentType, fallbackLocal: false };
+      }
+      const key = makeUuid();
+      await idbPutFile(key, { blob: uploadBlob, name: fileName, type: contentType, size: uploadBlob.size });
+      return { url: `idb://${key}`, fileKind, fileName, mimeType: contentType, fallbackLocal: false };
+    }
+
+    async resolveFileUrl(url) {
+      if (!url) return "";
+      if (typeof url === "string" && url.startsWith("idb://")) {
+        const key = url.slice(6);
+        if (objectUrlCache.has(key)) return objectUrlCache.get(key);
+        const rec = await idbGetFile(key);
+        if (!rec || !rec.blob) return "";
+        const objUrl = URL.createObjectURL(rec.blob);
+        objectUrlCache.set(key, objUrl);
+        return objUrl;
+      }
+      return url;
+    }
+
+    async getOpenableFileUrl(url) {
+      if (!url) return "";
+      if (typeof url === "string" && url.startsWith("idb://")) {
+        return await this.resolveFileUrl(url);
+      }
+      if (typeof url === "string" && url.startsWith("data:")) {
+        if (objectUrlCache.has(url)) return objectUrlCache.get(url);
+        const objUrl = URL.createObjectURL(dataUrlToBlob(url));
+        objectUrlCache.set(url, objUrl);
+        return objUrl;
+      }
+      return url;
+    }
+
     // ---- Migrate Local Data to Supabase Cloud ----
     async uploadLocalToCloud() {
       if (!this.isCloudActive()) throw new Error("請先登入 Supabase 帳號");
@@ -556,7 +725,28 @@
       const trips = (local.trips || []).map(t => Object.assign({}, t, { owner_id: uid }));
       const days = local.days || [];
       const bookings = local.bookings || [];
-      const places = (local.places || []).map(p => Object.assign({}, p, { owner_id: uid }));
+      const places = [];
+      for (const rawP of (local.places || [])) {
+        const p = Object.assign({}, rawP, { owner_id: uid });
+        if (typeof p.photo_url === "string" && p.photo_url.startsWith("idb://")) {
+          try {
+            const rec = await idbGetFile(p.photo_url.slice(6));
+            if (rec && rec.blob) {
+              const ext = (rec.name && rec.name.includes(".")) ? rec.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, "") : "bin";
+              const path = `${uid}/docs/${makeUuid()}.${ext || "bin"}`;
+              const { error: upErr } = await this.sb.storage.from("travel-media").upload(path, rec.blob, {
+                contentType: rec.type || "application/octet-stream",
+                upsert: true
+              });
+              if (!upErr) {
+                const { data } = this.sb.storage.from("travel-media").getPublicUrl(path);
+                p.photo_url = data.publicUrl;
+              }
+            }
+          } catch (e) {}
+        }
+        places.push(p);
+      }
       const expenses = local.expenses || [];
 
       if (trips.length) {

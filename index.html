@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=6" />
+  <link rel="stylesheet" href="./style.css?v=7" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -553,15 +553,108 @@
         </div>
       </main>
 
-      <!-- Trip View 5: More Hub (Checklist / Coupons / Weather / JP Cards / Settings) -->
+      <!-- Trip View 5: More Hub (Docs / Checklist / Coupons / Weather / JP Cards / Settings) -->
       <main id="trip-more" class="view">
         <div class="sub-nav" role="tablist">
+          <button type="button" class="sub-nav-btn" data-sub="docs"><span class="sn-ic">📁</span>資料夾</button>
           <button type="button" class="sub-nav-btn active" data-sub="checklist"><span class="sn-ic">✅</span>清單</button>
           <button type="button" class="sub-nav-btn" data-sub="coupons"><span class="sn-ic">🏷️</span>優惠券</button>
           <button type="button" class="sub-nav-btn" data-sub="weather"><span class="sn-ic">🌤️</span>天氣</button>
           <button type="button" class="sub-nav-btn" data-sub="jpcards"><span class="sn-ic">🗣️</span>大字卡</button>
           <button type="button" class="sub-nav-btn" data-sub="settings"><span class="sn-ic">⚙️</span>設定</button>
         </div>
+
+        <!-- Sub 0: Digital Document Folder (QR Codes / E-Tickets / Hotel Confirmations / PDFs) -->
+        <section id="sub-docs" class="sub-view">
+          <div class="card doc-hero">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span style="font-size:13px;font-weight:800;">📁 本趟電子憑證資料夾</span>
+              <span id="docTotalBadge" class="badge badge-glass">0 份</span>
+            </div>
+            <div style="font-size:18px;font-weight:800;margin:4px 0 4px;">門票 QR・電子機票・飯店確認信</div>
+            <div id="docHeroSub" style="font-size:12.5px;opacity:0.92;">集中上傳預購票券與 PDF，過閘門點開即純白高對比出示！</div>
+            <div class="conv-presets" style="margin-top:9px;">
+              <button type="button" class="badge badge-glass-link" data-quick-doc="flight">➕ 電子機票</button>
+              <button type="button" class="badge badge-glass-link" data-quick-doc="hotel">➕ 飯店確認信</button>
+              <button type="button" class="badge badge-glass-link" data-quick-doc="ticket">➕ 門票 QR</button>
+              <button type="button" class="badge badge-glass-link" data-quick-doc="transit">➕ JR／交通票</button>
+              <button type="button" class="badge badge-glass-link" data-quick-doc="insurance">➕ 保險／VJW</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <details id="docAddDetails">
+              <summary>➕ 上傳憑證／文件（支援圖片截圖＆PDF、可多選）</summary>
+              <div style="margin-top:10px;">
+                <label id="docDropzone" class="doc-dropzone" for="docFiles">
+                  <div style="font-size:24px;line-height:1;">📤</div>
+                  <div style="font-size:13.5px;font-weight:800;color:var(--navy);margin-top:4px;">點擊選擇或拖曳檔案至此</div>
+                  <div class="small-muted" style="margin-top:2px;">支援 QR Code 截圖（PNG／JPG）、電子機票／飯店確認信 PDF（可一次多選）</div>
+                  <input id="docFiles" type="file" accept="image/*,application/pdf,.pdf" multiple style="display:none;" />
+                </label>
+                <div id="docSelectedPreview" class="doc-selected-preview" style="display:none;"></div>
+
+                <div class="form-row-2" style="margin-top:8px;">
+                  <div>
+                    <label class="jr-field-lbl">文件分類</label>
+                    <select id="docCat" class="jr-select">
+                      <option value="🎟️ 門票／QR Code">🎟️ 門票／QR Code</option>
+                      <option value="✈️ 電子機票">✈️ 電子機票</option>
+                      <option value="🏨 飯店確認信">🏨 飯店確認信</option>
+                      <option value="🚆 交通票券">🚆 交通票券</option>
+                      <option value="🛡️ 保險／簽證">🛡️ 保險／簽證</option>
+                      <option value="📄 其他文件">📄 其他文件</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">綁定行程日期（選填）</label>
+                    <select id="docDay" class="jr-select"></select>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">文件名稱（留空自動帶入檔名）</label>
+                    <input id="docName" class="jr-input" type="text" placeholder="例：和平資料館 WEB 門票" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">訂位代號／訂單編號（選填）</label>
+                    <input id="docCode" class="jr-input" type="text" placeholder="例：PNR ABC123" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">使用狀態</label>
+                    <select id="docStatus" class="jr-select">
+                      <option value="已備妥">✅ 已備妥</option>
+                      <option value="待領取">⏳ 待領取／待列印</option>
+                      <option value="已使用">✔️ 已使用</option>
+                    </select>
+                  </div>
+                  <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                      <input id="docPinned" type="checkbox" style="width:17px;height:17px;accent-color:var(--amber);" />
+                      ⭐ 置頂（常用機票／飯店）
+                    </label>
+                  </div>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input id="docUrl" class="jr-input" type="url" placeholder="相關訂單／官網／雲端連結（選填）" />
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input id="docNote" class="jr-input" type="text" placeholder="備註（例：入場時段 16:30、櫃檯位置、PDF 開啟密碼）" />
+                </div>
+                <button id="docAddBtn" type="button" class="primary-btn" style="margin-top:0;">💾 存入電子資料夾</button>
+              </div>
+            </details>
+          </div>
+
+          <div class="card" style="padding:12px 14px;">
+            <input id="docSearch" class="jr-input" type="search" placeholder="🔍 搜尋門票、飯店、訂位代號、日期或備註..." style="margin-bottom:8px;" />
+            <div id="docCatBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+          </div>
+
+          <div id="docsList"></div>
+        </section>
 
         <!-- Sub 1: Checklists -->
         <section id="sub-checklist" class="sub-view active">
@@ -977,7 +1070,7 @@
         </div>
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v6)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v7)</button>
       </div>
     </div>
   </div>
@@ -998,6 +1091,39 @@
     </div>
   </div>
 
+  <!-- Fullscreen Pure-White High-Contrast Document / QR / PDF Viewer Overlay -->
+  <div id="docFullOverlay" class="coupon-full-overlay" role="dialog" aria-modal="true">
+    <div class="jp-full-top">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span id="docFullBadge" class="badge badge-navy">📁 憑證</span>
+        <span id="docFullDayBadge" class="badge badge-teal" style="display:none;"></span>
+      </div>
+      <button id="docFullCloseBtn" type="button" class="icon-btn" style="background:#F3F4F6;color:#111827;border-color:#D1D5DB;" aria-label="關閉">✕</button>
+    </div>
+    <div style="margin:auto 0;text-align:center;padding:10px 0;width:100%;">
+      <div id="docFullTitle" style="font-size:19px;font-weight:900;color:#111827;"></div>
+      <div id="docFullCodeWrap" style="display:none;"><div id="docFullCode" class="coupon-full-code"></div></div>
+      <img id="docFullImg" class="coupon-full-img doc-full-img" style="display:none;cursor:zoom-in;" src="" alt="憑證檔案" title="點擊放大／還原" />
+      <div id="docFullPdfWrap" style="display:none;margin:10px auto;width:100%;max-width:520px;">
+        <iframe id="docFullPdfFrame" class="doc-full-pdf" title="PDF 預覽"></iframe>
+        <div style="font-size:12px;color:#6B7280;margin-top:6px;">💡 若手機畫面無法捲動多頁 PDF，請點下方「↗ 新分頁開啟原檔」完整閱讀</div>
+      </div>
+      <div id="docFullFileWrap" style="display:none;margin:14px auto;padding:18px;border:1px dashed #D1D5DB;border-radius:14px;background:#F9FAFB;max-width:360px;">
+        <div style="font-size:34px;">📄</div>
+        <div id="docFullFileName" style="font-size:14px;font-weight:800;color:#111827;margin-top:6px;word-break:break-all;"></div>
+        <div style="font-size:12px;color:#6B7280;margin-top:4px;">請點下方開啟或下載此檔案</div>
+      </div>
+      <div id="docFullNote" style="font-size:13.5px;color:#4B5563;margin-top:8px;white-space:pre-wrap;max-width:500px;margin-left:auto;margin-right:auto;"></div>
+    </div>
+    <div class="jp-full-actions">
+      <button id="docFullCopyBtn" type="button" class="btn-save-sm" style="max-width:160px;display:none;">📋 複製代號</button>
+      <a id="docFullOpenBtn" class="map-chip link-chip" style="display:none;font-size:13px;padding:8px 14px;" target="_blank" rel="noopener" href="#">↗ 新分頁開啟原檔</a>
+      <a id="docFullDownloadBtn" class="map-chip" style="display:none;font-size:13px;padding:8px 14px;" download href="#">⬇️ 下載檔案</a>
+      <a id="docFullLinkBtn" class="map-chip hotel-chip" style="display:none;font-size:13px;padding:8px 14px;" target="_blank" rel="noopener" href="#">🔗 開啟網頁 ↗</a>
+      <button id="docFullDoneBtn" type="button" class="btn-cancel-sm" style="background:#F3F4F6;color:#111827;border-color:#D1D5DB;">關閉</button>
+    </div>
+  </div>
+
   <!-- Photo / Ticket / Receipt Lightbox -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
     <img id="lightboxImg" src="" alt="" />
@@ -1009,9 +1135,9 @@
 
   <!-- Official Supabase JS SDK v2 (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-config.js?v=6"></script>
-  <script src="./hiroshima-seed.js?v=6"></script>
-  <script src="./db.js?v=6"></script>
-  <script src="./app.js?v=6"></script>
+  <script src="./supabase-config.js?v=7"></script>
+  <script src="./hiroshima-seed.js?v=7"></script>
+  <script src="./db.js?v=7"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>
