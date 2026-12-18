@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=10" />
+  <link rel="stylesheet" href="./style.css?v=11" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -107,6 +107,8 @@
             </select>
           </div>
           <div id="hubPlaceCityBar" class="exp-filter-bar" style="margin-top:8px;"></div>
+          <div id="hubPlaceCatBar" class="exp-filter-bar"></div>
+          <div id="hubPlaceSubCatBar" class="exp-filter-bar" style="display:none;"></div>
           <div id="hubPlaceStatusBar" class="exp-filter-bar"></div>
         </div>
 
@@ -119,13 +121,26 @@
                 <input id="hpCity" class="jr-input" type="text" placeholder="城市（例：廣島、東京）" />
               </div>
               <div class="form-row-2">
-                <select id="hpCat" class="jr-select">
-                  <option value="餐飲">🍽️ 餐飲</option>
-                  <option value="咖啡甜點">☕ 咖啡甜點</option>
-                  <option value="景點">📍 景點</option>
-                  <option value="購物">🛍️ 購物</option>
-                  <option value="住宿">🏨 住宿</option>
-                </select>
+                <div>
+                  <label class="jr-field-lbl">主分類</label>
+                  <select id="hpCat" class="jr-select">
+                    <option value="景點">📍 景點</option>
+                    <option value="餐飲">🍽️ 餐飲</option>
+                    <option value="咖啡甜點">☕ 咖啡甜點</option>
+                    <option value="購物">🛍️ 購物</option>
+                    <option value="住宿">🏨 住宿</option>
+                    <option value="交通">🚆 交通</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="jr-field-lbl">子分類</label>
+                  <select id="hpSubCat" class="jr-select"></select>
+                </div>
+              </div>
+              <div id="hpSubCustomWrap" style="display:none;margin-bottom:8px;">
+                <input id="hpSubCustom" class="jr-input" type="text" placeholder="輸入自訂子分類（例：二手古著、扭蛋、拉麵）" />
+              </div>
+              <div style="margin-bottom:8px;">
                 <select id="hpTrip" class="jr-select"></select>
               </div>
               <div class="form-row-2">
@@ -427,28 +442,31 @@
             <summary>➕ 新增本趟景點／餐廳（同步收入全站口袋庫）</summary>
             <div style="margin-top:10px;">
               <div class="form-row-2">
-                <select id="tpCat" class="jr-select">
-                  <option value="景點">📍 景點</option>
-                  <option value="餐飲">🍽️ 餐飲</option>
-                  <option value="咖啡甜點">☕ 咖啡甜點</option>
-                  <option value="購物">🛍️ 購物</option>
-                  <option value="住宿">🏨 住宿</option>
-                </select>
-                <select id="tpDay" class="jr-select"></select>
+                <div>
+                  <label class="jr-field-lbl">主分類</label>
+                  <select id="tpCat" class="jr-select">
+                    <option value="景點">📍 景點</option>
+                    <option value="餐飲">🍽️ 餐飲</option>
+                    <option value="咖啡甜點">☕ 咖啡甜點</option>
+                    <option value="購物">🛍️ 購物</option>
+                    <option value="住宿">🏨 住宿</option>
+                    <option value="交通">🚆 交通</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="jr-field-lbl">子分類</label>
+                  <select id="tpMeal" class="jr-select"></select>
+                </div>
+              </div>
+              <div id="tpSubCustomWrap" style="display:none;margin-bottom:8px;">
+                <input id="tpSubCustom" class="jr-input" type="text" placeholder="輸入自訂子分類（例：古著、玩具、拉麵、夜景）" />
               </div>
               <div class="form-row-2">
                 <input id="tpName" class="jr-input" type="text" placeholder="景點或餐廳名稱" />
                 <input id="tpCity" class="jr-input" type="text" placeholder="城市（例：廣島、倉敷）" />
               </div>
               <div class="form-row-2">
-                <select id="tpMeal" class="jr-select">
-                  <option value="不限">📍 景點／不限時段</option>
-                  <option value="早餐">🥐 早餐</option>
-                  <option value="午餐">🍜 午餐</option>
-                  <option value="下午茶">☕ 下午茶／咖啡</option>
-                  <option value="晚餐">🍻 晚餐</option>
-                  <option value="宵夜">🍢 宵夜</option>
-                </select>
+                <select id="tpDay" class="jr-select"></select>
                 <input id="tpTime" class="jr-input" type="text" placeholder="預定時間（選填 例：14:30）" />
               </div>
               <div class="form-row-2">
@@ -489,6 +507,7 @@
           </div>
           <div id="tpFilterBar" class="exp-filter-bar"></div>
           <div id="tpCatFilterBar" class="exp-filter-bar" style="padding-bottom:6px;"></div>
+          <div id="tpSubCatFilterBar" class="exp-filter-bar" style="display:none;padding-bottom:6px;"></div>
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
             <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
             <select id="tpSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
@@ -1192,7 +1211,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v10)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v11)</button>
       </div>
     </div>
   </div>
@@ -1258,9 +1277,9 @@
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=10"></script>
-  <script src="./hiroshima-seed.js?v=10"></script>
-  <script src="./db.js?v=10"></script>
-  <script src="./app.js?v=10"></script>
+  <script src="./supabase-config.js?v=11"></script>
+  <script src="./hiroshima-seed.js?v=11"></script>
+  <script src="./db.js?v=11"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

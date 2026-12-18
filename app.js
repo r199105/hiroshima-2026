@@ -7,12 +7,13 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v10";
+  const APP_VERSION = "v11";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
   const MEAL_ICONS = DEF.mealIcons;
   const PLACE_CAT_ICONS = DEF.placeCatIcons;
+  const PLACE_SUBCATS = DEF.placeSubcats || {};
   const BK_KIND_LABELS = DEF.bookingKindLabels;
   const EXP_CATS = ["餐飲", "交通", "購物", "門票", "住宿", "其他"];
   const EXP_PAYS = ["💳 信用卡", "💴 現金", "🐧 IC卡"];
@@ -27,12 +28,15 @@
   let hubTripFilter = "all";
   let hubPlaceQuery = "";
   let hubPlaceCity = "全部";
+  let hubPlaceCat = "全部";
+  let hubPlaceSubCat = "全部";
   let hubPlaceStatus = "全部";
   let hubPlaceSort = pref.hubPlaceSort || "time";
   let anYearFilter = "全部";
   let bkFilter = "全部";
   let tpFilter = "全部";
   let tpCatFilter = "全部";
+  let tpSubCatFilter = "全部";
   let tpSort = pref.tpSort || "time";
   let activeToolboxTab = "maps"; // "maps" | "links" | "docs" | "note"
   let tripMapInstance = null;
@@ -230,6 +234,58 @@
       return arr.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant") || byTime(a, b));
     }
     return arr.sort(byTime);
+  }
+
+  function getSubcatOptions(cat) {
+    const base = PLACE_SUBCATS[cat] || [{ value: "不限", label: "不限" }];
+    return base.concat([{ value: "__custom__", label: "✏️ 自訂子分類..." }]);
+  }
+
+  function fillSubcatSelect(cat, selEl, currentVal, customWrapEl, customInputEl) {
+    if (!selEl) return;
+    const opts = getSubcatOptions(cat);
+    selEl.innerHTML = opts.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+    const val = (currentVal || "").trim();
+    const match = opts.find(o => o.value !== "__custom__" && o.value === val);
+    if (match) {
+      selEl.value = match.value;
+      if (customWrapEl) customWrapEl.style.display = "none";
+      if (customInputEl) customInputEl.value = "";
+    } else if (val && val !== "不限") {
+      selEl.value = "__custom__";
+      if (customWrapEl) customWrapEl.style.display = "block";
+      if (customInputEl) customInputEl.value = val;
+    } else {
+      selEl.value = opts[0].value;
+      if (customWrapEl) customWrapEl.style.display = "none";
+      if (customInputEl) customInputEl.value = "";
+    }
+  }
+
+  function readSubcatValue(selEl, customInputEl) {
+    if (!selEl) return "不限";
+    if (selEl.value === "__custom__") {
+      const custom = customInputEl ? customInputEl.value.trim() : "";
+      return custom || "不限";
+    }
+    return selEl.value || "不限";
+  }
+
+  function subcatDisplayLabel(cat, subVal) {
+    const v = String(subVal || "").trim();
+    if (!v || v === "不限") return "";
+    const list = PLACE_SUBCATS[cat] || [];
+    const found = list.find(o => o.value === v);
+    if (found) return found.label;
+    if (MEAL_ICONS[v]) return `${MEAL_ICONS[v]} ${v}`;
+    return v;
+  }
+
+  function formatPlaceCategoryBadge(p) {
+    const cat = p.category || "景點";
+    const catIc = PLACE_CAT_ICONS[cat] || "📍";
+    const sub = subcatDisplayLabel(cat, p.meal);
+    return sub ? `${catIc} ${cat}・${sub}` : `${catIc} ${cat}`;
   }
 
   function getTripPlaces(tripId) {
@@ -950,6 +1006,7 @@
     editingLinkKey = null;
     tpFilter = "全部";
     tpCatFilter = "全部";
+    tpSubCatFilter = "全部";
     tripMapLayerFilter = "全部";
     stopMapPickMode();
     const days = getTripDays(tripId);
@@ -1439,6 +1496,37 @@
     cityBar.innerHTML = cities.map(c => `<button type="button" class="filter-pill ${hubPlaceCity === c ? "active" : ""}" data-hpc="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("");
     cityBar.querySelectorAll("[data-hpc]").forEach(b => b.addEventListener("click", () => { hubPlaceCity = b.dataset.hpc; renderHubPlaces(); }));
 
+    // Main Category & Dynamic Subcategory filter bars
+    const hubCatBar = document.getElementById("hubPlaceCatBar");
+    const hubSubBar = document.getElementById("hubPlaceSubCatBar");
+    if (hubCatBar) {
+      const catOpts = ["全部", ...Object.keys(PLACE_CAT_ICONS)];
+      hubCatBar.innerHTML = catOpts.map(c => `<button type="button" class="filter-pill ${hubPlaceCat === c ? "active" : ""}" data-hpcat="${escapeHtml(c)}">${c === "全部" ? "全部分類" : `${PLACE_CAT_ICONS[c] || "📍"} ${c}`}</button>`).join("");
+      hubCatBar.querySelectorAll("[data-hpcat]").forEach(b => b.addEventListener("click", () => {
+        hubPlaceCat = b.dataset.hpcat;
+        hubPlaceSubCat = "全部";
+        renderHubPlaces();
+      }));
+    }
+    if (hubSubBar) {
+      if (hubPlaceCat === "全部") {
+        hubSubBar.style.display = "none";
+        hubSubBar.innerHTML = "";
+      } else {
+        const catPlaces = places.filter(p => p.category === hubPlaceCat);
+        const usedSubs = Array.from(new Set(catPlaces.map(p => (p.meal || "").trim()).filter(v => v && v !== "不限")));
+        const presetSubs = (PLACE_SUBCATS[hubPlaceCat] || []).map(o => o.value).filter(v => v !== "不限");
+        const subOpts = ["全部", ...Array.from(new Set([...usedSubs, ...presetSubs]))];
+        if (!subOpts.includes(hubPlaceSubCat)) hubPlaceSubCat = "全部";
+        hubSubBar.style.display = "flex";
+        hubSubBar.innerHTML = subOpts.map(s => `<button type="button" class="filter-pill ${hubPlaceSubCat === s ? "active" : ""}" data-hpsub="${escapeHtml(s)}">${s === "全部" ? "全部子分類" : escapeHtml(subcatDisplayLabel(hubPlaceCat, s))}</button>`).join("");
+        hubSubBar.querySelectorAll("[data-hpsub]").forEach(b => b.addEventListener("click", () => {
+          hubPlaceSubCat = b.dataset.hpsub;
+          renderHubPlaces();
+        }));
+      }
+    }
+
     // Status filter bar
     const stBar = document.getElementById("hubPlaceStatusBar");
     stBar.innerHTML = ["全部", ...PLACE_STATUSES].map(s => `<button type="button" class="filter-pill ${hubPlaceStatus === s ? "active" : ""}" data-hps="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("");
@@ -1446,9 +1534,11 @@
 
     const filtered = sortPlacesList(places.filter(p => {
       if (hubPlaceCity !== "全部" && (p.city || "").trim() !== hubPlaceCity) return false;
+      if (hubPlaceCat !== "全部" && p.category !== hubPlaceCat) return false;
+      if (hubPlaceCat !== "全部" && hubPlaceSubCat !== "全部" && (p.meal || "").trim() !== hubPlaceSubCat) return false;
       if (hubPlaceStatus !== "全部" && p.visit_status !== hubPlaceStatus) return false;
       if (hubPlaceQuery) {
-        const hay = `${p.name} ${p.city} ${p.note} ${p.category} ${tripNameById[p.trip_id] || ""}`.toLowerCase();
+        const hay = `${p.name} ${p.city} ${p.note} ${p.category} ${p.meal || ""} ${tripNameById[p.trip_id] || ""}`.toLowerCase();
         if (!hay.includes(hubPlaceQuery)) return false;
       }
       return true;
@@ -1464,6 +1554,18 @@
 
     listEl.innerHTML = filtered.map(p => renderPlaceCardHtml(p, true, editingHubPlaceId === p.id, tripNameById)).join("");
     bindPlaceCardEvents(listEl, true);
+  }
+
+  const hpCatEl = document.getElementById("hpCat");
+  const hpSubEl = document.getElementById("hpSubCat");
+  const hpSubWrap = document.getElementById("hpSubCustomWrap");
+  const hpSubCustom = document.getElementById("hpSubCustom");
+  if (hpCatEl && hpSubEl) {
+    fillSubcatSelect(hpCatEl.value, hpSubEl, "", hpSubWrap, hpSubCustom);
+    hpCatEl.addEventListener("change", () => fillSubcatSelect(hpCatEl.value, hpSubEl, "", hpSubWrap, hpSubCustom));
+    hpSubEl.addEventListener("change", () => {
+      if (hpSubWrap) hpSubWrap.style.display = hpSubEl.value === "__custom__" ? "block" : "none";
+    });
   }
 
   document.getElementById("hpAddBtn").addEventListener("click", async () => {
@@ -1486,7 +1588,7 @@
       day_date: null,
       city: document.getElementById("hpCity").value.trim(),
       category: document.getElementById("hpCat").value,
-      meal: "不限",
+      meal: readSubcatValue(hpSubEl, hpSubCustom),
       name,
       visit_status: document.getElementById("hpStatus").value,
       rating: Number(document.getElementById("hpRating").value) || 0,
@@ -1500,6 +1602,7 @@
       document.getElementById("hpName").value = "";
       document.getElementById("hpUrl").value = "";
       document.getElementById("hpNote").value = "";
+      if (hpSubCustom) hpSubCustom.value = "";
       fileInput.value = "";
       renderHubTrips();
       renderHubPlaces();
@@ -1514,20 +1617,33 @@
     const href = (p.url && p.url.trim()) ? p.url.trim() : mapUrl(`${p.name} ${p.city || "日本"}`);
 
     if (isEditing) {
+      const curCat = PLACE_CAT_ICONS[p.category] ? p.category : "景點";
+      const subOpts = getSubcatOptions(curCat);
+      const curSubVal = (p.meal || "").trim();
+      const isCustomSub = !!(curSubVal && curSubVal !== "不限" && !subOpts.some(o => o.value !== "__custom__" && o.value === curSubVal));
       return `
         <div class="rest-card">
-          <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯地點／餐廳</div>
+          <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯景點／餐廳</div>
           <div class="form-row-2">
             <input id="epName" class="jr-input" type="text" value="${escapeHtml(p.name)}" placeholder="名稱" />
             <input id="epCity" class="jr-input" type="text" value="${escapeHtml(p.city || "")}" placeholder="城市" />
           </div>
           <div class="form-row-2">
-            <select id="epCat" class="jr-select">
-              ${Object.keys(PLACE_CAT_ICONS).map(c => `<option value="${c}" ${p.category === c ? "selected" : ""}>${PLACE_CAT_ICONS[c]} ${c}</option>`).join("")}
-            </select>
-            <select id="epMeal" class="jr-select">
-              ${Object.keys(MEAL_ICONS).map(m => `<option value="${m}" ${p.meal === m ? "selected" : ""}>${MEAL_ICONS[m]} ${m}</option>`).join("")}
-            </select>
+            <div>
+              <label class="jr-field-lbl">主分類</label>
+              <select id="epCat" class="jr-select">
+                ${Object.keys(PLACE_CAT_ICONS).map(c => `<option value="${c}" ${curCat === c ? "selected" : ""}>${PLACE_CAT_ICONS[c]} ${c}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="jr-field-lbl">子分類</label>
+              <select id="epMeal" class="jr-select">
+                ${subOpts.map(o => `<option value="${escapeHtml(o.value)}" ${(isCustomSub ? o.value === "__custom__" : (curSubVal ? o.value === curSubVal : o.value === "不限")) ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div id="epSubCustomWrap" style="display:${isCustomSub ? "block" : "none"};margin-bottom:8px;">
+            <input id="epSubCustom" class="jr-input" type="text" value="${escapeHtml(isCustomSub ? curSubVal : "")}" placeholder="輸入自訂子分類（例：古著、玩具、拉麵）" />
           </div>
           <div class="form-row-2">
             <select id="epStatus" class="jr-select">
@@ -1584,7 +1700,7 @@
               ${p.city ? `<span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.city)}</span>` : ""}
               ${!isHub && p.day_date ? `<span class="badge badge-teal" style="font-size:10.5px;padding:1px 7px;">${fmtShortDate(p.day_date)}</span>` : ""}
               ${isHub && p.trip_id && tripNameById[p.trip_id] ? `<span class="badge badge-purple" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(tripNameById[p.trip_id])}</span>` : ""}
-              <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${PLACE_CAT_ICONS[p.category] || MEAL_ICONS[p.meal] || "📍"} ${escapeHtml(p.meal && p.meal !== "不限" ? p.meal : p.category)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}</span>
+              <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(formatPlaceCategoryBadge(p))}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}</span>
               <span class="badge ${statusCls}" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.visit_status)}</span>
             </div>
             <div class="cc-title" style="margin-top:3px;">${escapeHtml(p.name)} ${starsHtml(p.rating)}</div>
@@ -1674,6 +1790,16 @@
         else { editingPlaceId = null; renderTripPlaces(); }
       });
     });
+    const epCatEl = listEl.querySelector("#epCat");
+    const epMealEl = listEl.querySelector("#epMeal");
+    const epSubWrap = listEl.querySelector("#epSubCustomWrap");
+    const epSubCustom = listEl.querySelector("#epSubCustom");
+    if (epCatEl && epMealEl) {
+      epCatEl.addEventListener("change", () => fillSubcatSelect(epCatEl.value, epMealEl, "", epSubWrap, epSubCustom));
+      epMealEl.addEventListener("change", () => {
+        if (epSubWrap) epSubWrap.style.display = epMealEl.value === "__custom__" ? "block" : "none";
+      });
+    }
     listEl.querySelectorAll("[data-place-save]").forEach(btn => {
       btn.addEventListener("click", async () => {
         const p = (DB.store.places || []).find(x => x.id === btn.dataset.placeSave);
@@ -1694,7 +1820,7 @@
           name,
           city: document.getElementById("epCity").value.trim(),
           category: document.getElementById("epCat").value,
-          meal: document.getElementById("epMeal").value,
+          meal: readSubcatValue(document.getElementById("epMeal"), document.getElementById("epSubCustom")),
           visit_status: document.getElementById("epStatus").value,
           rating: Number(document.getElementById("epRating").value) || 0,
           url,
@@ -2913,6 +3039,7 @@
     if (cat === "餐飲") return { emoji: "🍽️", cls: "pin-food" };
     if (cat === "咖啡甜點") return { emoji: "☕", cls: "pin-cafe" };
     if (cat === "購物") return { emoji: "🛍️", cls: "pin-shop" };
+    if (cat === "交通") return { emoji: "🚆", cls: "pin-day" };
     return { emoji: "📍", cls: "pin-spot" };
   }
 
@@ -3075,7 +3202,8 @@
       { key: "景點", label: "📍 景點" },
       { key: "餐飲", label: "🍽️ 餐飲" },
       { key: "咖啡甜點", label: "☕ 咖啡" },
-      { key: "購物", label: "🛍️ 購物" }
+      { key: "購物", label: "🛍️ 購物" },
+      { key: "交通", label: "🚆 交通" }
     ];
     const lBar = document.getElementById("tripMapLayerBar");
     if (lBar) {
@@ -3139,7 +3267,7 @@
       const st = placePinStyle(p.category);
       const href = (p.url && p.url.trim()) ? p.url.trim() : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
       const mk = window.L.marker([lat, lng], { icon: makeMapPinIcon(st.emoji, st.cls) })
-        .bindPopup(`<div class="map-popup-title">${st.emoji} ${escapeHtml(p.name)}</div><div class="map-popup-meta">${p.day_date ? fmtShortDate(p.day_date) + "・" : ""}${escapeHtml(p.category)}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}・${escapeHtml(p.visit_status || "")}${p.note ? "<br/>" + escapeHtml(p.note) : ""}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
+        .bindPopup(`<div class="map-popup-title">${st.emoji} ${escapeHtml(p.name)}</div><div class="map-popup-meta">${p.day_date ? fmtShortDate(p.day_date) + "・" : ""}${escapeHtml(formatPlaceCategoryBadge(p))}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}・${escapeHtml(p.visit_status || "")}${p.note ? "<br/>" + escapeHtml(p.note) : ""}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
       mk.addTo(tripMapMarkersLayer);
       tripMapMarkerByKey.set(`place::${p.id}`, mk);
       boundsPts.push([lat, lng]);
@@ -3220,6 +3348,18 @@
     showToast(okCount > 0 ? `已自動標記 ${okCount} 個圖標到地圖 ✓` : "未找到自動座標，可點卡片上「🎯 手動點地圖定位」");
   });
 
+  const tpCatEl = document.getElementById("tpCat");
+  const tpMealEl = document.getElementById("tpMeal");
+  const tpSubWrap = document.getElementById("tpSubCustomWrap");
+  const tpSubCustom = document.getElementById("tpSubCustom");
+  if (tpCatEl && tpMealEl) {
+    fillSubcatSelect(tpCatEl.value, tpMealEl, "", tpSubWrap, tpSubCustom);
+    tpCatEl.addEventListener("change", () => fillSubcatSelect(tpCatEl.value, tpMealEl, "", tpSubWrap, tpSubCustom));
+    tpMealEl.addEventListener("change", () => {
+      if (tpSubWrap) tpSubWrap.style.display = tpMealEl.value === "__custom__" ? "block" : "none";
+    });
+  }
+
   document.getElementById("tpSort").addEventListener("change", (e) => {
     tpSort = e.target.value || "time";
     pref.tpSort = tpSort;
@@ -3248,17 +3388,41 @@
 
     const catBar = document.getElementById("tpCatFilterBar");
     if (catBar) {
-      const catOpts = ["全部", "景點", "餐飲", "咖啡甜點", "購物", "住宿"];
-      catBar.innerHTML = catOpts.map(c => `<button type="button" class="filter-pill ${tpCatFilter === c ? "active" : ""}" data-tpcf="${c}">${c === "全部" ? "全部類型" : `${PLACE_CAT_ICONS[c] || "📍"} ${c}`}</button>`).join("");
+      const catOpts = ["全部", ...Object.keys(PLACE_CAT_ICONS)];
+      catBar.innerHTML = catOpts.map(c => `<button type="button" class="filter-pill ${tpCatFilter === c ? "active" : ""}" data-tpcf="${c}">${c === "全部" ? "全部分類" : `${PLACE_CAT_ICONS[c] || "📍"} ${c}`}</button>`).join("");
       catBar.querySelectorAll("[data-tpcf]").forEach(b => b.addEventListener("click", () => {
         tpCatFilter = b.dataset.tpcf;
+        tpSubCatFilter = "全部";
         renderTripPlaces();
       }));
     }
 
     const dayMatched = tpFilter === "全部" ? all : tpFilter === "備用" ? all.filter(p => !p.day_date) : all.filter(p => p.day_date === tpFilter);
     const catMatched = tpCatFilter === "全部" ? dayMatched : dayMatched.filter(p => p.category === tpCatFilter);
-    const filtered = sortPlacesList(catMatched, tpSort);
+
+    const subBar = document.getElementById("tpSubCatFilterBar");
+    if (subBar) {
+      if (tpCatFilter === "全部") {
+        subBar.style.display = "none";
+        subBar.innerHTML = "";
+      } else {
+        const usedSubs = Array.from(new Set(catMatched.map(p => (p.meal || "").trim()).filter(v => v && v !== "不限")));
+        const presetSubs = (PLACE_SUBCATS[tpCatFilter] || []).map(o => o.value).filter(v => v !== "不限");
+        const subOpts = ["全部", ...Array.from(new Set([...usedSubs, ...presetSubs]))];
+        if (!subOpts.includes(tpSubCatFilter)) tpSubCatFilter = "全部";
+        subBar.style.display = "flex";
+        subBar.innerHTML = subOpts.map(s => `<button type="button" class="filter-pill ${tpSubCatFilter === s ? "active" : ""}" data-tpsub="${escapeHtml(s)}">${s === "全部" ? "全部子分類" : escapeHtml(subcatDisplayLabel(tpCatFilter, s))}</button>`).join("");
+        subBar.querySelectorAll("[data-tpsub]").forEach(b => b.addEventListener("click", () => {
+          tpSubCatFilter = b.dataset.tpsub;
+          renderTripPlaces();
+        }));
+      }
+    }
+
+    const subMatched = (tpCatFilter === "全部" || tpSubCatFilter === "全部")
+      ? catMatched
+      : catMatched.filter(p => (p.meal || "").trim() === tpSubCatFilter);
+    const filtered = sortPlacesList(subMatched, tpSort);
     const tpSortSel = document.getElementById("tpSort");
     if (tpSortSel && tpSortSel.value !== tpSort) tpSortSel.value = tpSort;
     syncToggleAllBtn("tpToggleAllBtn", filtered.map(p => `pl::${p.id}`), true, renderTripPlaces);
@@ -3297,7 +3461,7 @@
       day_date: document.getElementById("tpDay").value || null,
       city: cityVal,
       category: (document.getElementById("tpCat") && document.getElementById("tpCat").value) || "景點",
-      meal: document.getElementById("tpMeal").value,
+      meal: readSubcatValue(tpMealEl, tpSubCustom),
       name,
       visit_status: document.getElementById("tpStatus").value,
       rating: 0,
@@ -3311,6 +3475,7 @@
     try {
       await DB.upsertPlace(pObj);
       ["tpName", "tpTime", "tpUrl", "tpNote"].forEach(id => { document.getElementById(id).value = ""; });
+      if (tpSubCustom) tpSubCustom.value = "";
       fEl.value = "";
       const tpDet = document.getElementById("tpAddDetails");
       if (tpDet) tpDet.open = false;

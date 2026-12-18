@@ -21,11 +21,66 @@ window.TRAVEL_DEFAULTS = {
     "不限": "📍"
   },
   placeCatIcons: {
+    "景點": "📍",
     "餐飲": "🍽️",
     "咖啡甜點": "☕",
-    "景點": "📍",
     "購物": "🛍️",
-    "住宿": "🏨"
+    "住宿": "🏨",
+    "交通": "🚆"
+  },
+  placeSubcats: {
+    "景點": [
+      { value: "文化古蹟", label: "🏛️ 文化古蹟" },
+      { value: "自然風景", label: "🌿 自然風景" },
+      { value: "打卡地標", label: "📸 打卡地標" },
+      { value: "博物館／美術館", label: "🎨 博物館／美術館" },
+      { value: "樂園／體驗", label: "🎢 樂園／體驗" },
+      { value: "溫泉", label: "♨️ 溫泉" },
+      { value: "夜景", label: "🌃 夜景" },
+      { value: "不限", label: "📍 一般景點／不限" }
+    ],
+    "餐飲": [
+      { value: "早餐", label: "🥐 早餐" },
+      { value: "午餐", label: "🍜 午餐" },
+      { value: "下午茶", label: "☕ 下午茶" },
+      { value: "晚餐", label: "🍻 晚餐" },
+      { value: "宵夜", label: "🍢 宵夜" },
+      { value: "小吃／夜市", label: "🍡 小吃／夜市" },
+      { value: "不限", label: "🍽️ 不限時段" }
+    ],
+    "咖啡甜點": [
+      { value: "下午茶", label: "☕ 咖啡廳／下午茶" },
+      { value: "甜點／伴手禮", label: "🍰 甜點／蛋糕" },
+      { value: "冰品／飲料", label: "🍧 冰品／飲料" },
+      { value: "麵包烘焙", label: "🥖 麵包烘焙" },
+      { value: "不限", label: "☕ 不限" }
+    ],
+    "購物": [
+      { value: "衣服／服飾", label: "👕 衣服／服飾" },
+      { value: "玩具／公仔", label: "🧸 玩具／公仔" },
+      { value: "藥妝", label: "💊 藥妝" },
+      { value: "電器／3C", label: "⚡ 電器／3C" },
+      { value: "百貨／Outlet", label: "🛍️ 百貨／Outlet" },
+      { value: "伴手禮", label: "🎁 伴手禮" },
+      { value: "超市／雜貨", label: "🛒 超市／雜貨" },
+      { value: "運動／戶外", label: "👟 運動／戶外" },
+      { value: "書店／文具", label: "📚 書店／文具" },
+      { value: "不限", label: "🛍️ 一般購物／不限" }
+    ],
+    "住宿": [
+      { value: "飯店", label: "🏨 飯店" },
+      { value: "溫泉旅館", label: "♨️ 溫泉旅館" },
+      { value: "民宿／青旅", label: "🏡 民宿／青旅" },
+      { value: "寄放行李", label: "🧳 寄放行李" },
+      { value: "不限", label: "🏨 不限" }
+    ],
+    "交通": [
+      { value: "車站／轉乘", label: "🚉 車站／轉乘" },
+      { value: "巴士站", label: "🚌 巴士站" },
+      { value: "碼頭／渡輪", label: "⛴️ 碼頭／渡輪" },
+      { value: "機場", label: "✈️ 機場" },
+      { value: "不限", label: "🚆 不限" }
+    ]
   },
   bookingKindLabels: {
     "shinkansen": "🚄 新幹線",
