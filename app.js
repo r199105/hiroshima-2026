@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v11";
+  const APP_VERSION = "v12";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -43,9 +43,17 @@
   let tripMapMarkersLayer = null;
   let tripMapRouteLayer = null;
   let tripMapMarkerByKey = new Map();
+  let tripMapEngine = "leaflet"; // "gmaps" | "leaflet"
+  let gmapInstance = null;
+  let gmapMarkers = [];
+  let gmapPolyline = null;
+  let gmapInfoWindow = null;
+  let gmapLoadPromise = null;
+  let gmapAuthFailed = false;
   let tripMapLayerFilter = "全部";
   let tripMapShowRoute = true;
   let mapPickTarget = null; // { type: "place", id, name } | { type: "hotel", tripId, name }
+  let mapPinModalTarget = null; // { type: "place" | "hotel", id, tripId, name, city, url }
   let swRegRef = null;
   let dismissedUpdateVer = "";
   let lastUpdateCheckAt = 0;
@@ -776,6 +784,8 @@
   document.getElementById("authBtn").addEventListener("click", () => {
     document.getElementById("sbUrlInput").value = DB.cfg.url || "";
     document.getElementById("sbKeyInput").value = DB.cfg.anonKey || "";
+    const gmInp = document.getElementById("gmapsKeyInput");
+    if (gmInp) gmInp.value = DB.cfg.googleMapsApiKey || "";
     updateAuthUi();
     authModal.classList.add("open");
   });
@@ -785,18 +795,35 @@
   document.getElementById("sbSaveCfgBtn").addEventListener("click", async () => {
     const url = document.getElementById("sbUrlInput").value.trim();
     const key = document.getElementById("sbKeyInput").value.trim();
+    const gmKey = (document.getElementById("gmapsKeyInput") && document.getElementById("gmapsKeyInput").value.trim()) || "";
     if (!url.startsWith("https://") || !key) { showToast("請輸入正確的 Supabase Project URL 與 Anon Key"); return; }
-    DB.connect(url, key);
+    DB.connect(url, key, gmKey);
     await DB.initAuth(onAuthChanged);
     updateAuthUi();
     showToast("已儲存 Supabase 連線設定 ✓");
   });
 
+  document.getElementById("saveGmapsKeyBtn").addEventListener("click", async () => {
+    const gmKey = (document.getElementById("gmapsKeyInput") && document.getElementById("gmapsKeyInput").value.trim()) || "";
+    DB.saveGoogleMapsKey(gmKey);
+    gmapAuthFailed = false;
+    resetMapCanvasEngine();
+    if (gmKey) {
+      showToast("已儲存 Google Maps API Key，正在切換至 Google 地圖引擎...");
+      await initPreferredMapEngine();
+      if (pref.tripTab === "places") renderTripMap(true);
+    } else {
+      showToast("已清除 API Key，切換回免費區域鎖定地圖模式");
+      if (pref.tripTab === "places") renderTripMap(true);
+    }
+  });
+
   document.getElementById("sbShareCfgBtn").addEventListener("click", () => {
     const url = document.getElementById("sbUrlInput").value.trim() || DB.cfg.url;
     const key = document.getElementById("sbKeyInput").value.trim() || DB.cfg.anonKey;
+    const googleMapsApiKey = (document.getElementById("gmapsKeyInput") && document.getElementById("gmapsKeyInput").value.trim()) || DB.cfg.googleMapsApiKey || "";
     if (!url || !key) { showToast("請先填寫 Project URL 與 Anon Key"); return; }
-    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify({ url, anonKey: key }))));
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify({ url, anonKey: key, googleMapsApiKey }))));
     const link = `${window.location.origin}${window.location.pathname}#sb=${encodeURIComponent(b64)}`;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link).then(() => showToast("已複製專案連線設定連結 ✓"));
@@ -1772,7 +1799,7 @@
     listEl.querySelectorAll("[data-place-pick-map]").forEach(btn => {
       btn.addEventListener("click", () => {
         const p = (DB.store.places || []).find(x => x.id === btn.dataset.placePickMap);
-        if (p) startMapPickMode({ type: "place", id: p.id, name: p.name });
+        if (p) openMapPinModal({ type: "place", id: p.id, name: p.name, city: p.city || "", url: p.url || "" });
       });
     });
     listEl.querySelectorAll("[data-zoom-img]").forEach(img => {
@@ -2993,9 +3020,53 @@
     } catch (err) { showToast("新增失敗：" + err.message); }
   });
 
-  // ---- Trip View 3: Trip Map Layer & Spots / Restaurants ----
-  function extractCoordsFromUrl(rawUrl) {
-    const s = String(rawUrl || "");
+  // ---- Trip View 3: Dual-Engine Trip Map Layer (Google Maps JS API + Trip-Bounded OSM Fallback) ----
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = (v) => (v * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function getTripGeoRegion(tripId) {
+    const trip = (DB.store.trips || []).find(t => t.id === tripId);
+    const pts = [];
+    if (trip && trip.hotel_lat != null && trip.hotel_lng != null && !isNaN(Number(trip.hotel_lat)) && !isNaN(Number(trip.hotel_lng))) {
+      pts.push({ lat: Number(trip.hotel_lat), lng: Number(trip.hotel_lng) });
+    }
+    getTripDays(tripId).forEach(d => {
+      if (d.loc_lat != null && d.loc_lon != null && !isNaN(Number(d.loc_lat)) && !isNaN(Number(d.loc_lon))) {
+        pts.push({ lat: Number(d.loc_lat), lng: Number(d.loc_lon) });
+      }
+    });
+    if (!pts.length) return null;
+    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity, sumLat = 0, sumLng = 0;
+    pts.forEach(pt => {
+      if (pt.lat < minLat) minLat = pt.lat;
+      if (pt.lat > maxLat) maxLat = pt.lat;
+      if (pt.lng < minLng) minLng = pt.lng;
+      if (pt.lng > maxLng) maxLng = pt.lng;
+      sumLat += pt.lat;
+      sumLng += pt.lng;
+    });
+    const centerLat = sumLat / pts.length;
+    const centerLng = sumLng / pts.length;
+    const spanKm = haversineKm(minLat, minLng, maxLat, maxLng);
+    const pad = 0.55; // ~60km buffer around trip stops
+    return {
+      centerLat,
+      centerLng,
+      minLat: minLat - pad,
+      maxLat: maxLat + pad,
+      minLng: minLng - pad,
+      maxLng: maxLng + pad,
+      maxKm: Math.max(150, Math.round(spanKm / 2 + 95))
+    };
+  }
+
+  function extractCoordsFromUrl(rawText) {
+    const s = String(rawText || "").trim();
     if (!s) return null;
     // Pattern 1: Google Maps !3dLAT!4dLNG
     let m = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
@@ -3006,20 +3077,150 @@
     // Pattern 3: q=LAT,LNG or ll=LAT,LNG
     m = s.match(/[?&](?:q|ll|center)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
     if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+    // Pattern 4: Plain coordinate pair e.g. "34.3941, 132.4563" (copied directly from Google Maps app!)
+    m = s.match(/^\s*(-?\d{1,2}\.\d+)\s*[,，\s]\s*(-?\d{1,3}\.\d+)\s*$/);
+    if (m) {
+      const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+      if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) return { lat, lng };
+    }
     return null;
   }
 
+  function canUseGoogleMaps() {
+    return !!(DB.cfg.googleMapsApiKey && !gmapAuthFailed && window.google && window.google.maps);
+  }
+
+  function loadGoogleMapsSdk(apiKey) {
+    if (!apiKey || gmapAuthFailed) return Promise.resolve(false);
+    if (window.google && window.google.maps) return Promise.resolve(true);
+    if (gmapLoadPromise) return gmapLoadPromise;
+    window.gm_authFailure = () => {
+      gmapAuthFailed = true;
+      resetMapCanvasEngine();
+      showToast("Google Maps API Key 無效或未啟用 Maps JS / Places API，已切換回區域鎖定免費地圖");
+      if (pref.tripTab === "places") renderTripMap(true);
+    };
+    gmapLoadPromise = new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=zh-TW`;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve(!!(window.google && window.google.maps && !gmapAuthFailed));
+      script.onerror = () => { gmapAuthFailed = true; resolve(false); };
+      document.head.appendChild(script);
+    });
+    return gmapLoadPromise;
+  }
+
+  async function initPreferredMapEngine() {
+    if (DB.cfg.googleMapsApiKey && !gmapAuthFailed) {
+      const ok = await loadGoogleMapsSdk(DB.cfg.googleMapsApiKey);
+      tripMapEngine = ok ? "gmaps" : "leaflet";
+    } else {
+      tripMapEngine = "leaflet";
+    }
+    return tripMapEngine;
+  }
+
+  function resetMapCanvasEngine() {
+    if (tripMapInstance) {
+      try { tripMapInstance.remove(); } catch (_) {}
+      tripMapInstance = null;
+      tripMapMarkersLayer = null;
+      tripMapRouteLayer = null;
+    }
+    if (gmapInstance) {
+      gmapMarkers.forEach(m => m.setMap(null));
+      gmapMarkers = [];
+      if (gmapPolyline) { gmapPolyline.setMap(null); gmapPolyline = null; }
+      gmapInstance = null;
+      gmapInfoWindow = null;
+    }
+    tripMapMarkerByKey.clear();
+    const el = document.getElementById("tripMapCanvas");
+    if (el) el.innerHTML = "";
+  }
+
+  function googlePlacesSearch(query, region) {
+    return new Promise((resolve) => {
+      if (!canUseGoogleMaps() || !window.google.maps.places) { resolve([]); return; }
+      const svcHost = gmapInstance || document.createElement("div");
+      const svc = new window.google.maps.places.PlacesService(svcHost);
+      const req = { query };
+      if (region) {
+        req.bounds = new window.google.maps.LatLngBounds(
+          new window.google.maps.LatLng(region.minLat, region.minLng),
+          new window.google.maps.LatLng(region.maxLat, region.maxLng)
+        );
+      }
+      svc.textSearch(req, (results, status) => {
+        if (status !== window.google.maps.places.PlacesServiceStatus.OK || !Array.isArray(results)) {
+          resolve([]);
+          return;
+        }
+        const mapped = results.slice(0, 6).map(r => {
+          const lat = r.geometry && r.geometry.location ? r.geometry.location.lat() : null;
+          const lng = r.geometry && r.geometry.location ? r.geometry.location.lng() : null;
+          if (lat == null || lng == null) return null;
+          const distKm = region ? haversineKm(region.centerLat, region.centerLng, lat, lng) : null;
+          return { name: r.name || query, address: r.formatted_address || "", lat, lng, distKm, source: "Google Maps" };
+        }).filter(Boolean);
+        // Filter out cross-region drift when trip region is known
+        const inRegion = region ? mapped.filter(c => c.distKm <= region.maxKm) : mapped;
+        resolve(inRegion);
+      });
+    });
+  }
+
+  async function nominatimBoundedSearch(query, region) {
+    const q = String(query || "").trim();
+    if (!q) return [];
+    const params = new URLSearchParams({
+      format: "json",
+      limit: "6",
+      "accept-language": "zh-TW,ja,en",
+      q
+    });
+    if (region) {
+      params.set("viewbox", `${region.minLng},${region.maxLat},${region.maxLng},${region.minLat}`);
+      params.set("bounded", "1"); // Strictly stay inside trip region — never drift to Tokyo!
+    }
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
+      if (!res.ok) return [];
+      const arr = await res.json();
+      if (!Array.isArray(arr)) return [];
+      return arr.map(r => {
+        const lat = parseFloat(r.lat), lng = parseFloat(r.lon);
+        const distKm = region ? haversineKm(region.centerLat, region.centerLng, lat, lng) : null;
+        return {
+          name: r.name || String(r.display_name || "").split(",")[0] || q,
+          address: r.display_name || "",
+          lat,
+          lng,
+          distKm,
+          source: "OSM"
+        };
+      }).filter(c => !isNaN(c.lat) && !isNaN(c.lng) && (!region || c.distKm <= region.maxKm));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function searchLocationCandidates(query, region) {
+    if (canUseGoogleMaps()) {
+      const gHits = await googlePlacesSearch(query, region);
+      if (gHits.length) return gHits;
+    }
+    return await nominatimBoundedSearch(query, region);
+  }
+
   async function geocodeLocation(query, fallbackQuery) {
+    const region = getTripGeoRegion(activeTripId);
     const tries = [query, fallbackQuery].map(x => String(x || "").trim()).filter((v, i, a) => v && a.indexOf(v) === i);
     for (const q of tries) {
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=zh-TW,ja,en&q=${encodeURIComponent(q)}`);
-        if (!res.ok) continue;
-        const arr = await res.json();
-        if (Array.isArray(arr) && arr.length && arr[0].lat && arr[0].lon) {
-          return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
-        }
-      } catch (e) {}
+      const hits = await searchLocationCandidates(q, region);
+      if (hits.length) return { lat: hits[0].lat, lng: hits[0].lng, candidate: hits[0], totalHits: hits.length };
     }
     return null;
   }
@@ -3034,21 +3235,53 @@
     });
   }
 
-  function placePinStyle(cat) {
-    if (cat === "住宿") return { emoji: "🏨", cls: "pin-hotel" };
-    if (cat === "餐飲") return { emoji: "🍽️", cls: "pin-food" };
-    if (cat === "咖啡甜點") return { emoji: "☕", cls: "pin-cafe" };
-    if (cat === "購物") return { emoji: "🛍️", cls: "pin-shop" };
-    if (cat === "交通") return { emoji: "🚆", cls: "pin-day" };
-    return { emoji: "📍", cls: "pin-spot" };
+  function makeGooglePinIcon(emoji, hexColor) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="38" height="46" viewBox="0 0 38 46"><path d="M19 2C9.6 2 2 9.6 2 19c0 12.2 17 25 17 25s17-12.8 17-25C36 9.6 28.4 2 19 2z" fill="${hexColor}" stroke="#FFFFFF" stroke-width="2.5"/><text x="19" y="24" text-anchor="middle" font-size="16" font-family="sans-serif" fill="#FFFFFF">${emoji}</text></svg>`;
+    return {
+      url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+      scaledSize: new window.google.maps.Size(34, 42),
+      anchor: new window.google.maps.Point(17, 42)
+    };
   }
 
-  function ensureTripMap() {
+  function placePinStyle(cat) {
+    if (cat === "住宿") return { emoji: "🏨", cls: "pin-hotel", hex: "#C83E2B" };
+    if (cat === "餐飲") return { emoji: "🍽️", cls: "pin-food", hex: "#D97706" };
+    if (cat === "咖啡甜點") return { emoji: "☕", cls: "pin-cafe", hex: "#92400E" };
+    if (cat === "購物") return { emoji: "🛍️", cls: "pin-shop", hex: "#7C3AED" };
+    if (cat === "交通") return { emoji: "🚆", cls: "pin-day", hex: "#1B365D" };
+    return { emoji: "📍", cls: "pin-spot", hex: "#2563EB" };
+  }
+
+  async function applyPickedCoords(tgt, lat, lng) {
+    try {
+      if (tgt.type === "hotel") {
+        await DB.updateTrip(tgt.tripId, { hotel_lat: lat, hotel_lng: lng });
+        renderTripMap(true);
+        showToast("已將飯店標記於地圖 ✓");
+      } else if (tgt.type === "place") {
+        const p = (DB.store.places || []).find(x => x.id === tgt.id);
+        if (p) {
+          const updated = Object.assign({}, p, { lat, lng });
+          await DB.upsertPlace(updated);
+          renderTripPlaces();
+          renderTripMap(false);
+          focusMapOnPlace(updated);
+          showToast(`已將「${p.name}」標記於地圖 ✓`);
+        }
+      }
+    } catch (err) { showToast("儲存座標失敗：" + (err.message || err)); }
+  }
+
+  function ensureLeafletMap() {
     if (!window.L) return null;
     const el = document.getElementById("tripMapCanvas");
     if (!el) return null;
+    if (gmapInstance) resetMapCanvasEngine();
     if (!tripMapInstance) {
-      tripMapInstance = window.L.map(el, { zoomControl: true, attributionControl: true }).setView([34.395, 132.455], 11);
+      const region = getTripGeoRegion(activeTripId);
+      const center = region ? [region.centerLat, region.centerLng] : [34.395, 132.455];
+      tripMapInstance = window.L.map(el, { zoomControl: true, attributionControl: true }).setView(center, 11);
       window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "&copy; OpenStreetMap"
@@ -3061,25 +3294,38 @@
         const lng = Number(e.latlng.lng.toFixed(6));
         const tgt = mapPickTarget;
         stopMapPickMode();
-        try {
-          if (tgt.type === "hotel") {
-            await DB.updateTrip(tgt.tripId, { hotel_lat: lat, hotel_lng: lng });
-            renderTripMap();
-            showToast(`已將飯店標記於地圖 ✓`);
-          } else if (tgt.type === "place") {
-            const p = (DB.store.places || []).find(x => x.id === tgt.id);
-            if (p) {
-              await DB.upsertPlace(Object.assign({}, p, { lat, lng }));
-              renderTripPlaces();
-              renderTripMap();
-              focusMapOnPlace(Object.assign({}, p, { lat, lng }));
-              showToast(`已將「${p.name}」標記於地圖 ✓`);
-            }
-          }
-        } catch (err) { showToast("儲存座標失敗：" + (err.message || err)); }
+        await applyPickedCoords(tgt, lat, lng);
       });
     }
     return tripMapInstance;
+  }
+
+  function ensureGoogleMap() {
+    if (!canUseGoogleMaps()) return null;
+    const el = document.getElementById("tripMapCanvas");
+    if (!el) return null;
+    if (tripMapInstance) resetMapCanvasEngine();
+    if (!gmapInstance) {
+      const region = getTripGeoRegion(activeTripId);
+      const center = region ? { lat: region.centerLat, lng: region.centerLng } : { lat: 34.395, lng: 132.455 };
+      gmapInstance = new window.google.maps.Map(el, {
+        center,
+        zoom: 12,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false
+      });
+      gmapInfoWindow = new window.google.maps.InfoWindow();
+      gmapInstance.addListener("click", async (e) => {
+        if (!mapPickTarget || !e.latLng) return;
+        const lat = Number(e.latLng.lat().toFixed(6));
+        const lng = Number(e.latLng.lng().toFixed(6));
+        const tgt = mapPickTarget;
+        stopMapPickMode();
+        await applyPickedCoords(tgt, lat, lng);
+      });
+    }
+    return gmapInstance;
   }
 
   function startMapPickMode(target) {
@@ -3096,7 +3342,7 @@
       txt.textContent = `🎯 點擊地圖任一位置即可標記「${target.name || "地點"}」`;
       banner.style.display = "flex";
     }
-    setTimeout(() => { renderTripMap(); }, 80);
+    setTimeout(() => { renderTripMap(false); }, 80);
   }
 
   function stopMapPickMode() {
@@ -3105,55 +3351,136 @@
     if (banner) banner.style.display = "none";
   }
 
+  // ---- Smart Location Pin Modal (Bounded Search + Google Maps URL/Coords Paste) ----
+  const mapPinModal = document.getElementById("mapPinModal");
+  function closeMapPinModal() {
+    if (mapPinModal) mapPinModal.classList.remove("open");
+    mapPinModalTarget = null;
+  }
+  document.getElementById("mapPinCloseBtn").addEventListener("click", closeMapPinModal);
+  mapPinModal.addEventListener("click", e => { if (e.target === mapPinModal) closeMapPinModal(); });
+
+  function renderMapPinCandidates(candidates) {
+    const box = document.getElementById("mapPinResults");
+    if (!box) return;
+    if (!candidates.length) {
+      box.innerHTML = `<div class="small-muted" style="padding:6px 2px;">在本趟旅程區域內找不到相符地點。建議改搜日文店名（例：アニメイト 広島），或直接用下方「開 Google Maps 查位置」複製座標貼上！</div>`;
+      return;
+    }
+    box.innerHTML = candidates.map((c, i) => `
+      <div class="map-candidate-row" data-pick-cand="${i}">
+        <div style="min-width:0;flex:1;">
+          <div class="map-candidate-name">📍 ${escapeHtml(c.name)} ${c.distKm != null ? `<span class="badge badge-teal" style="font-size:10px;padding:1px 6px;">距中心 ${c.distKm.toFixed(1)} km</span>` : ""}</div>
+          <div class="map-candidate-addr">${escapeHtml(c.address)}</div>
+        </div>
+        <span class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);">選擇</span>
+      </div>
+    `).join("");
+    box.querySelectorAll("[data-pick-cand]").forEach(row => {
+      row.addEventListener("click", async () => {
+        const c = candidates[Number(row.dataset.pickCand)];
+        const tgt = mapPinModalTarget;
+        if (!c || !tgt) return;
+        closeMapPinModal();
+        await applyPickedCoords(tgt, c.lat, c.lng);
+      });
+    });
+  }
+
+  async function runMapPinModalSearch() {
+    const q = document.getElementById("mapPinQueryInput").value.trim();
+    if (!q) { showToast("請輸入搜尋關鍵字"); return; }
+    const box = document.getElementById("mapPinResults");
+    if (box) box.innerHTML = `<div class="small-muted" style="padding:6px 2px;">正在本趟旅程範圍內搜尋「${escapeHtml(q)}」...</div>`;
+    const region = getTripGeoRegion(activeTripId);
+    const hits = await searchLocationCandidates(q, region);
+    renderMapPinCandidates(hits);
+  }
+
+  function openMapPinModal(target, hintMsg, initialCandidates) {
+    const trip = getActiveTrip();
+    mapPinModalTarget = target;
+    document.getElementById("mapPinModalTitle").textContent = `📍 精準定位：${target.name || "地點"}`;
+    const engineHint = canUseGoogleMaps()
+      ? "目前使用原生 Google Maps 搜尋引擎（已鎖定本趟區域）。"
+      : "目前使用免費區域鎖定地圖（已阻擋跨城市飄移）；若查無中文店名，可改搜日文名、貼上 Google Maps 座標，或在右上角「☁️」填入 Google Maps API Key。";
+    document.getElementById("mapPinModalHint").textContent = hintMsg || engineHint;
+    const defaultQ = `${target.name || ""} ${target.city || (trip && trip.country) || ""}`.trim();
+    document.getElementById("mapPinQueryInput").value = defaultQ;
+    document.getElementById("mapPinCoordInput").value = target.url || "";
+    document.getElementById("mapPinOpenGmapsLink").href = mapUrl(defaultQ);
+    if (Array.isArray(initialCandidates)) renderMapPinCandidates(initialCandidates);
+    else document.getElementById("mapPinResults").innerHTML = `<div class="small-muted" style="padding:4px 2px;">點右方「搜尋」列出本趟周邊候選地點，或直接貼上 Google Maps 座標。</div>`;
+    mapPinModal.classList.add("open");
+  }
+
+  document.getElementById("mapPinSearchBtn").addEventListener("click", runMapPinModalSearch);
+  document.getElementById("mapPinQueryInput").addEventListener("keydown", e => { if (e.key === "Enter") runMapPinModalSearch(); });
+  document.getElementById("mapPinApplyCoordBtn").addEventListener("click", async () => {
+    const raw = document.getElementById("mapPinCoordInput").value.trim();
+    const coords = extractCoordsFromUrl(raw);
+    if (!coords) {
+      showToast("無法解析座標：請貼上「緯度, 經度」（例 34.3941, 132.4563）或含 @座標 的完整 Google Maps 網址");
+      return;
+    }
+    const tgt = mapPinModalTarget;
+    if (!tgt) return;
+    closeMapPinModal();
+    await applyPickedCoords(tgt, coords.lat, coords.lng);
+  });
+  document.getElementById("mapPinManualBtn").addEventListener("click", () => {
+    const tgt = mapPinModalTarget;
+    closeMapPinModal();
+    if (tgt) startMapPickMode(tgt);
+  });
+
   async function pinPlaceToMap(place, opts = {}) {
     const trip = getActiveTrip();
     if (!place || !trip) return false;
     const { flyTo = true, offerManualPick = true } = opts;
-    showToast(`正在定位「${place.name}」...`);
-    let coords = extractCoordsFromUrl(place.url);
-    if (!coords) {
-      const q1 = `${place.name} ${place.city || trip.country || ""}`.trim();
-      const q2 = `${place.name} ${trip.country || ""}`.trim();
-      coords = await geocodeLocation(q1, q2);
+    if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
+    showToast(`正在本趟區域內定位「${place.name}」...`);
+    const urlCoords = extractCoordsFromUrl(place.url);
+    if (urlCoords) {
+      await applyPickedCoords({ type: "place", id: place.id, name: place.name }, urlCoords.lat, urlCoords.lng);
+      return true;
     }
-    if (!coords) {
-      if (offerManualPick) {
-        showToast(`找不到「${place.name}」的自動座標，請直接點地圖標記！`);
-        startMapPickMode({ type: "place", id: place.id, name: place.name });
-      }
-      return false;
+    const region = getTripGeoRegion(trip.id);
+    const q = `${place.name} ${place.city || trip.country || ""}`.trim();
+    const hits = await searchLocationCandidates(q, region);
+    if (hits.length === 1) {
+      await applyPickedCoords({ type: "place", id: place.id, name: place.name }, hits[0].lat, hits[0].lng);
+      return true;
     }
-    const updated = Object.assign({}, place, { lat: coords.lat, lng: coords.lng });
-    await DB.upsertPlace(updated);
-    renderTripPlaces();
-    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
-    renderTripMap();
-    if (flyTo) focusMapOnPlace(updated);
-    showToast(`已加圖標到地圖：${place.name} ✓`);
-    return true;
+    if (offerManualPick) {
+      const msg = hits.length > 1
+        ? `在附近找到 ${hits.length} 個相符地點，請確認哪一個才是正確位置：`
+        : `在本趟行程區域內找不到「${q}」（已阻擋飄移到東京等其他城市）。請改搜日文店名、貼上 Google Maps 座標，或直接點地圖標記！`;
+      openMapPinModal({ type: "place", id: place.id, name: place.name, city: place.city || "", url: place.url || "" }, msg, hits);
+    }
+    return false;
   }
 
   async function pinHotelToMap(trip) {
     if (!trip) return;
-    showToast("正在定位本趟飯店...");
-    let coords = extractCoordsFromUrl(trip.hotel_url);
-    if (!coords && trip.hotel_name) {
-      coords = await geocodeLocation(`${trip.hotel_name} ${trip.country || ""}`, trip.hotel_name);
-    }
-    if (!coords) {
-      showToast("請直接點擊地圖標記飯店位置 🎯");
-      startMapPickMode({ type: "hotel", tripId: trip.id, name: trip.hotel_name || "住宿飯店" });
+    if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
+    const urlCoords = extractCoordsFromUrl(trip.hotel_url);
+    if (urlCoords) {
+      await applyPickedCoords({ type: "hotel", tripId: trip.id, name: trip.hotel_name || "住宿飯店" }, urlCoords.lat, urlCoords.lng);
       return;
     }
-    await DB.updateTrip(trip.id, { hotel_lat: coords.lat, hotel_lng: coords.lng });
-    if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
-    renderTripMap();
-    if (tripMapInstance) {
-      tripMapInstance.flyTo([coords.lat, coords.lng], 15, { duration: 0.6 });
-      const mk = tripMapMarkerByKey.get("hotel");
-      if (mk) setTimeout(() => mk.openPopup(), 450);
+    const region = getTripGeoRegion(trip.id);
+    const q = `${trip.hotel_name || ""} ${trip.country || ""}`.trim();
+    const hits = q ? await searchLocationCandidates(q, region) : [];
+    if (hits.length === 1) {
+      await applyPickedCoords({ type: "hotel", tripId: trip.id, name: trip.hotel_name || "住宿飯店" }, hits[0].lat, hits[0].lng);
+      return;
     }
-    showToast("已將飯店標記於地圖 ✓");
+    openMapPinModal(
+      { type: "hotel", tripId: trip.id, name: trip.hotel_name || "本趟住宿飯店", city: trip.country || "", url: trip.hotel_url || "" },
+      "搜尋飯店名稱、貼上 Google Maps 座標／完整網址，或直接在地圖上點選飯店位置：",
+      hits
+    );
   }
 
   function focusMapOnPlace(place) {
@@ -3164,11 +3491,17 @@
       card.classList.remove("is-collapsed");
       card.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    renderTripMap();
+    renderTripMap(false);
     setTimeout(() => {
-      if (tripMapInstance) {
+      const lat = Number(place.lat), lng = Number(place.lng);
+      if (tripMapEngine === "gmaps" && gmapInstance) {
+        gmapInstance.panTo({ lat, lng });
+        gmapInstance.setZoom(16);
+        const mk = tripMapMarkerByKey.get(`place::${place.id}`);
+        if (mk && mk.__openInfo) setTimeout(() => mk.__openInfo(), 300);
+      } else if (tripMapInstance) {
         tripMapInstance.invalidateSize();
-        tripMapInstance.flyTo([Number(place.lat), Number(place.lng)], 15, { duration: 0.6 });
+        tripMapInstance.flyTo([lat, lng], 15, { duration: 0.6 });
         const mk = tripMapMarkerByKey.get(`place::${place.id}`);
         if (mk) setTimeout(() => mk.openPopup(), 450);
       }
@@ -3181,6 +3514,17 @@
     if (!trip || !card) return;
     const mapCollapsed = isCollapsed("tripMap::card", false);
     card.classList.toggle("is-collapsed", mapCollapsed);
+
+    const engBadge = document.getElementById("tripMapEngineBadge");
+    if (engBadge) {
+      if (canUseGoogleMaps()) {
+        engBadge.textContent = "Google Maps";
+        engBadge.className = "badge badge-teal";
+      } else {
+        engBadge.textContent = "OSM 區域鎖定";
+        engBadge.className = "badge badge-navy";
+      }
+    }
 
     const days = getTripDays(trip.id);
     const places = getTripPlaces(trip.id);
@@ -3218,45 +3562,33 @@
     if (routeBtn) routeBtn.textContent = tripMapShowRoute ? "〰️ 路線 ✓" : "〰️ 路線";
 
     if (mapCollapsed) return;
-    const map = ensureTripMap();
-    if (!map || !tripMapMarkersLayer || !tripMapRouteLayer) return;
 
-    tripMapMarkersLayer.clearLayers();
-    tripMapRouteLayer.clearLayers();
-    tripMapMarkerByKey.clear();
-
-    const boundsPts = [];
-
-    // 1. Hotel Pin
+    // Build normalized marker & route descriptors once for either engine
+    const items = [];
     if (hasHotel && (tripMapLayerFilter === "全部" || tripMapLayerFilter === "hotel")) {
       const hLat = Number(trip.hotel_lat), hLng = Number(trip.hotel_lng);
       const href = trip.hotel_url || `https://www.google.com/maps/search/?api=1&query=${hLat},${hLng}`;
-      const mk = window.L.marker([hLat, hLng], { icon: makeMapPinIcon("🏨", "pin-hotel") })
-        .bindPopup(`<div class="map-popup-title">🏨 ${escapeHtml(trip.hotel_name || "本趟住宿飯店")}</div><div class="map-popup-meta">本趟主要下榻飯店</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
-      mk.addTo(tripMapMarkersLayer);
-      tripMapMarkerByKey.set("hotel", mk);
-      boundsPts.push([hLat, hLng]);
+      items.push({
+        key: "hotel", lat: hLat, lng: hLng, emoji: "🏨", cls: "pin-hotel", hex: "#C83E2B",
+        title: trip.hotel_name || "本趟住宿飯店",
+        popup: `<div class="map-popup-title">🏨 ${escapeHtml(trip.hotel_name || "本趟住宿飯店")}</div><div class="map-popup-meta">本趟主要下榻飯店</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`
+      });
     }
 
-    // 2. Daily Core Stops + Optional Route Line
     const routePts = [];
     dayCoords.forEach((d, idx) => {
       const lat = Number(d.loc_lat), lng = Number(d.loc_lon);
-      routePts.push([lat, lng]);
+      routePts.push({ lat, lng });
       if (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days") {
         const href = mapUrl(d.loc_name || d.theme || trip.country || "");
-        const mk = window.L.marker([lat, lng], { icon: makeMapPinIcon(`D${idx + 1}`, "pin-day") })
-          .bindPopup(`<div class="map-popup-title">📅 Day ${idx + 1} (${fmtShortDate(d.day_date)})｜${escapeHtml(d.loc_name || "")}</div><div class="map-popup-meta">${escapeHtml(d.theme || "")}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
-        mk.addTo(tripMapMarkersLayer);
-        tripMapMarkerByKey.set(`day::${d.id}`, mk);
-        boundsPts.push([lat, lng]);
+        items.push({
+          key: `day::${d.id}`, lat, lng, emoji: `D${idx + 1}`, cls: "pin-day", hex: "#1B365D",
+          title: `Day ${idx + 1} ${d.loc_name || ""}`,
+          popup: `<div class="map-popup-title">📅 Day ${idx + 1} (${fmtShortDate(d.day_date)})｜${escapeHtml(d.loc_name || "")}</div><div class="map-popup-meta">${escapeHtml(d.theme || "")}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`
+        });
       }
     });
-    if (tripMapShowRoute && routePts.length >= 2 && (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days")) {
-      window.L.polyline(routePts, { color: "#1B365D", weight: 2.5, opacity: 0.65, dashArray: "6 6" }).addTo(tripMapRouteLayer);
-    }
 
-    // 3. Pinned Places (Attractions, Restaurants, Cafes, Shopping, Stays)
     pinnedPlaces.forEach(p => {
       if (tripMapLayerFilter !== "全部" && p.category !== tripMapLayerFilter && !(tripMapLayerFilter === "hotel" && p.category === "住宿")) return;
       if (tpFilter !== "全部") {
@@ -3266,12 +3598,83 @@
       const lat = Number(p.lat), lng = Number(p.lng);
       const st = placePinStyle(p.category);
       const href = (p.url && p.url.trim()) ? p.url.trim() : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-      const mk = window.L.marker([lat, lng], { icon: makeMapPinIcon(st.emoji, st.cls) })
-        .bindPopup(`<div class="map-popup-title">${st.emoji} ${escapeHtml(p.name)}</div><div class="map-popup-meta">${p.day_date ? fmtShortDate(p.day_date) + "・" : ""}${escapeHtml(formatPlaceCategoryBadge(p))}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}・${escapeHtml(p.visit_status || "")}${p.note ? "<br/>" + escapeHtml(p.note) : ""}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`);
-      mk.addTo(tripMapMarkersLayer);
-      tripMapMarkerByKey.set(`place::${p.id}`, mk);
-      boundsPts.push([lat, lng]);
+      items.push({
+        key: `place::${p.id}`, lat, lng, emoji: st.emoji, cls: st.cls, hex: st.hex,
+        title: p.name,
+        popup: `<div class="map-popup-title">${st.emoji} ${escapeHtml(p.name)}</div><div class="map-popup-meta">${p.day_date ? fmtShortDate(p.day_date) + "・" : ""}${escapeHtml(formatPlaceCategoryBadge(p))}${p.visit_time ? " " + escapeHtml(p.visit_time) : ""}・${escapeHtml(p.visit_status || "")}${p.note ? "<br/>" + escapeHtml(p.note) : ""}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`
+      });
     });
+
+    // Engine A: Native Google Maps JS API
+    if (canUseGoogleMaps()) {
+      tripMapEngine = "gmaps";
+      const gmap = ensureGoogleMap();
+      if (!gmap) return;
+      gmapMarkers.forEach(m => m.setMap(null));
+      gmapMarkers = [];
+      if (gmapPolyline) { gmapPolyline.setMap(null); gmapPolyline = null; }
+      tripMapMarkerByKey.clear();
+
+      const bounds = new window.google.maps.LatLngBounds();
+      items.forEach(it => {
+        const mk = new window.google.maps.Marker({
+          position: { lat: it.lat, lng: it.lng },
+          map: gmap,
+          title: it.title,
+          icon: makeGooglePinIcon(it.emoji, it.hex)
+        });
+        const openInfo = () => {
+          gmapInfoWindow.setContent(it.popup);
+          gmapInfoWindow.open(gmap, mk);
+        };
+        mk.__openInfo = openInfo;
+        mk.addListener("click", openInfo);
+        gmapMarkers.push(mk);
+        tripMapMarkerByKey.set(it.key, mk);
+        bounds.extend({ lat: it.lat, lng: it.lng });
+      });
+
+      if (tripMapShowRoute && routePts.length >= 2 && (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days")) {
+        gmapPolyline = new window.google.maps.Polyline({
+          path: routePts,
+          geodesic: true,
+          strokeColor: "#1B365D",
+          strokeOpacity: 0,
+          icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 0.7, scale: 3 }, offset: "0", repeat: "14px" }],
+          map: gmap
+        });
+      }
+
+      setTimeout(() => {
+        if (!gmapInstance) return;
+        window.google.maps.event.trigger(gmapInstance, "resize");
+        if (fitBounds && items.length) {
+          if (items.length === 1) { gmapInstance.setCenter({ lat: items[0].lat, lng: items[0].lng }); gmapInstance.setZoom(15); }
+          else gmapInstance.fitBounds(bounds, 36);
+        }
+      }, 60);
+      return;
+    }
+
+    // Engine B: Free Leaflet + OpenStreetMap (with Trip-Bounded Drift Guard)
+    tripMapEngine = "leaflet";
+    const map = ensureLeafletMap();
+    if (!map || !tripMapMarkersLayer || !tripMapRouteLayer) return;
+
+    tripMapMarkersLayer.clearLayers();
+    tripMapRouteLayer.clearLayers();
+    tripMapMarkerByKey.clear();
+
+    const boundsPts = [];
+    items.forEach(it => {
+      const mk = window.L.marker([it.lat, it.lng], { icon: makeMapPinIcon(it.emoji, it.cls) }).bindPopup(it.popup);
+      mk.addTo(tripMapMarkersLayer);
+      tripMapMarkerByKey.set(it.key, mk);
+      boundsPts.push([it.lat, it.lng]);
+    });
+    if (tripMapShowRoute && routePts.length >= 2 && (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days")) {
+      window.L.polyline(routePts.map(r => [r.lat, r.lng]), { color: "#1B365D", weight: 2.5, opacity: 0.65, dashArray: "6 6" }).addTo(tripMapRouteLayer);
+    }
 
     setTimeout(() => {
       if (!tripMapInstance) return;
@@ -3296,14 +3699,20 @@
     if (wrap) wrap.classList.add("is-fullscreen");
     if (closeBtn) closeBtn.style.display = "inline-block";
     renderTripMap(false);
-    setTimeout(() => { if (tripMapInstance) tripMapInstance.invalidateSize(); }, 100);
+    setTimeout(() => {
+      if (tripMapEngine === "gmaps" && gmapInstance) window.google.maps.event.trigger(gmapInstance, "resize");
+      else if (tripMapInstance) tripMapInstance.invalidateSize();
+    }, 100);
   });
   document.getElementById("tripMapCloseFullBtn").addEventListener("click", () => {
     const wrap = document.querySelector(".trip-map-wrap");
     const closeBtn = document.getElementById("tripMapCloseFullBtn");
     if (wrap) wrap.classList.remove("is-fullscreen");
     if (closeBtn) closeBtn.style.display = "none";
-    setTimeout(() => { if (tripMapInstance) tripMapInstance.invalidateSize(); }, 100);
+    setTimeout(() => {
+      if (tripMapEngine === "gmaps" && gmapInstance) window.google.maps.event.trigger(gmapInstance, "resize");
+      else if (tripMapInstance) tripMapInstance.invalidateSize();
+    }, 100);
   });
   document.getElementById("mapPickCancelBtn").addEventListener("click", stopMapPickMode);
   document.getElementById("mapFitAllBtn").addEventListener("click", () => renderTripMap(true));
@@ -3315,6 +3724,7 @@
   document.getElementById("mapAutoPinAllBtn").addEventListener("click", async () => {
     const trip = getActiveTrip();
     if (!trip) return;
+    if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
     const unpinned = getTripPlaces(trip.id).filter(p => p.lat == null || p.lng == null);
     const needHotel = (trip.hotel_lat == null || trip.hotel_lng == null) && (trip.hotel_name || trip.hotel_url);
     if (!unpinned.length && !needHotel) {
@@ -3322,7 +3732,7 @@
       renderTripMap(true);
       return;
     }
-    showToast(`開始自動定位 ${unpinned.length + (needHotel ? 1 : 0)} 個地點...`);
+    showToast(`開始在旅程範圍內定位 ${unpinned.length + (needHotel ? 1 : 0)} 個地點...`);
     let okCount = 0;
     if (needHotel) {
       let c = extractCoordsFromUrl(trip.hotel_url) || await geocodeLocation(`${trip.hotel_name} ${trip.country || ""}`, trip.hotel_name);
@@ -3335,7 +3745,7 @@
       const p = unpinned[i];
       let c = extractCoordsFromUrl(p.url);
       if (!c) {
-        if (i > 0) await new Promise(r => setTimeout(r, 950)); // respect Nominatim rate limit
+        if (i > 0 && !canUseGoogleMaps()) await new Promise(r => setTimeout(r, 950));
         c = await geocodeLocation(`${p.name} ${p.city || trip.country || ""}`, p.name);
       }
       if (c) {
@@ -3345,7 +3755,7 @@
     }
     renderTripPlaces();
     renderTripMap(true);
-    showToast(okCount > 0 ? `已自動標記 ${okCount} 個圖標到地圖 ✓` : "未找到自動座標，可點卡片上「🎯 手動點地圖定位」");
+    showToast(okCount > 0 ? `已精準標記 ${okCount} 個圖標到地圖 ✓` : "未在旅程範圍內找到自動座標，請點卡片「＋📍」改搜日文名或貼上 Google Maps 座標");
   });
 
   const tpCatEl = document.getElementById("tpCat");
@@ -3451,7 +3861,8 @@
     const autoPin = document.getElementById("tpAutoPin") && document.getElementById("tpAutoPin").checked;
     let coords = extractCoordsFromUrl(url);
     if (!coords && autoPin) {
-      showToast("正在自動定位地圖座標...");
+      if (DB.cfg.googleMapsApiKey && !window.google) await initPreferredMapEngine();
+      showToast("正在旅程範圍內定位地圖座標...");
       coords = await geocodeLocation(`${name} ${cityVal}`, name);
     }
     const pObj = {
@@ -5281,6 +5692,9 @@
     }
 
     renderScreen();
+    if (DB.cfg.googleMapsApiKey) {
+      initPreferredMapEngine().then(() => { if (activeTripId && pref.tripTab === "places") renderTripMap(true); });
+    }
     if (activeTripId) loadTripWeather(false);
     setTimeout(() => checkForAppUpdate(false), 2500);
   }

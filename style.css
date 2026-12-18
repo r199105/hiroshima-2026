@@ -1289,3 +1289,30 @@ body.dark .toolbox-tab-btn.active {
   font-size: 11.5px;
   font-weight: 700;
 }
+.map-candidate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.map-candidate-row:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.map-candidate-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.map-candidate-addr {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}

@@ -115,7 +115,7 @@
   }
 
   function loadSbCfg() {
-    let saved = { url: "", anonKey: "" };
+    let saved = { url: "", anonKey: "", googleMapsApiKey: "" };
     try {
       const raw = localStorage.getItem(SB_CFG_KEY);
       if (raw) saved = Object.assign(saved, JSON.parse(raw));
@@ -123,13 +123,20 @@
     const def = window.SUPABASE_DEFAULT_CONFIG || {};
     return {
       url: normalizeSbUrl(saved.url || def.url || ""),
-      anonKey: (saved.anonKey || def.anonKey || "").trim()
+      anonKey: (saved.anonKey || def.anonKey || "").trim(),
+      googleMapsApiKey: (saved.googleMapsApiKey || def.googleMapsApiKey || "").trim()
     };
   }
 
-  function saveSbCfg(url, anonKey) {
+  function saveSbCfg(url, anonKey, googleMapsApiKey) {
     try {
-      localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url: normalizeSbUrl(url), anonKey: (anonKey || "").trim() }));
+      const prev = loadSbCfg();
+      const next = {
+        url: url !== undefined ? normalizeSbUrl(url) : prev.url,
+        anonKey: anonKey !== undefined ? (anonKey || "").trim() : prev.anonKey,
+        googleMapsApiKey: googleMapsApiKey !== undefined ? (googleMapsApiKey || "").trim() : prev.googleMapsApiKey
+      };
+      localStorage.setItem(SB_CFG_KEY, JSON.stringify(next));
     } catch (e) {}
   }
 
@@ -155,7 +162,7 @@
         const b64 = decodeURIComponent(hash.slice(7));
         const parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
         if (parsed && parsed.tripId && parsed.pin) {
-          if (parsed.url && parsed.anonKey) saveSbCfg(parsed.url, parsed.anonKey);
+          if (parsed.url && parsed.anonKey) saveSbCfg(parsed.url, parsed.anonKey, parsed.googleMapsApiKey);
           saveGuestSession({ tripId: String(parsed.tripId).trim(), pin: String(parsed.pin).trim() });
           history.replaceState(null, "", window.location.pathname + window.location.search);
           return "guest";
@@ -166,8 +173,8 @@
       try {
         const b64 = decodeURIComponent(hash.slice(4));
         const parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
-        if (parsed && parsed.url && parsed.anonKey) {
-          saveSbCfg(parsed.url, parsed.anonKey);
+        if (parsed && (parsed.url || parsed.googleMapsApiKey)) {
+          saveSbCfg(parsed.url, parsed.anonKey, parsed.googleMapsApiKey);
           history.replaceState(null, "", window.location.pathname + window.location.search);
           return "sb";
         }
@@ -300,9 +307,14 @@
       return !!(this.sb && (this.user || this.isGuestMode()) && navigator.onLine);
     }
 
-    connect(url, anonKey) {
-      if (url !== undefined) {
-        saveSbCfg(url, anonKey);
+    saveGoogleMapsKey(key) {
+      saveSbCfg(undefined, undefined, key);
+      this.cfg = loadSbCfg();
+    }
+
+    connect(url, anonKey, googleMapsApiKey) {
+      if (url !== undefined || googleMapsApiKey !== undefined) {
+        saveSbCfg(url, anonKey, googleMapsApiKey);
         this.cfg = loadSbCfg();
       }
       this.sb = null;

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=11" />
+  <link rel="stylesheet" href="./style.css?v=12" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -410,6 +410,7 @@
               <div class="cc-title-row">
                 <span style="font-size:14.5px;font-weight:800;color:var(--navy);">🗺️ 本趟旅程地圖圖層</span>
                 <span id="tripMapCountBadge" class="badge badge-teal" style="font-size:11px;padding:1px 7px;">0 個圖標</span>
+                <span id="tripMapEngineBadge" class="badge badge-navy" style="font-size:10px;padding:1px 6px;">OSM 區域鎖定</span>
               </div>
               <div id="tripMapSub" class="cc-sub">標記本趟飯店、每日核心景點與餐廳，可一鍵加圖標定位</div>
             </div>
@@ -1160,6 +1161,14 @@
           <button id="sbSaveCfgBtn" type="button" class="ghost-btn">💾 儲存連線</button>
           <button id="sbShareCfgBtn" type="button" class="ghost-btn">🔗 複製免打字設定連結</button>
         </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+          <label class="jr-field-lbl">🗺️ Google Maps API Key（選填：填入即切換原生 Google 地圖與精準 POI 搜尋）</label>
+          <div class="add-row" style="margin-top:0;">
+            <input id="gmapsKeyInput" class="jr-input" type="password" placeholder="AIzaSy...（需開啟 Maps JS API + Places API）" />
+            <button id="saveGmapsKeyBtn" type="button" class="add-btn">儲存</button>
+          </div>
+          <div class="small-muted" style="margin-top:4px;">留空也能用免費地圖（已鎖定旅程區域防飄移，並支援貼上 Google Maps 座標）。</div>
+        </div>
       </details>
 
       <!-- Step 2: Auth (Logged Out View) -->
@@ -1211,7 +1220,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v11)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v12)</button>
       </div>
     </div>
   </div>
@@ -1265,6 +1274,42 @@
     </div>
   </div>
 
+  <!-- Smart Location Pin / Search Modal (Bounded Search + Google Maps URL / Coords Paste) -->
+  <div id="mapPinModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="mapPinModalTitle" class="modal-title">📍 精準定位地圖圖標</span>
+        <button id="mapPinCloseBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div id="mapPinModalHint" class="sync-status-box">可搜尋地點、貼上 Google Maps 網址或座標，或直接在地圖上點選位置。</div>
+
+      <div style="margin-bottom:10px;">
+        <label class="jr-field-lbl">🔍 1. 搜尋地點（已鎖定本趟行程區域，不會飄到其他城市）</label>
+        <div class="add-row" style="margin-top:0;">
+          <input id="mapPinQueryInput" class="jr-input" type="text" placeholder="可改輸日文店名（例：アニメイト 広島）或地址" />
+          <button id="mapPinSearchBtn" type="button" class="add-btn">搜尋</button>
+        </div>
+        <div id="mapPinResults" style="margin-top:8px;"></div>
+      </div>
+
+      <div style="margin-bottom:10px;padding-top:10px;border-top:1px dashed var(--border);">
+        <label class="jr-field-lbl">🗺️ 2. 貼上 Google Maps 網址或經緯度座標（100% 精準）</label>
+        <div class="add-row" style="margin-top:0;">
+          <input id="mapPinCoordInput" class="jr-input" type="text" placeholder="貼上 34.3941, 132.4563 或 Google Maps 完整網址" />
+          <button id="mapPinApplyCoordBtn" type="button" class="add-btn">套用</button>
+        </div>
+        <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="small-muted">手機在 Google Maps 長按地點即可複製座標</span>
+          <a id="mapPinOpenGmapsLink" class="map-chip link-chip" style="padding:3px 9px;font-size:11.5px;" target="_blank" rel="noopener" href="#">🔍 開 Google Maps 查位置 ↗</a>
+        </div>
+      </div>
+
+      <div style="padding-top:10px;border-top:1px dashed var(--border);display:flex;gap:8px;">
+        <button id="mapPinManualBtn" type="button" class="ghost-btn" style="flex:1;">🎯 直接在地圖上點選位置</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Photo / Ticket / Receipt Lightbox -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
     <img id="lightboxImg" src="" alt="" />
@@ -1277,9 +1322,9 @@
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=11"></script>
-  <script src="./hiroshima-seed.js?v=11"></script>
-  <script src="./db.js?v=11"></script>
-  <script src="./app.js?v=11"></script>
+  <script src="./supabase-config.js?v=12"></script>
+  <script src="./hiroshima-seed.js?v=12"></script>
+  <script src="./db.js?v=12"></script>
+  <script src="./app.js?v=12"></script>
 </body>
 </html>

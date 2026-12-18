@@ -10,5 +10,6 @@
  */
 window.SUPABASE_DEFAULT_CONFIG = {
   url: "",     // 例："https://abcdefghijklmno.supabase.co"
-  anonKey: ""  // 例："eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 或 "sb_publishable_..."
+  anonKey: "", // 例："eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 或 "sb_publishable_..."
+  googleMapsApiKey: "" // 選填：Google Cloud Maps JavaScript API + Places API Key（設定後啟用原生 Google 地圖與精準 POI 搜尋）
 };
