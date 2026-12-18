@@ -1,5 +1,5 @@
 {
-  "version": "v12",
+  "version": "v13",
   "releasedAt": "2026-12-18",
-  "notes": "支援原生 Google Maps 引擎（可填 API Key）、修正免費地圖跨城市飄移問題，並新增精準定位視窗（貼上 Google Maps 網址或座標／搜尋候選點）"
+  "notes": "Google Maps 引擎全面相容新版 Places API (New)、舊版 Places API 與 Geocoder，新申請的 Google Cloud 專案即可開箱使用"
 }

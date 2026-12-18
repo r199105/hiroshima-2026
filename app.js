@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v12";
+  const APP_VERSION = "v13";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -3141,35 +3141,97 @@
     if (el) el.innerHTML = "";
   }
 
-  function googlePlacesSearch(query, region) {
-    return new Promise((resolve) => {
-      if (!canUseGoogleMaps() || !window.google.maps.places) { resolve([]); return; }
-      const svcHost = gmapInstance || document.createElement("div");
-      const svc = new window.google.maps.places.PlacesService(svcHost);
-      const req = { query };
-      if (region) {
-        req.bounds = new window.google.maps.LatLngBounds(
-          new window.google.maps.LatLng(region.minLat, region.minLng),
-          new window.google.maps.LatLng(region.maxLat, region.maxLng)
-        );
-      }
-      svc.textSearch(req, (results, status) => {
-        if (status !== window.google.maps.places.PlacesServiceStatus.OK || !Array.isArray(results)) {
-          resolve([]);
-          return;
-        }
-        const mapped = results.slice(0, 6).map(r => {
-          const lat = r.geometry && r.geometry.location ? r.geometry.location.lat() : null;
-          const lng = r.geometry && r.geometry.location ? r.geometry.location.lng() : null;
+  async function googlePlacesSearch(query, region) {
+    if (!canUseGoogleMaps()) return [];
+    const boundsObj = region ? { south: region.minLat, west: region.minLng, north: region.maxLat, east: region.maxLng } : null;
+
+    // 1. Prefer Places API (New): Place.searchByText (default for new Google Cloud projects)
+    if (window.google.maps.places && window.google.maps.places.Place && typeof window.google.maps.places.Place.searchByText === "function") {
+      try {
+        const req = {
+          textQuery: query,
+          fields: ["displayName", "formattedAddress", "location"],
+          maxResultCount: 6,
+          language: "zh-TW"
+        };
+        if (boundsObj) req.locationBias = boundsObj;
+        const resp = await window.google.maps.places.Place.searchByText(req);
+        const list = (resp && Array.isArray(resp.places)) ? resp.places : [];
+        const mapped = list.map(r => {
+          const loc = r.location;
+          const lat = loc ? (typeof loc.lat === "function" ? loc.lat() : loc.lat) : null;
+          const lng = loc ? (typeof loc.lng === "function" ? loc.lng() : loc.lng) : null;
           if (lat == null || lng == null) return null;
           const distKm = region ? haversineKm(region.centerLat, region.centerLng, lat, lng) : null;
-          return { name: r.name || query, address: r.formatted_address || "", lat, lng, distKm, source: "Google Maps" };
+          const name = typeof r.displayName === "string" ? r.displayName : (r.displayName && r.displayName.text) || query;
+          return { name, address: r.formattedAddress || "", lat, lng, distKm, source: "Google Maps" };
         }).filter(Boolean);
-        // Filter out cross-region drift when trip region is known
         const inRegion = region ? mapped.filter(c => c.distKm <= region.maxKm) : mapped;
-        resolve(inRegion);
+        if (inRegion.length) return inRegion;
+      } catch (e) {}
+    }
+
+    // 2. Fallback: Legacy PlacesService.textSearch
+    if (window.google.maps.places && typeof window.google.maps.places.PlacesService === "function") {
+      const legacyHits = await new Promise((resolve) => {
+        try {
+          const svcHost = gmapInstance || document.createElement("div");
+          const svc = new window.google.maps.places.PlacesService(svcHost);
+          const req = { query };
+          if (region) {
+            req.bounds = new window.google.maps.LatLngBounds(
+              new window.google.maps.LatLng(region.minLat, region.minLng),
+              new window.google.maps.LatLng(region.maxLat, region.maxLng)
+            );
+          }
+          svc.textSearch(req, (results, status) => {
+            if (status !== window.google.maps.places.PlacesServiceStatus.OK || !Array.isArray(results)) {
+              resolve([]);
+              return;
+            }
+            const mapped = results.slice(0, 6).map(r => {
+              const lat = r.geometry && r.geometry.location ? r.geometry.location.lat() : null;
+              const lng = r.geometry && r.geometry.location ? r.geometry.location.lng() : null;
+              if (lat == null || lng == null) return null;
+              const distKm = region ? haversineKm(region.centerLat, region.centerLng, lat, lng) : null;
+              return { name: r.name || query, address: r.formatted_address || "", lat, lng, distKm, source: "Google Maps" };
+            }).filter(Boolean);
+            resolve(region ? mapped.filter(c => c.distKm <= region.maxKm) : mapped);
+          });
+        } catch (e) { resolve([]); }
       });
-    });
+      if (legacyHits.length) return legacyHits;
+    }
+
+    // 3. Fallback: Google Geocoder
+    if (typeof window.google.maps.Geocoder === "function") {
+      const geoHits = await new Promise((resolve) => {
+        try {
+          const geocoder = new window.google.maps.Geocoder();
+          const req = { address: query };
+          if (region) {
+            req.bounds = new window.google.maps.LatLngBounds(
+              new window.google.maps.LatLng(region.minLat, region.minLng),
+              new window.google.maps.LatLng(region.maxLat, region.maxLng)
+            );
+          }
+          geocoder.geocode(req, (results, status) => {
+            if (status !== "OK" || !Array.isArray(results)) { resolve([]); return; }
+            const mapped = results.slice(0, 5).map(r => {
+              const lat = r.geometry && r.geometry.location ? r.geometry.location.lat() : null;
+              const lng = r.geometry && r.geometry.location ? r.geometry.location.lng() : null;
+              if (lat == null || lng == null) return null;
+              const distKm = region ? haversineKm(region.centerLat, region.centerLng, lat, lng) : null;
+              return { name: query, address: r.formatted_address || "", lat, lng, distKm, source: "Google Maps" };
+            }).filter(Boolean);
+            resolve(region ? mapped.filter(c => c.distKm <= region.maxKm) : mapped);
+          });
+        } catch (e) { resolve([]); }
+      });
+      if (geoHits.length) return geoHits;
+    }
+
+    return [];
   }
 
   async function nominatimBoundedSearch(query, region) {
