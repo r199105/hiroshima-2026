@@ -312,6 +312,45 @@
       this.cfg = loadSbCfg();
     }
 
+    async saveCloudGoogleMapsKey(key) {
+      const clean = (key || "").trim();
+      this.saveGoogleMapsKey(clean);
+      if (this.isCloudActive() && this.user) {
+        try {
+          const { error } = await this.sb
+            .from("travel_user_settings")
+            .upsert({ owner_id: this.user.id, google_maps_api_key: clean, updated_at: new Date().toISOString() });
+          if (error) return { synced: false, error: error.message };
+          return { synced: true };
+        } catch (e) {
+          return { synced: false, error: e.message || String(e) };
+        }
+      }
+      return { synced: false };
+    }
+
+    async loadCloudAppSettings() {
+      if (!this.isCloudActive() || !this.user) return "";
+      try {
+        const { data, error } = await this.sb
+          .from("travel_user_settings")
+          .select("owner_id, google_maps_api_key");
+        if (error || !Array.isArray(data)) return this.cfg.googleMapsApiKey || "";
+        const ownRow = data.find(r => r.owner_id === this.user.id);
+        const ownKey = (ownRow && ownRow.google_maps_api_key) || "";
+        const sharedRow = data.find(r => r.owner_id !== this.user.id && r.google_maps_api_key);
+        const foundKey = ownKey || (sharedRow && sharedRow.google_maps_api_key) || "";
+        if (foundKey && foundKey !== this.cfg.googleMapsApiKey) {
+          this.saveGoogleMapsKey(foundKey);
+        } else if (!foundKey && !ownRow && this.cfg.googleMapsApiKey) {
+          await this.saveCloudGoogleMapsKey(this.cfg.googleMapsApiKey);
+        }
+        return this.cfg.googleMapsApiKey || "";
+      } catch (e) {
+        return this.cfg.googleMapsApiKey || "";
+      }
+    }
+
     connect(url, anonKey, googleMapsApiKey) {
       if (url !== undefined || googleMapsApiKey !== undefined) {
         saveSbCfg(url, anonKey, googleMapsApiKey);
@@ -438,6 +477,7 @@
         expenses: eRes.data || []
       };
       saveLocalStore(this.store);
+      await this.loadCloudAppSettings();
       return this.store;
     }
 

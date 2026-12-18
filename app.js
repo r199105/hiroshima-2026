@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v14";
+  const APP_VERSION = "v15";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -805,11 +805,11 @@
 
   document.getElementById("saveGmapsKeyBtn").addEventListener("click", async () => {
     const gmKey = (document.getElementById("gmapsKeyInput") && document.getElementById("gmapsKeyInput").value.trim()) || "";
-    DB.saveGoogleMapsKey(gmKey);
+    const syncRes = await DB.saveCloudGoogleMapsKey(gmKey);
     gmapAuthFailed = false;
     resetMapCanvasEngine();
     if (gmKey) {
-      showToast("已儲存 Google Maps API Key，正在切換至 Google 地圖引擎...");
+      showToast(syncRes.synced ? "已儲存 Google Maps Key 並同步至雲端（你與旅伴登入自動套用）✓" : "已儲存 Google Maps API Key，正在切換至 Google 地圖...");
       await initPreferredMapEngine();
       if (pref.tripTab === "places") renderTripMap(true);
     } else {
@@ -965,6 +965,9 @@
       }
       updateAuthUi();
       renderScreen();
+      if (DB.cfg.googleMapsApiKey && !window.google) {
+        initPreferredMapEngine().then(() => { if (activeTripId && pref.tripTab === "places") renderTripMap(true); });
+      }
       if (!silent) showToast("已同步雲端最新資料 ✓");
       return true;
     } catch (err) {

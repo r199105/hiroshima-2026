@@ -9,7 +9,7 @@
  * 如果不想寫在這裡，也可以留空，直接在網頁右上角點「☁️」輸入連線資訊！
  */
 window.SUPABASE_DEFAULT_CONFIG = {
-  url: "",     // 例："https://abcdefghijklmno.supabase.co"
-  anonKey: "", // 例："eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 或 "sb_publishable_..."
-  googleMapsApiKey: "" // 選填：Google Cloud Maps JavaScript API + Places API Key（設定後啟用原生 Google 地圖與精準 POI 搜尋）
+  url: "https://vineflfrraoybjvcyvjk.supabase.co",
+  anonKey: "sb_publishable_LofBaqeVDeAhPknS5lXyNg_-M1t0wtL",
+  googleMapsApiKey: "" // 留空不公開於 GitHub；登入後自動從 Supabase 受 RLS 保護的 travel_user_settings 同步！
 };
