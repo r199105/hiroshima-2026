@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=15" />
+  <link rel="stylesheet" href="./style.css?v=16" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -1220,7 +1220,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v15)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v16)</button>
       </div>
     </div>
   </div>
@@ -1310,6 +1310,52 @@
     </div>
   </div>
 
+  <!-- Swap Daily Itineraries Modal -->
+  <div id="swapDaysModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">⇄ 互換每日行程</span>
+        <button id="closeSwapDaysBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="sync-status-box">
+        選擇要互換的兩天，系統會將兩天的行程主題、時段安排、地圖景點、筆記與連結對調，日期與航班保持不變。
+      </div>
+      <div style="margin-bottom:8px;">
+        <label class="jr-field-lbl">📅 日期 A</label>
+        <select id="swapDayASel" class="jr-select"></select>
+      </div>
+      <div style="text-align:center;font-size:18px;font-weight:900;color:var(--teal);margin:2px 0;">⇅</div>
+      <div style="margin-bottom:10px;">
+        <label class="jr-field-lbl">📅 日期 B</label>
+        <select id="swapDayBSel" class="jr-select"></select>
+      </div>
+      <div id="swapDaysPreview" class="swap-preview-box"></div>
+      <div class="swap-sync-options">
+        <label class="swap-opt-row">
+          <input id="swapSyncPlaces" type="checkbox" checked />
+          <span id="swapSyncPlacesLbl">同時互換兩日綁定的景點與餐廳</span>
+        </label>
+        <label class="swap-opt-row">
+          <input id="swapSyncBookings" type="checkbox" checked />
+          <span id="swapSyncBookingsLbl">同時互換兩日綁定的交通車次／票券</span>
+        </label>
+        <label class="swap-opt-row">
+          <input id="swapSyncDocs" type="checkbox" checked />
+          <span id="swapSyncDocsLbl">同時互換兩日綁定的電子憑證</span>
+        </label>
+        <label class="swap-opt-row">
+          <input id="swapSyncPass" type="checkbox" />
+          <span>一併互換 Pass 標籤（例如 Pass D1／不用Pass）</span>
+        </label>
+      </div>
+      <div class="small-muted" style="margin-bottom:10px;">💡 記帳花費與航班資訊維持原日期不變；互換後將自動重新對應天氣預報城市。</div>
+      <div class="inline-edit-actions">
+        <button id="confirmSwapDaysBtn" type="button" class="primary-btn" style="margin-top:0;flex:1;">⇄ 確認互換兩日行程</button>
+        <button id="cancelSwapDaysBtn" type="button" class="btn-cancel-sm">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Photo / Ticket / Receipt Lightbox -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
     <img id="lightboxImg" src="" alt="" />
@@ -1317,14 +1363,15 @@
     <div class="small-muted" style="color:rgba(255,255,255,0.65);margin-top:6px;">點擊任意處關閉</div>
   </div>
 
+  <div id="dragSwapFloat" class="drag-swap-float" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
 
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=15"></script>
-  <script src="./hiroshima-seed.js?v=15"></script>
-  <script src="./db.js?v=15"></script>
-  <script src="./app.js?v=15"></script>
+  <script src="./supabase-config.js?v=16"></script>
+  <script src="./hiroshima-seed.js?v=16"></script>
+  <script src="./db.js?v=16"></script>
+  <script src="./app.js?v=16"></script>
 </body>
 </html>

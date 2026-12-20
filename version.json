@@ -1,5 +1,5 @@
 {
-  "version": "v15",
-  "releasedAt": "2026-12-19",
-  "notes": "徹底解決 iOS 加入主畫面後設定消失問題：內建 Supabase 連線並支援登入後自動從雲端安全同步 Google Maps API Key"
+  "version": "v16",
+  "releasedAt": "2026-12-20",
+  "notes": "每日行程自動依日期跳轉並預設隱藏過去行程、新增日內時段／景點拖曳互換，以及任意兩天行程一鍵互換功能"
 }

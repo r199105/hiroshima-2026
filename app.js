@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v15";
+  const APP_VERSION = "v16";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -23,6 +23,7 @@
   let pref = DB.loadUiPref();
   let activeTripId = pref.activeTripId || null;
   let selectedDayIdx = 0;
+  let lastAutoDateIso = "";
 
   // Filters & inline-edit UI state
   let hubTripFilter = "all";
@@ -144,6 +145,46 @@
     }
   }
 
+  function getLocalDateIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getTripTodayIso(trip) {
+    const t = trip || getActiveTrip();
+    if (!t) return getJstParts().iso;
+    const isJapan = String(t.currency || "").toUpperCase() === "JPY"
+      || /日本|廣島|東京|大阪|京都|北海道|沖繩|九州|名古屋|福岡|仙台|札幌|神戶|奈良|岡山|倉敷|尾道|山口|宮島|japan/i.test(`${t.country || ""} ${t.title || ""}`);
+    return isJapan ? getJstParts().iso : getLocalDateIso();
+  }
+
+  function isHidePastDaysEnabled() {
+    return pref.hidePastDays !== false;
+  }
+
+  function getAutoDayIdx(tripId) {
+    const days = getTripDays(tripId);
+    if (!days.length) return 0;
+    const trip = (DB.store.trips || []).find(t => t.id === tripId) || null;
+    const todayIso = getTripTodayIso(trip);
+    const exactIdx = days.findIndex(d => d.day_date === todayIso);
+    if (exactIdx >= 0) return exactIdx;
+    const upcomingIdx = days.findIndex(d => d.day_date > todayIso);
+    if (upcomingIdx >= 0) return upcomingIdx;
+    return 0;
+  }
+
+  function applyAutoDaySelection(tripId) {
+    const tid = tripId || activeTripId;
+    if (!tid) return;
+    const trip = (DB.store.trips || []).find(t => t.id === tid) || null;
+    selectedDayIdx = getAutoDayIdx(tid);
+    lastAutoDateIso = getTripTodayIso(trip);
+  }
+
   function parseStartMinutes(timeStr) {
     const m = String(timeStr || "").match(/(\d{1,2}):(\d{2})/);
     if (!m) return null;
@@ -199,6 +240,13 @@
     return Object.prototype.hasOwnProperty.call(MEAL_DEFAULT_MINS, m) ? MEAL_DEFAULT_MINS[m] : 1440;
   }
 
+  function getDayPlaceOrder(tripId, dayDate) {
+    if (!tripId || !dayDate) return null;
+    const dayObj = (DB.store.days || []).find(d => d.trip_id === tripId && d.day_date === dayDate);
+    const ord = dayObj && dayObj.slots && Array.isArray(dayObj.slots._placeOrder) ? dayObj.slots._placeOrder : null;
+    return (ord && ord.length) ? ord : null;
+  }
+
   function comparePlacesByTime(a, b, tripStartById) {
     const dateA = (a.day_date || (tripStartById && a.trip_id && tripStartById[a.trip_id]) || "").trim();
     const dateB = (b.day_date || (tripStartById && b.trip_id && tripStartById[b.trip_id]) || "").trim();
@@ -206,6 +254,15 @@
     const hasB = !!dateB;
     if (hasA !== hasB) return hasA ? -1 : 1; // undated (備用) always at the bottom
     if (dateA !== dateB) return dateA.localeCompare(dateB);
+    // Respect per-day manual drag order when both places belong to the same trip & day
+    if (a.day_date && a.day_date === b.day_date && a.trip_id && a.trip_id === b.trip_id) {
+      const ord = getDayPlaceOrder(a.trip_id, a.day_date);
+      if (ord) {
+        const ia = ord.indexOf(a.id);
+        const ib = ord.indexOf(b.id);
+        if (ia >= 0 && ib >= 0 && ia !== ib) return ia - ib;
+      }
+    }
     const minDiff = placeSortMinutes(a) - placeSortMinutes(b);
     if (minDiff !== 0) return minDiff;
     const explicitA = parseStartMinutes(a.visit_time) !== null ? 0 : 1;
@@ -541,6 +598,127 @@
           dragEl.style.transform = "";
           if (commit && moved && targetIdx !== fromIdx && typeof onReorder === "function") {
             onReorder(fromIdx, targetIdx);
+          }
+        };
+
+        const onUp = () => finish(true);
+        const onCancel = () => finish(false);
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onCancel);
+      });
+    });
+  }
+
+  function showDragSwapHint(text) {
+    const el = document.getElementById("dragSwapFloat");
+    if (!el) return;
+    if (!text) {
+      el.classList.remove("show");
+      return;
+    }
+    el.textContent = text;
+    el.classList.add("show");
+  }
+
+  function attachPointerSwap(container, opts) {
+    if (!container) return;
+    const { itemSelector, handleSelector, getLabel, verticalOnly = true, onSwap } = opts;
+    container.querySelectorAll(handleSelector).forEach(handle => {
+      handle.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const dragEl = handle.closest(itemSelector);
+        if (!dragEl) return;
+        const items = Array.from(container.querySelectorAll(itemSelector)).filter(el => el.parentElement === dragEl.parentElement);
+        if (items.length < 2) return;
+        const fromIdx = items.indexOf(dragEl);
+        if (fromIdx < 0) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const fromLabel = typeof getLabel === "function" ? getLabel(dragEl) : "";
+        let targetEl = null;
+        let targetIdx = -1;
+        let moved = false;
+
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        dragEl.classList.add("is-dragging");
+        showDragSwapHint(fromLabel ? `⠿ 拖曳「${fromLabel}」到其他項目上互換` : "⠿ 拖曳到其他項目上放開即可互換");
+
+        const clearTargets = () => {
+          items.forEach(it => it.classList.remove("drag-swap-target"));
+        };
+
+        const findTarget = (cx, cy) => {
+          let hit = null;
+          let hitIdx = -1;
+          for (let i = 0; i < items.length; i++) {
+            if (i === fromIdx) continue;
+            const r = items[i].getBoundingClientRect();
+            const padY = verticalOnly ? 4 : 6;
+            const padX = verticalOnly ? 18 : 6;
+            if (cx >= r.left - padX && cx <= r.right + padX && cy >= r.top - padY && cy <= r.bottom + padY) {
+              hit = items[i];
+              hitIdx = i;
+              break;
+            }
+          }
+          if (!hit && verticalOnly) {
+            // Soft vertical center proximity check within container bounds
+            let bestDist = 42;
+            for (let i = 0; i < items.length; i++) {
+              if (i === fromIdx) continue;
+              const r = items[i].getBoundingClientRect();
+              const dist = Math.abs(cy - (r.top + r.height / 2));
+              if (dist < bestDist && cy >= r.top - 14 && cy <= r.bottom + 14) {
+                bestDist = dist;
+                hit = items[i];
+                hitIdx = i;
+              }
+            }
+          }
+          return { hit, hitIdx };
+        };
+
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+          dragEl.style.transform = verticalOnly
+            ? `translateY(${dy}px) scale(1.01)`
+            : `translate(${dx}px, ${dy}px) scale(1.03)`;
+
+          if (ev.clientY < 75) window.scrollBy(0, -10);
+          else if (ev.clientY > window.innerHeight - 95) window.scrollBy(0, 10);
+
+          clearTargets();
+          const { hit, hitIdx } = findTarget(ev.clientX, ev.clientY);
+          targetEl = hit;
+          targetIdx = hitIdx;
+          if (targetEl) {
+            targetEl.classList.add("drag-swap-target");
+            const toLabel = typeof getLabel === "function" ? getLabel(targetEl) : "";
+            showDragSwapHint(fromLabel && toLabel ? `⇄ 放開互換：${fromLabel} ⇄ ${toLabel}` : "⇄ 放開立即互換位置");
+          } else {
+            showDragSwapHint(fromLabel ? `⠿ 拖曳「${fromLabel}」到其他項目上互換` : "⠿ 拖曳到其他項目上放開即可互換");
+          }
+        };
+
+        const finish = (commit) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onCancel);
+          clearTargets();
+          dragEl.classList.remove("is-dragging");
+          dragEl.style.transform = "";
+          showDragSwapHint("");
+          if (commit && moved && targetEl && targetIdx >= 0 && targetIdx !== fromIdx && typeof onSwap === "function") {
+            onSwap(dragEl, targetEl, fromIdx, targetIdx);
           }
         };
 
@@ -1039,9 +1217,7 @@
     tpSubCatFilter = "全部";
     tripMapLayerFilter = "全部";
     stopMapPickMode();
-    const days = getTripDays(tripId);
-    const todayIdx = days.findIndex(d => d.day_date === getJstParts().iso);
-    selectedDayIdx = todayIdx >= 0 ? todayIdx : 0;
+    applyAutoDaySelection(tripId);
     const trip = getActiveTrip();
     formCustomSplit = (trip && Array.isArray(trip.travelers) && trip.travelers.length) ? trip.travelers.slice() : ["我", "旅伴"];
     savePref();
@@ -1641,7 +1817,7 @@
   });
 
   // Shared Place Card Renderer & Inline Editor (used by both Hub Places and Trip Places!)
-  function renderPlaceCardHtml(p, isHub, isEditing, tripNameById) {
+  function renderPlaceCardHtml(p, isHub, isEditing, tripNameById, showDragHandle = false) {
     const trips = DB.store.trips || [];
     const curDays = (!isHub && activeTripId) ? getTripDays(activeTripId) : [];
     const href = (p.url && p.url.trim()) ? p.url.trim() : mapUrl(`${p.name} ${p.city || "日本"}`);
@@ -1723,8 +1899,9 @@
     const statusCls = (p.visit_status === "已訂位" || p.visit_status === "已造訪") ? "badge-teal" : "badge-amber";
     const hasCoords = p.lat != null && p.lng != null && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng));
     return `
-      <div class="rest-card ${collapsed ? "is-collapsed" : ""}">
+      <div class="rest-card ${collapsed ? "is-collapsed" : ""}" data-place-id="${p.id}" data-place-label="${escapeHtml(p.name)}">
         <div class="cc-head" data-place-toggle="${p.id}">
+          ${showDragHandle ? `<span class="drag-handle drag-handle-sm place-drag-handle" data-stop-toggle title="按住拖曳與其他景點互換">⠿</span>` : ""}
           <div class="cc-main">
             <div class="cc-title-row">
               ${p.city ? `<span class="badge badge-navy" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(p.city)}</span>` : ""}
@@ -1865,6 +2042,17 @@
         }
         try {
           await DB.upsertPlace(updated);
+          if (!isHub && (updated.visit_time !== p.visit_time || updated.day_date !== p.day_date)) {
+            const affectedDates = new Set([p.day_date, updated.day_date].filter(Boolean));
+            for (const dt of affectedDates) {
+              const dayObj = (DB.store.days || []).find(d => d.trip_id === activeTripId && d.day_date === dt);
+              if (dayObj && dayObj.slots && Array.isArray(dayObj.slots._placeOrder) && dayObj.slots._placeOrder.includes(p.id)) {
+                const nextOrd = dayObj.slots._placeOrder.filter(x => x !== p.id);
+                const nextSlots = Object.assign({}, dayObj.slots, { _placeOrder: nextOrd });
+                await DB.updateDay(dayObj.id, { slots: nextSlots });
+              }
+            }
+          }
           if (isHub) { editingHubPlaceId = null; renderHubPlaces(); renderHubTrips(); }
           else { editingPlaceId = null; renderTripPlaces(); renderTripMap(); renderDayContent(); }
           showToast("已儲存地點資料 ✓");
@@ -2019,28 +2207,97 @@
     fillTripSettingsForm();
   }
 
-  // ---- Trip View 1: Daily Itinerary (with Direct Per-Slot Edit, Full Day Edit, Add/Delete Day!) ----
+  // ---- Trip View 1: Daily Itinerary (with Auto Date Jump, Hide Past Days, Intraday Drag-Swap & Swap Days!) ----
   function renderDayStrip() {
+    const trip = getActiveTrip();
     const days = getTripDays(activeTripId);
     if (selectedDayIdx >= days.length) selectedDayIdx = Math.max(0, days.length - 1);
-    const jstIso = getJstParts().iso;
+    const todayIso = getTripTodayIso(trip);
+    const hidePast = isHidePastDaysEnabled();
+    const pastCount = days.filter(d => d.day_date < todayIso).length;
+    const upcomingIdx = days.findIndex(d => d.day_date >= todayIso);
+    const hasUpcoming = upcomingIdx >= 0;
+    const effectiveHidePast = hidePast && pastCount > 0 && hasUpcoming;
+
+    // If past days are hidden and current selection is in the past, auto-advance to today/upcoming
+    if (effectiveHidePast && days[selectedDayIdx] && days[selectedDayIdx].day_date < todayIso) {
+      selectedDayIdx = upcomingIdx;
+    }
+
+    const todayIdx = days.findIndex(d => d.day_date === todayIso);
+    const visibleEntries = days
+      .map((d, idx) => ({ d, idx }))
+      .filter(({ d }) => !effectiveHidePast || d.day_date >= todayIso);
+
     const strip = document.getElementById("dayStrip");
-    strip.innerHTML = days.map((d, idx) => {
-      const isToday = d.day_date === jstIso;
+    let stripHtml = "";
+
+    // Toggle pill to reveal/hide past days when trip has both past and upcoming days
+    if (pastCount > 0 && hasUpcoming) {
+      stripHtml += effectiveHidePast
+        ? `<button type="button" class="day-pill day-past-toggle" id="togglePastDaysBtn" title="顯示已過去的行程">
+            <span class="dp-date">👁️</span>
+            <span class="dp-dow">過往${pastCount}天</span>
+            <span class="dp-tag nopass">顯示</span>
+          </button>`
+        : `<button type="button" class="day-pill day-past-toggle is-showing" id="togglePastDaysBtn" title="隱藏已過去的行程">
+            <span class="dp-date">🙈</span>
+            <span class="dp-dow">藏過往</span>
+            <span class="dp-tag nopass">收起</span>
+          </button>`;
+    }
+
+    stripHtml += visibleEntries.map(({ d, idx }) => {
+      const isToday = d.day_date === todayIso;
+      const isPast = d.day_date < todayIso;
       return `
-        <button type="button" class="day-pill ${idx === selectedDayIdx ? "active" : ""} ${isToday ? "is-today" : ""}" data-day-idx="${idx}">
+        <button type="button" class="day-pill ${idx === selectedDayIdx ? "active" : ""} ${isToday ? "is-today" : ""} ${isPast ? "is-past" : ""}" data-day-idx="${idx}">
           <span class="dp-date">${fmtShortDate(d.day_date)}${isToday ? "●" : ""}</span>
-          <span class="dp-dow">週${getDowZh(d.day_date)}</span>
+          <span class="dp-dow">週${getDowZh(d.day_date)}${isPast ? "·過" : ""}</span>
           <span class="dp-tag ${d.is_pass ? "" : "nopass"}">${escapeHtml(d.pass_tag || ("D" + (idx + 1)))}</span>
         </button>
       `;
-    }).join("") + `
+    }).join("");
+
+    if (days.length >= 2) {
+      stripHtml += `
+        <button type="button" class="day-pill day-util-pill" id="stripSwapDaysBtn" title="互換任意兩天的行程">
+          <span class="dp-date">⇄</span>
+          <span class="dp-dow">互換日</span>
+          <span class="dp-tag nopass">對調</span>
+        </button>
+      `;
+    }
+
+    stripHtml += `
       <button type="button" class="day-pill" id="addTripDayBtn" style="border-style:dashed;">
         <span class="dp-date">➕</span>
         <span class="dp-dow">加一天</span>
         <span class="dp-tag nopass">新增</span>
       </button>
     `;
+
+    strip.innerHTML = stripHtml;
+
+    const togglePastBtn = document.getElementById("togglePastDaysBtn");
+    if (togglePastBtn) {
+      togglePastBtn.addEventListener("click", () => {
+        pref.hidePastDays = !isHidePastDaysEnabled();
+        savePref();
+        if (isHidePastDaysEnabled() && days[selectedDayIdx] && days[selectedDayIdx].day_date < todayIso && hasUpcoming) {
+          selectedDayIdx = upcomingIdx;
+        }
+        renderDayStrip();
+        renderDayContent();
+        showToast(isHidePastDaysEnabled() ? `已隱藏 ${pastCount} 天過去行程` : `已顯示 ${pastCount} 天過去行程`);
+      });
+    }
+
+    const stripSwapBtn = document.getElementById("stripSwapDaysBtn");
+    if (stripSwapBtn) {
+      stripSwapBtn.addEventListener("click", () => openSwapDaysModal(selectedDayIdx));
+    }
+
     strip.querySelectorAll("[data-day-idx]").forEach(el => {
       el.addEventListener("click", () => {
         selectedDayIdx = Number(el.dataset.dayIdx);
@@ -2059,10 +2316,10 @@
     const addDayBtn = document.getElementById("addTripDayBtn");
     if (addDayBtn) {
       addDayBtn.addEventListener("click", async () => {
-        const trip = getActiveTrip();
-        if (!trip) return;
+        const curTrip = getActiveTrip();
+        if (!curTrip) return;
         const last = days[days.length - 1];
-        const nextD = last ? new Date(`${last.day_date}T12:00:00`) : new Date(`${trip.start_date}T12:00:00`);
+        const nextD = last ? new Date(`${last.day_date}T12:00:00`) : new Date(`${curTrip.start_date}T12:00:00`);
         if (last) nextD.setDate(nextD.getDate() + 1);
         const defIso = nextD.toISOString().slice(0, 10);
         const inputDate = prompt("請輸入新的一天日期（格式 YYYY-MM-DD）：", defIso);
@@ -2075,13 +2332,13 @@
         try {
           await DB.addDay({
             id: DB.makeUuid(),
-            trip_id: trip.id,
+            trip_id: curTrip.id,
             day_date: iso,
             day_index: days.length + 1,
             pass_tag: `Day ${days.length + 1}`,
             is_pass: false,
-            stay: trip.country || "",
-            loc_name: trip.country || "",
+            stay: curTrip.country || "",
+            loc_name: curTrip.country || "",
             loc_lat: null,
             loc_lon: null,
             theme: `Day ${days.length + 1} 自由行程`,
@@ -2096,8 +2353,12 @@
             custom_links: [],
             note: ""
           });
-          const updatedDays = getTripDays(trip.id);
+          const updatedDays = getTripDays(curTrip.id);
           selectedDayIdx = updatedDays.findIndex(x => x.day_date === iso);
+          if (iso < todayIso && isHidePastDaysEnabled()) {
+            pref.hidePastDays = false;
+            savePref();
+          }
           renderDayStrip();
           renderDayContent();
           showToast(`已新增 ${iso} ✓`);
@@ -2114,9 +2375,12 @@
       container.innerHTML = `<div class="card small-muted">這趟旅程尚未建立每日行程。</div>`;
       return;
     }
+    const todayIso = getTripTodayIso(trip);
+    const todayIdx = days.findIndex(x => x.day_date === todayIso);
     const d = days[selectedDayIdx] || days[0];
     const jst = getJstParts();
-    const isTodayDay = d.day_date === jst.iso;
+    const isTodayDay = d.day_date === todayIso;
+    const isPastDay = d.day_date < todayIso;
     const slots = d.slots || {};
     const doneMap = d.done_slots || {};
     const wBadge = weatherCache[d.day_date]
@@ -2130,8 +2394,12 @@
     let html = `
       <div class="card hero-card">
         <div class="hero-day-label">
-          <span>DAY ${selectedDayIdx + 1} ・ ${escapeHtml(d.day_date)} (週${getDowZh(d.day_date)})</span>
-          <button type="button" id="toggleEditDayBtn" class="badge badge-glass-link" style="font-size:11px;padding:2px 8px;">${editingDayPanel ? "收起編輯" : "✏️ 編輯當日"}</button>
+          <span>DAY ${selectedDayIdx + 1} ・ ${escapeHtml(d.day_date)} (週${getDowZh(d.day_date)})${isTodayDay ? " ・今天" : isPastDay ? " ・已過" : ""}</span>
+          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+            ${todayIdx >= 0 && selectedDayIdx !== todayIdx ? `<button type="button" id="jumpToTodayBtn" class="badge badge-glass-link" style="font-size:11px;padding:2px 7px;">📅 今天</button>` : ""}
+            ${days.length >= 2 ? `<button type="button" id="openSwapDaysBtn" class="badge badge-glass-link" style="font-size:11px;padding:2px 7px;">⇄ 互換</button>` : ""}
+            <button type="button" id="toggleEditDayBtn" class="badge badge-glass-link" style="font-size:11px;padding:2px 8px;">${editingDayPanel ? "收起編輯" : "✏️ 編輯當日"}</button>
+          </div>
         </div>
         <div class="hero-title">${escapeHtml(d.theme || "尚未設定本日主題")}</div>
         <div class="hero-badges">
@@ -2318,12 +2586,22 @@
       `;
     }
 
-    // Morning / Lunch / Afternoon / Dinner / Evening — Clean Visual Timeline
+    // Morning / Lunch / Afternoon / Dinner / Evening — Clean Visual Timeline (with Intraday Drag-to-Swap!)
     const slotFolded = (k) => editingSlotKey !== k && isCollapsed(`dayslot::${d.id}::${k}`, false);
-    html += `<div class="day-timeline">`;
+    const hasEvening = !!(slots.eveningTransit || slots.eveningPlan || editingSlotKey === "evening");
+    const slotHandle = (k) => editingSlotKey === k
+      ? ""
+      : `<span class="drag-handle drag-handle-sm slot-drag-handle" title="按住拖曳與其他時段互換">⠿</span>`;
     html += `
-      <div class="slot-card ${doneMap.morning ? "is-done" : ""} ${slotFolded("morning") ? "is-folded is-collapsed" : ""}">
-        <div class="slot-head"><span class="slot-label" data-slot-fold="morning">🌅 早上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("morning")}</div>
+      <div class="list-toolbar" style="margin-bottom:6px;">
+        <span class="small-muted">💡 按住 <b>⠿</b> 可拖曳互換本日時段／景點順序</span>
+        ${!hasEvening ? `<button type="button" id="addEveningSlotBtn" class="jr-edit-toggle" style="flex-shrink:0;">＋ 晚上</button>` : ""}
+      </div>
+    `;
+    html += `<div id="dayTimelineList" class="day-timeline">`;
+    html += `
+      <div class="slot-card ${doneMap.morning ? "is-done" : ""} ${slotFolded("morning") ? "is-folded is-collapsed" : ""}" data-slot-key="morning" data-slot-label="🌅 早上">
+        <div class="slot-head"><div class="slot-title-group">${slotHandle("morning")}<span class="slot-label" data-slot-fold="morning">🌅 早上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span></div>${doneBtn("morning")}</div>
         <div class="slot-content-wrap">
           ${slots.morningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.morningTransit)}</div>` : ""}
           <p class="slot-body">${escapeHtml(slots.morningPlan || "（尚未填寫，點右上角 ✏️ 編輯）")}</p>
@@ -2332,8 +2610,8 @@
       </div>
     `;
     html += `
-      <div class="meal-card ${doneMap.lunch ? "is-done" : ""} ${slotFolded("lunch") ? "is-folded is-collapsed" : ""}">
-        <div class="meal-top"><div class="meal-title" data-slot-fold="lunch">🍜 午餐 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></div>${doneBtn("lunch")}</div>
+      <div class="meal-card ${doneMap.lunch ? "is-done" : ""} ${slotFolded("lunch") ? "is-folded is-collapsed" : ""}" data-slot-key="lunch" data-slot-label="🍜 午餐">
+        <div class="meal-top"><div class="slot-title-group">${slotHandle("lunch")}<div class="meal-title" data-slot-fold="lunch">🍜 午餐 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></div></div>${doneBtn("lunch")}</div>
         <div class="meal-content-wrap">
           <div class="meal-text">${escapeHtml(slots.lunch || "尚未安排")}</div>
           ${slotEditorHtml("lunch")}
@@ -2342,8 +2620,8 @@
       </div>
     `;
     html += `
-      <div class="slot-card ${doneMap.afternoon ? "is-done" : ""} ${slotFolded("afternoon") ? "is-folded is-collapsed" : ""}">
-        <div class="slot-head"><span class="slot-label" data-slot-fold="afternoon">☀️ 下午 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("afternoon")}</div>
+      <div class="slot-card ${doneMap.afternoon ? "is-done" : ""} ${slotFolded("afternoon") ? "is-folded is-collapsed" : ""}" data-slot-key="afternoon" data-slot-label="☀️ 下午">
+        <div class="slot-head"><div class="slot-title-group">${slotHandle("afternoon")}<span class="slot-label" data-slot-fold="afternoon">☀️ 下午 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span></div>${doneBtn("afternoon")}</div>
         <div class="slot-content-wrap">
           ${slots.afternoonTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.afternoonTransit)}</div>` : ""}
           <p class="slot-body">${escapeHtml(slots.afternoonPlan || "（尚未填寫，點右上角 ✏️ 編輯）")}</p>
@@ -2353,8 +2631,8 @@
       </div>
     `;
     html += `
-      <div class="meal-card ${doneMap.dinner ? "is-done" : ""} ${slotFolded("dinner") ? "is-folded is-collapsed" : ""}">
-        <div class="meal-top"><div class="meal-title" data-slot-fold="dinner">🍻 晚餐 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></div>${doneBtn("dinner")}</div>
+      <div class="meal-card ${doneMap.dinner ? "is-done" : ""} ${slotFolded("dinner") ? "is-folded is-collapsed" : ""}" data-slot-key="dinner" data-slot-label="🍻 晚餐">
+        <div class="meal-top"><div class="slot-title-group">${slotHandle("dinner")}<div class="meal-title" data-slot-fold="dinner">🍻 晚餐 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></div></div>${doneBtn("dinner")}</div>
         <div class="meal-content-wrap">
           <div class="meal-text">${escapeHtml(slots.dinner || "尚未安排")}</div>
           ${slotEditorHtml("dinner")}
@@ -2362,10 +2640,10 @@
         </div>
       </div>
     `;
-    if (slots.eveningTransit || slots.eveningPlan || editingSlotKey === "evening") {
+    if (hasEvening) {
       html += `
-        <div class="slot-card ${doneMap.evening ? "is-done" : ""} ${slotFolded("evening") ? "is-folded is-collapsed" : ""}">
-          <div class="slot-head"><span class="slot-label" data-slot-fold="evening">🌙 晚上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span>${doneBtn("evening")}</div>
+        <div class="slot-card ${doneMap.evening ? "is-done" : ""} ${slotFolded("evening") ? "is-folded is-collapsed" : ""}" data-slot-key="evening" data-slot-label="🌙 晚上">
+          <div class="slot-head"><div class="slot-title-group">${slotHandle("evening")}<span class="slot-label" data-slot-fold="evening">🌙 晚上 <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span></span></div>${doneBtn("evening")}</div>
           <div class="slot-content-wrap">
             ${slots.eveningTransit ? `<div class="transit-bar"><strong>🚆 交通</strong>${escapeHtml(slots.eveningTransit)}</div>` : ""}
             <p class="slot-body">${escapeHtml(slots.eveningPlan || "")}</p>
@@ -2376,7 +2654,53 @@
     }
     html += `</div>`;
 
-    // Custom Stops (compact, collapsed by default when empty)
+    // Bound Day Attractions / Places (non-meal places assigned to this day — draggable to swap order!)
+    const daySpots = dayPlaces.filter(p => !["早餐", "午餐", "下午茶", "晚餐", "宵夜"].includes(p.meal));
+    if (daySpots.length) {
+      const spotsCol = isCollapsed("daysec::dayspots", false);
+      html += `
+        <div class="card ${spotsCol ? "is-collapsed" : ""}" style="padding:12px 14px;">
+          <div class="sec-card-toggle" data-daysec-toggle="daysec::dayspots" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="font-size:13px;font-weight:800;">📍 本日已排定景點（${daySpots.length}）</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" id="goDayPlacesTabBtn" class="jr-edit-toggle">管理 ↗</button>
+              <span class="cc-chevron">▾</span>
+            </div>
+          </div>
+          <div class="sec-card-body">
+            ${daySpots.length >= 2 ? `<div class="small-muted" style="margin-top:6px;">按住 <b>⠿</b> 可拖曳互換本日景點順序（同步更新景點分頁）</div>` : ""}
+            <div id="daySpotsList">
+              ${daySpots.map(p => {
+                const href = (p.url && p.url.trim()) ? p.url.trim() : mapUrl(`${p.name} ${p.city || ""}`);
+                const stCls = (p.visit_status === "已訂位" || p.visit_status === "已造訪") ? "badge-teal" : "badge-amber";
+                return `
+                  <div class="custom-stop-row day-spot-row" data-place-id="${p.id}" data-place-label="${escapeHtml(p.name)}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
+                        ${daySpots.length >= 2 ? `<span class="drag-handle drag-handle-sm spot-drag-handle" title="按住拖曳互換順序">⠿</span>` : ""}
+                        <div style="min-width:0;flex:1;">
+                          <div style="font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                            ${p.visit_time ? `<span class="badge badge-navy" style="font-size:10.5px;padding:1px 6px;">${escapeHtml(p.visit_time)}</span>` : ""}
+                            <span>${escapeHtml(PLACE_CAT_ICONS[p.category] || "📍")} ${escapeHtml(p.name)}</span>
+                          </div>
+                          ${p.note ? `<div class="small-muted" style="margin-top:2px;">${escapeHtml(p.note)}</div>` : ""}
+                        </div>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                        <span class="badge ${stCls}" style="font-size:10.5px;padding:1px 6px;">${escapeHtml(p.visit_status)}</span>
+                        <a class="map-chip" style="padding:2px 7px;font-size:11px;" target="_blank" rel="noopener" href="${escapeHtml(href)}">🗺️</a>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Custom Stops (compact, collapsed by default when empty; supports drag-to-reorder!)
     const stops = Array.isArray(d.custom_stops) ? d.custom_stops : [];
     const stopsCol = isCollapsed("daysec::stops", stops.length === 0) && !editingStopKey;
     html += `
@@ -2389,6 +2713,8 @@
           </div>
         </div>
         <div class="sec-card-body">
+        ${stops.length >= 2 && !editingStopKey ? `<div class="small-muted" style="margin-top:6px;">按住 <b>⠿</b> 可拖曳調整順序</div>` : ""}
+        <div id="dayStopsList">
         ${stops.map(st => {
           if (editingStopKey === `${d.id}::${st.id}`) {
             return `
@@ -2406,8 +2732,9 @@
             `;
           }
           return `
-            <div class="custom-stop-row ${st.done ? "done" : ""}">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div class="custom-stop-row ${st.done ? "done" : ""}" data-stop-id="${st.id}">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                ${stops.length >= 2 && !editingStopKey ? `<span class="drag-handle drag-handle-sm stop-drag-handle" title="按住拖曳調整順序">⠿</span>` : ""}
                 <label style="display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;cursor:pointer;">
                   <input type="checkbox" data-toggle-stop="${st.id}" ${st.done ? "checked" : ""} style="margin-top:3px;accent-color:var(--teal);width:17px;height:17px;" />
                   <div style="min-width:0;">
@@ -2426,6 +2753,7 @@
             </div>
           `;
         }).join("")}
+        </div>
         <div id="dayStopPanel" class="link-add-panel">
           <div class="form-row-2">
             <input id="newStopTime" class="jr-input" type="text" placeholder="時間（例：15:30）" />
@@ -2451,7 +2779,8 @@
       editLinkObj = editLinkKind === "curated" ? curatedLinks[editLinkIdx] : customLinks[editLinkIdx];
       activeToolboxTab = "links";
     }
-    const mapCount = (d.maps || []).length + (trip.hotel_url ? 1 : 0);
+    const dayMaps = Array.isArray(d.maps) ? d.maps : [];
+    const mapCount = dayMaps.length + (trip.hotel_url ? 1 : 0);
     const linkCount = curatedLinks.length + customLinks.length;
     const tbCol = isCollapsed("daysec::toolbox", false) && !editLinkObj;
 
@@ -2470,9 +2799,15 @@
           </div>
 
           <div class="toolbox-pane ${activeToolboxTab === "maps" ? "active" : ""}" data-tb-pane="maps">
+            ${dayMaps.length >= 2 ? `<div class="small-muted" style="margin-bottom:6px;">按住 <b>⠿</b> 可拖曳互換導航景點順序</div>` : ""}
             <div class="map-chips" style="margin-top:0;">
               ${trip.hotel_url ? `<a class="map-chip hotel-chip" target="_blank" rel="noopener" href="${escapeHtml(trip.hotel_url)}">🏨 回飯店 (Maps)</a>` : ""}
-              ${(d.maps || []).map(m => `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`).join("")}
+              <span id="dayMapsSortable" class="map-chips-sortable">
+                ${dayMaps.map((m, mi) => dayMaps.length >= 2
+                  ? `<span class="map-chip map-chip-draggable" data-map-idx="${mi}" data-map-label="${escapeHtml(m)}"><span class="drag-handle drag-handle-xs map-drag-handle" title="按住拖曳互換順序">⠿</span><a target="_blank" rel="noopener" href="${mapUrl(m)}" style="color:inherit;text-decoration:none;">🗺️ ${escapeHtml(m)}</a></span>`
+                  : `<a class="map-chip" target="_blank" rel="noopener" href="${mapUrl(m)}">🗺️ ${escapeHtml(m)}</a>`
+                ).join("")}
+              </span>
               ${!mapCount ? `<span class="small-muted">尚未設定本日導航景點，可點上方「✏️ 編輯當日」加入。</span>` : ""}
             </div>
             <div style="margin-top:9px;text-align:right;">
@@ -2592,6 +2927,41 @@
       });
     });
 
+    const jumpTodayBtn = document.getElementById("jumpToTodayBtn");
+    if (jumpTodayBtn) {
+      jumpTodayBtn.addEventListener("click", () => {
+        if (todayIdx >= 0) {
+          selectedDayIdx = todayIdx;
+          editingDayPanel = false;
+          editingSlotKey = null;
+          editingStopKey = null;
+          editingLinkKey = null;
+          renderDayStrip();
+          renderDayContent();
+          showToast(`已跳至今日行程 (${fmtShortDate(todayIso)}) ✓`);
+        }
+      });
+    }
+    const openSwapBtn = document.getElementById("openSwapDaysBtn");
+    if (openSwapBtn) {
+      openSwapBtn.addEventListener("click", () => openSwapDaysModal(selectedDayIdx));
+    }
+    const addEveningBtn = document.getElementById("addEveningSlotBtn");
+    if (addEveningBtn) {
+      addEveningBtn.addEventListener("click", () => {
+        editingSlotKey = "evening";
+        renderDayContent();
+      });
+    }
+    const goDayPlacesBtn = document.getElementById("goDayPlacesTabBtn");
+    if (goDayPlacesBtn) {
+      goDayPlacesBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        tpFilter = d.day_date;
+        switchTripTab("places");
+      });
+    }
+
     document.getElementById("toggleEditDayBtn").addEventListener("click", () => {
       editingDayPanel = !editingDayPanel;
       renderDayContent();
@@ -2601,6 +2971,19 @@
       saveDayBtn.addEventListener("click", async () => {
         const latVal = parseFloat(document.getElementById("edLat").value);
         const lonVal = parseFloat(document.getElementById("edLon").value);
+        const nextSlots = {
+          morningTransit: document.getElementById("edMT").value.trim(),
+          morningPlan: document.getElementById("edMP").value.trim(),
+          lunch: document.getElementById("edLunch").value.trim(),
+          afternoonTransit: document.getElementById("edAT").value.trim(),
+          afternoonPlan: document.getElementById("edAP").value.trim(),
+          dinner: document.getElementById("edDinner").value.trim(),
+          eveningTransit: document.getElementById("edET").value.trim(),
+          eveningPlan: document.getElementById("edEP").value.trim()
+        };
+        if (d.slots && Array.isArray(d.slots._placeOrder)) {
+          nextSlots._placeOrder = d.slots._placeOrder.slice();
+        }
         const patch = {
           theme: document.getElementById("edTheme").value.trim(),
           pass_tag: document.getElementById("edPassTag").value.trim(),
@@ -2609,16 +2992,7 @@
           loc_lon: isNaN(lonVal) ? null : lonVal,
           tip: document.getElementById("edTip").value.trim(),
           maps: document.getElementById("edMaps").value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
-          slots: {
-            morningTransit: document.getElementById("edMT").value.trim(),
-            morningPlan: document.getElementById("edMP").value.trim(),
-            lunch: document.getElementById("edLunch").value.trim(),
-            afternoonTransit: document.getElementById("edAT").value.trim(),
-            afternoonPlan: document.getElementById("edAP").value.trim(),
-            dinner: document.getElementById("edDinner").value.trim(),
-            eveningTransit: document.getElementById("edET").value.trim(),
-            eveningPlan: document.getElementById("edEP").value.trim()
-          }
+          slots: nextSlots
         };
         try {
           await DB.updateDay(d.id, patch);
@@ -2804,6 +3178,111 @@
       });
     });
 
+    // Intraday Drag-to-Swap: Timeline Slots (早上 / 午餐 / 下午 / 晚餐 / 晚上)
+    const timelineEl = document.getElementById("dayTimelineList");
+    if (timelineEl && !editingSlotKey) {
+      attachPointerSwap(timelineEl, {
+        itemSelector: "[data-slot-key]",
+        handleSelector: ".slot-drag-handle",
+        getLabel: (el) => el.dataset.slotLabel || el.dataset.slotKey,
+        verticalOnly: true,
+        onSwap: async (fromEl, toEl) => {
+          const kA = fromEl.dataset.slotKey;
+          const kB = toEl.dataset.slotKey;
+          if (!kA || !kB || kA === kB) return;
+          const isMeal = (k) => k === "lunch" || k === "dinner";
+          const nextSlots = Object.assign({}, d.slots || {});
+          const nextDone = Object.assign({}, d.done_slots || {});
+
+          if (!isMeal(kA) && !isMeal(kB)) {
+            const tmpT = nextSlots[kA + "Transit"] || "";
+            const tmpP = nextSlots[kA + "Plan"] || "";
+            nextSlots[kA + "Transit"] = nextSlots[kB + "Transit"] || "";
+            nextSlots[kA + "Plan"] = nextSlots[kB + "Plan"] || "";
+            nextSlots[kB + "Transit"] = tmpT;
+            nextSlots[kB + "Plan"] = tmpP;
+          } else if (isMeal(kA) && isMeal(kB)) {
+            const tmp = nextSlots[kA] || "";
+            nextSlots[kA] = nextSlots[kB] || "";
+            nextSlots[kB] = tmp;
+          } else {
+            const actKey = isMeal(kA) ? kB : kA;
+            const mealKey = isMeal(kA) ? kA : kB;
+            const tmpP = nextSlots[actKey + "Plan"] || "";
+            nextSlots[actKey + "Plan"] = nextSlots[mealKey] || "";
+            nextSlots[mealKey] = tmpP;
+          }
+
+          const tmpDone = !!nextDone[kA];
+          nextDone[kA] = !!nextDone[kB];
+          nextDone[kB] = tmpDone;
+
+          try {
+            await DB.updateDay(d.id, { slots: nextSlots, done_slots: nextDone });
+            renderDayContent();
+            showToast(`已互換「${fromEl.dataset.slotLabel}」與「${toEl.dataset.slotLabel}」行程 ✓`);
+          } catch (err) {
+            showToast("互換失敗：" + (err.message || err));
+          }
+        }
+      });
+    }
+
+    // Intraday Drag-to-Swap: Bound Day Spots (non-meal places assigned to this day)
+    const daySpotsEl = document.getElementById("daySpotsList");
+    if (daySpotsEl && daySpots.length >= 2) {
+      attachPointerSwap(daySpotsEl, {
+        itemSelector: ".day-spot-row",
+        handleSelector: ".spot-drag-handle",
+        getLabel: (el) => el.dataset.placeLabel || "",
+        verticalOnly: true,
+        onSwap: async (fromEl, toEl) => {
+          await swapTwoPlaces(fromEl.dataset.placeId, toEl.dataset.placeId);
+        }
+      });
+    }
+
+    // Intraday Drag-to-Reorder: Custom Stops (本日臨時加點行程)
+    const stopsListEl = document.getElementById("dayStopsList");
+    if (stopsListEl && stops.length >= 2 && !editingStopKey) {
+      attachPointerSortable(stopsListEl, {
+        itemSelector: ".custom-stop-row",
+        handleSelector: ".stop-drag-handle",
+        onReorder: async (fromIdx, toIdx) => {
+          const next = stops.slice();
+          const [movedItem] = next.splice(fromIdx, 1);
+          next.splice(toIdx, 0, movedItem);
+          try {
+            await DB.updateDay(d.id, { custom_stops: next });
+            renderDayContent();
+            showToast("已調整本日加點順序 ✓");
+          } catch (err) { showToast("排序失敗：" + (err.message || err)); }
+        }
+      });
+    }
+
+    // Intraday Drag-to-Swap: Quick Navigation Map Chips (d.maps)
+    const mapsSortEl = document.getElementById("dayMapsSortable");
+    if (mapsSortEl && dayMaps.length >= 2) {
+      attachPointerSwap(mapsSortEl, {
+        itemSelector: ".map-chip-draggable",
+        handleSelector: ".map-drag-handle",
+        getLabel: (el) => el.dataset.mapLabel || "",
+        verticalOnly: false,
+        onSwap: async (fromEl, toEl, fromIdx, toIdx) => {
+          const nextMaps = dayMaps.slice();
+          const tmp = nextMaps[fromIdx];
+          nextMaps[fromIdx] = nextMaps[toIdx];
+          nextMaps[toIdx] = tmp;
+          try {
+            await DB.updateDay(d.id, { maps: nextMaps });
+            renderDayContent();
+            showToast(`已互換「${fromEl.dataset.mapLabel}」與「${toEl.dataset.mapLabel}」導航順序 ✓`);
+          } catch (err) { showToast("互換失敗：" + (err.message || err)); }
+        }
+      });
+    }
+
     // Note (debounced cloud save)
     let noteTimer = null;
     document.getElementById("dayNoteInput").addEventListener("input", (e) => {
@@ -2812,6 +3291,225 @@
       noteTimer = setTimeout(() => DB.updateDay(d.id, { note: val }).catch(() => {}), 900);
     });
   }
+
+  // ---- Shared Intraday / Cross-Day Place Swap Helper ----
+  async function swapTwoPlaces(idA, idB) {
+    if (!idA || !idB || idA === idB) return;
+    const allTripPlaces = getTripPlaces(activeTripId);
+    const pA = allTripPlaces.find(x => x.id === idA);
+    const pB = allTripPlaces.find(x => x.id === idB);
+    if (!pA || !pB) return;
+
+    const sameDay = (pA.day_date || "") === (pB.day_date || "");
+    try {
+      if (sameDay && pA.day_date) {
+        // Build full current day order and swap positions of A and B
+        const dayObj = (DB.store.days || []).find(d => d.trip_id === activeTripId && d.day_date === pA.day_date);
+        const sameDayList = allTripPlaces.filter(x => x.day_date === pA.day_date);
+        const ord = sameDayList.map(x => x.id);
+        const idxA = ord.indexOf(pA.id);
+        const idxB = ord.indexOf(pB.id);
+        if (idxA >= 0 && idxB >= 0) {
+          ord[idxA] = pB.id;
+          ord[idxB] = pA.id;
+        }
+        // Swap explicit visit_time if either has one
+        const hasTime = !!((pA.visit_time || "").trim() || (pB.visit_time || "").trim());
+        if (hasTime) {
+          const nextA = Object.assign({}, pA, { visit_time: pB.visit_time || "" });
+          const nextB = Object.assign({}, pB, { visit_time: pA.visit_time || "" });
+          await DB.upsertPlace(nextA);
+          await DB.upsertPlace(nextB);
+        }
+        if (dayObj) {
+          const nextSlots = Object.assign({}, dayObj.slots || {}, { _placeOrder: ord });
+          await DB.updateDay(dayObj.id, { slots: nextSlots });
+        }
+        renderDayContent();
+        renderTripPlaces();
+        if (pref.tripTab === "places") renderTripMap(false);
+        showToast(`已互換「${pA.name}」與「${pB.name}」的順序 ✓`);
+      } else {
+        // Cross-day (or with 備用): swap day_date (and visit_time if either has one)
+        const nextA = Object.assign({}, pA, { day_date: pB.day_date || null, visit_time: pB.visit_time || "" });
+        const nextB = Object.assign({}, pB, { day_date: pA.day_date || null, visit_time: pA.visit_time || "" });
+        await DB.upsertPlace(nextA);
+        await DB.upsertPlace(nextB);
+        // Clean stale _placeOrder references on both affected days
+        for (const dt of [pA.day_date, pB.day_date].filter(Boolean)) {
+          const dayObj = (DB.store.days || []).find(d => d.trip_id === activeTripId && d.day_date === dt);
+          if (dayObj && dayObj.slots && Array.isArray(dayObj.slots._placeOrder)) {
+            const nextOrd = dayObj.slots._placeOrder.map(id => (id === pA.id ? pB.id : id === pB.id ? pA.id : id));
+            await DB.updateDay(dayObj.id, { slots: Object.assign({}, dayObj.slots, { _placeOrder: nextOrd }) });
+          }
+        }
+        renderDayContent();
+        renderTripPlaces();
+        if (pref.tripTab === "places") renderTripMap(true);
+        const lblA = nextA.day_date ? fmtShortDate(nextA.day_date) : "備用";
+        const lblB = nextB.day_date ? fmtShortDate(nextB.day_date) : "備用";
+        showToast(`已互換日期：「${pA.name}」→ ${lblA}、「${pB.name}」→ ${lblB} ✓`);
+      }
+    } catch (err) {
+      showToast("互換失敗：" + (err.message || err));
+    }
+  }
+
+  // ---- Swap Entire Daily Itineraries Modal & Logic ----
+  const swapDaysModal = document.getElementById("swapDaysModal");
+  const swapDayASel = document.getElementById("swapDayASel");
+  const swapDayBSel = document.getElementById("swapDayBSel");
+
+  function updateSwapDaysPreview() {
+    const days = getTripDays(activeTripId);
+    const dayA = days.find(x => x.id === swapDayASel.value);
+    const dayB = days.find(x => x.id === swapDayBSel.value);
+    const prevEl = document.getElementById("swapDaysPreview");
+    const confirmBtn = document.getElementById("confirmSwapDaysBtn");
+    if (!dayA || !dayB || dayA.id === dayB.id) {
+      prevEl.innerHTML = `<div class="small-muted" style="text-align:center;">請選擇兩個不同的日期進行互換。</div>`;
+      if (confirmBtn) confirmBtn.disabled = true;
+      return;
+    }
+    if (confirmBtn) confirmBtn.disabled = false;
+    const idxA = days.indexOf(dayA) + 1;
+    const idxB = days.indexOf(dayB) + 1;
+
+    const tripPlaces = getTripPlaces(activeTripId);
+    const placesCnt = tripPlaces.filter(p => p.day_date === dayA.day_date || p.day_date === dayB.day_date).length;
+    const bkCnt = getTripBookings(activeTripId).filter(b => b.day_date === dayA.day_date || b.day_date === dayB.day_date).length;
+    const docsCnt = getTripDocs(activeTripId).filter(doc => doc.day_date === dayA.day_date || doc.day_date === dayB.day_date).length;
+
+    document.getElementById("swapSyncPlacesLbl").textContent = `同時互換兩日綁定的景點與餐廳（${placesCnt} 筆）`;
+    document.getElementById("swapSyncBookingsLbl").textContent = `同時互換兩日綁定的交通車次／票券（${bkCnt} 筆）`;
+    document.getElementById("swapSyncDocsLbl").textContent = `同時互換兩日綁定的電子憑證（${docsCnt} 份）`;
+
+    prevEl.innerHTML = `
+      <div class="swap-preview-row">
+        <span class="badge badge-navy">D${idxA} ${fmtShortDate(dayA.day_date)}</span>
+        <span class="swap-preview-arrow">將改為 →</span>
+        <strong>${escapeHtml(dayB.theme || "未設定主題")}</strong>
+      </div>
+      <div class="swap-preview-row">
+        <span class="badge badge-teal">D${idxB} ${fmtShortDate(dayB.day_date)}</span>
+        <span class="swap-preview-arrow">將改為 →</span>
+        <strong>${escapeHtml(dayA.theme || "未設定主題")}</strong>
+      </div>
+    `;
+  }
+
+  function openSwapDaysModal(initialDayIdx) {
+    const days = getTripDays(activeTripId);
+    if (days.length < 2) {
+      showToast("這趟旅程至少需要 2 天行程才能互換");
+      return;
+    }
+    const optsHtml = days.map((d, idx) =>
+      `<option value="${d.id}">DAY ${idx + 1}｜${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})｜${escapeHtml(d.theme || "未設定主題")}</option>`
+    ).join("");
+    swapDayASel.innerHTML = optsHtml;
+    swapDayBSel.innerHTML = optsHtml;
+
+    const aIdx = Math.max(0, Math.min(days.length - 1, Number(initialDayIdx) || 0));
+    const bIdx = (aIdx + 1 < days.length) ? aIdx + 1 : 0;
+    swapDayASel.value = days[aIdx].id;
+    swapDayBSel.value = days[bIdx].id;
+    document.getElementById("swapSyncPlaces").checked = true;
+    document.getElementById("swapSyncBookings").checked = true;
+    document.getElementById("swapSyncDocs").checked = true;
+    document.getElementById("swapSyncPass").checked = false;
+    updateSwapDaysPreview();
+    swapDaysModal.classList.add("open");
+  }
+
+  async function swapTwoDays(dayIdA, dayIdB, opts = {}) {
+    const days = getTripDays(activeTripId);
+    const dayA = days.find(x => x.id === dayIdA);
+    const dayB = days.find(x => x.id === dayIdB);
+    if (!dayA || !dayB || dayA.id === dayB.id) return;
+
+    const dateA = dayA.day_date;
+    const dateB = dayB.day_date;
+    const cloneVal = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+    const contentFields = [
+      "theme", "loc_name", "loc_lat", "loc_lon", "stay", "tip",
+      "photos", "slots", "done_slots", "custom_stops", "maps", "links", "custom_links", "note"
+    ];
+    if (opts.syncPass) {
+      contentFields.push("pass_tag", "is_pass");
+    }
+
+    const patchA = {};
+    const patchB = {};
+    contentFields.forEach(f => {
+      patchA[f] = cloneVal(dayB[f]);
+      patchB[f] = cloneVal(dayA[f]);
+    });
+
+    await DB.updateDay(dayA.id, patchA);
+    await DB.updateDay(dayB.id, patchB);
+
+    const swapDateVal = (dt) => (dt === dateA ? dateB : dt === dateB ? dateA : dt);
+
+    if (opts.syncPlaces) {
+      const matchedPlaces = getTripPlaces(activeTripId).filter(p => p.day_date === dateA || p.day_date === dateB);
+      for (const p of matchedPlaces) {
+        await DB.upsertPlace(Object.assign({}, p, { day_date: swapDateVal(p.day_date) }));
+      }
+    }
+    if (opts.syncBookings) {
+      const matchedBookings = getTripBookings(activeTripId).filter(b => b.day_date === dateA || b.day_date === dateB);
+      for (const b of matchedBookings) {
+        await DB.upsertBooking(Object.assign({}, b, { day_date: swapDateVal(b.day_date) }));
+      }
+    }
+    if (opts.syncDocs) {
+      const matchedDocs = getTripDocs(activeTripId).filter(doc => doc.day_date === dateA || doc.day_date === dateB);
+      for (const doc of matchedDocs) {
+        await DB.upsertPlace(Object.assign({}, doc, { day_date: swapDateVal(doc.day_date) }));
+      }
+    }
+
+    // Reload weather so each date forecasts the newly assigned city
+    weatherLoadedForTrip = null;
+    weatherCache = {};
+    editingDayPanel = false;
+    editingSlotKey = null;
+    editingStopKey = null;
+    editingLinkKey = null;
+    renderActiveTripAll();
+    loadTripWeather(false);
+    showToast(`已互換 ${fmtShortDate(dateA)} 與 ${fmtShortDate(dateB)} 的行程 ✓`);
+  }
+
+  swapDayASel.addEventListener("change", updateSwapDaysPreview);
+  swapDayBSel.addEventListener("change", updateSwapDaysPreview);
+  document.getElementById("closeSwapDaysBtn").addEventListener("click", () => swapDaysModal.classList.remove("open"));
+  document.getElementById("cancelSwapDaysBtn").addEventListener("click", () => swapDaysModal.classList.remove("open"));
+  swapDaysModal.addEventListener("click", (e) => { if (e.target === swapDaysModal) swapDaysModal.classList.remove("open"); });
+  document.getElementById("confirmSwapDaysBtn").addEventListener("click", async () => {
+    const idA = swapDayASel.value;
+    const idB = swapDayBSel.value;
+    if (!idA || !idB || idA === idB) {
+      showToast("請選擇兩個不同的日期");
+      return;
+    }
+    const btn = document.getElementById("confirmSwapDaysBtn");
+    btn.disabled = true;
+    try {
+      await swapTwoDays(idA, idB, {
+        syncPlaces: document.getElementById("swapSyncPlaces").checked,
+        syncBookings: document.getElementById("swapSyncBookings").checked,
+        syncDocs: document.getElementById("swapSyncDocs").checked,
+        syncPass: document.getElementById("swapSyncPass").checked
+      });
+      swapDaysModal.classList.remove("open");
+    } catch (err) {
+      showToast("互換行程失敗：" + (err.message || err));
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // ---- Trip View 2: Bookings (Editable + Ticket Screenshot Upload) ----
   function renderBookings() {
@@ -3944,8 +4642,21 @@
       listEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px;">此條件尚無景點或餐廳，可從上方「➕ 新增」建立！</div>`;
       return;
     }
-    listEl.innerHTML = filtered.map(p => renderPlaceCardHtml(p, false, editingPlaceId === p.id, {})).join("");
+    const canDragPlaces = (tpSort === "time") && !editingPlaceId && filtered.length >= 2;
+    listEl.innerHTML = (canDragPlaces ? `<div class="small-muted" style="margin-bottom:6px;">💡 按住 <b>⠿</b> 可拖曳互換同日景點順序（跨日拖曳可互換日期）</div>` : "")
+      + filtered.map(p => renderPlaceCardHtml(p, false, editingPlaceId === p.id, {}, canDragPlaces)).join("");
     bindPlaceCardEvents(listEl, false);
+    if (canDragPlaces) {
+      attachPointerSwap(listEl, {
+        itemSelector: ".rest-card[data-place-id]",
+        handleSelector: ".place-drag-handle",
+        getLabel: (el) => el.dataset.placeLabel || "",
+        verticalOnly: true,
+        onSwap: async (fromEl, toEl) => {
+          await swapTwoPlaces(fromEl.dataset.placeId, toEl.dataset.placeId);
+        }
+      });
+    }
   }
 
   document.getElementById("tpAddBtn").addEventListener("click", async () => {
@@ -5729,7 +6440,17 @@
   });
   window.addEventListener("offline", updateOnlineBanner);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") checkForAppUpdate(false);
+    if (document.visibilityState === "visible") {
+      checkForAppUpdate(false);
+      if (activeTripId) {
+        const curToday = getTripTodayIso(getActiveTrip());
+        if (curToday && curToday !== lastAutoDateIso) {
+          applyAutoDaySelection(activeTripId);
+          renderDayStrip();
+          renderDayContent();
+        }
+      }
+    }
   });
   setInterval(() => { if (document.visibilityState === "visible") checkForAppUpdate(false); }, 30 * 60 * 1000);
 
@@ -5794,6 +6515,7 @@
       }
     }
 
+    if (activeTripId) applyAutoDaySelection(activeTripId);
     renderScreen();
     if (DB.cfg.googleMapsApiKey) {
       initPreferredMapEngine().then(() => { if (activeTripId && pref.tripTab === "places") renderTripMap(true); });
