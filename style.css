@@ -1778,4 +1778,62 @@ body.dark .card.price-hero {
   color: var(--accent);
 }
 
+/* 3-Tab Goodies Hub Segmented Bar, Practical Utilities (實用庫) & Sharing Modal (v18) */
+.hub-seg-bar.hub-seg-bar-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.hub-seg-bar.hub-seg-bar-3 .hub-seg-btn {
+  font-size: 12px;
+  padding: 8px 3px;
+  gap: 3px;
+}
+.card.tools-hero {
+  background: linear-gradient(135deg, #273B7A 0%, #4C3482 100%);
+  color: #FFFFFF;
+  border: none;
+}
+body.dark .card.tools-hero {
+  background: linear-gradient(135deg, #1F2D5C 0%, #372561 100%);
+}
+.tool-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--navy);
+  border-radius: var(--radius);
+  padding: 12px 13px;
+  box-shadow: var(--shadow);
+  margin-bottom: 10px;
+}
+.tool-card.is-collapsed .cc-body { display: none; }
+.tool-card.is-collapsed .cc-chevron { transform: rotate(-90deg); }
+.tool-card.tool-tax { border-left-color: var(--teal); }
+.tool-card.tool-visa { border-left-color: #4F46E5; }
+.tool-card.tool-qr { border-left-color: var(--purple); }
+.tool-card.tool-transit { border-left-color: var(--amber); }
+.tool-card.tool-safety { border-left-color: var(--accent); }
+
+.hub-sql-guide {
+  background: var(--amber-soft);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  border-radius: 12px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+}
+.hub-share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.hub-share-row.is-incoming {
+  background: color-mix(in srgb, var(--teal-soft) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--teal) 32%, transparent);
+}
+
+
 

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=17" />
+  <link rel="stylesheet" href="./style.css?v=18" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -179,20 +179,24 @@
         <div id="hubPlacesList"></div>
       </main>
 
-      <!-- Hub View 3: Cross-Trip Coupons & Drugstore Price Compare Hub (好康庫) -->
+      <!-- Hub View 3: Cross-Trip Coupons, Price Compare & Practical Utilities Hub (好康庫) -->
       <main id="hub-coupons" class="view">
-        <!-- Mode Switcher: Coupons Wallet vs Drugstore Price Tracker -->
-        <div class="hub-seg-bar" role="tablist" aria-label="好康庫功能切換">
-          <button type="button" class="hub-seg-btn active" data-hc-mode="coupons">🏷️ 優惠券條碼 <span id="hcSegCpCnt" class="hub-seg-cnt">0</span></button>
-          <button type="button" class="hub-seg-btn" data-hc-mode="prices">💊 藥妝比價庫 <span id="hcSegPrCnt" class="hub-seg-cnt">0</span></button>
+        <!-- Mode Switcher: Coupons vs Price Compare vs Practical Utilities -->
+        <div class="hub-seg-bar hub-seg-bar-3" role="tablist" aria-label="好康庫功能切換">
+          <button type="button" class="hub-seg-btn active" data-hc-mode="coupons">🏷️ 優惠券 <span id="hcSegCpCnt" class="hub-seg-cnt">0</span></button>
+          <button type="button" class="hub-seg-btn" data-hc-mode="prices">💰 比價庫 <span id="hcSegPrCnt" class="hub-seg-cnt">0</span></button>
+          <button type="button" class="hub-seg-btn" data-hc-mode="tools">🧰 實用庫 <span id="hcSegTlCnt" class="hub-seg-cnt">0</span></button>
         </div>
 
         <!-- PANE A: Coupons & Barcodes -->
         <div id="hubCouponsPane" class="hc-pane active">
         <div class="card coupon-hero">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:12.5px;opacity:0.92;font-weight:700;">🏷️ 全站跨旅程好康庫</span>
-            <span id="hubCpTotalBadge" class="badge badge-glass">0 張券</span>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <button type="button" id="openHubShareCpBtn" class="badge badge-glass-link" data-open-hub-share>👥 共享權限</button>
+              <span id="hubCpTotalBadge" class="badge badge-glass">0 張券</span>
+            </div>
           </div>
           <div style="font-size:19px;font-weight:800;margin:4px 0 4px;">連鎖優惠券・折扣碼＆條碼夾</div>
           <div id="hubCpHeroSub" style="font-size:12.5px;opacity:0.92;">一次收錄，未來每趟同國家旅程自動帶出使用！</div>
@@ -290,6 +294,10 @@
                 <label class="jr-field-lbl">📷 上傳條碼／QR Code 截圖（選填，結帳可一鍵全螢幕純白出示）</label>
                 <input id="hcpFile" class="jr-input" type="file" accept="image/*" />
               </div>
+              <div id="hcpOwnerWrap" style="display:none;margin-bottom:8px;">
+                <label class="jr-field-lbl">👥 存入哪個好康庫</label>
+                <select id="hcpOwnerSel" class="jr-select"></select>
+              </div>
               <button id="hcpAddBtn" type="button" class="primary-btn" style="margin-top:0;">💾 收入好康庫</button>
             </div>
           </details>
@@ -298,15 +306,18 @@
         <div id="hubCouponsList"></div>
         </div>
 
-        <!-- PANE B: Japan Drugstore & Travel Price Compare Hub (藥妝比價庫) -->
+        <!-- PANE B: Cross-Trip Price Compare Hub (比價庫) -->
         <div id="hubPricesPane" class="hc-pane">
           <div class="card price-hero">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:12.5px;opacity:0.92;font-weight:700;">💊 日本藥妝＆購物比價庫</span>
-              <span id="hubPrTotalBadge" class="badge badge-glass">0 項商品</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;opacity:0.92;font-weight:700;">💰 跨旅程購物比價庫</span>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <button type="button" id="openHubSharePrBtn" class="badge badge-glass-link" data-open-hub-share>👥 共享權限</button>
+                <span id="hubPrTotalBadge" class="badge badge-glass">0 項商品</span>
+              </div>
             </div>
-            <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">跨旅程歷史比價・免稅含稅一秒算</div>
-            <div id="hubPrHeroSub" style="font-size:12px;opacity:0.92;">記錄各店未稅／含稅價與優惠券折扣，下次逛藥妝馬上判斷划不划算！</div>
+            <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">歷史商品比價・免稅含稅一秒算</div>
+            <div id="hubPrHeroSub" style="font-size:12px;opacity:0.92;">記錄各店未稅／含稅價與優惠券折扣，下次逛藥妝或購物馬上判斷划不划算！</div>
 
             <!-- Basis Toggle (Tax-Free vs Tax-Included) + Exchange Rate + Share -->
             <div class="price-hero-controls">
@@ -316,14 +327,14 @@
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                 <button type="button" id="prRateBtn" class="badge badge-glass-link" title="點擊調整換算台幣的匯率">💱 匯率 0.215</button>
-                <button type="button" id="prShareMenuBtn" class="badge badge-glass-link" title="複製或匯出／匯入比價清單給旅伴">📤 分享／匯入</button>
+                <button type="button" id="prShareMenuBtn" class="badge badge-glass-link" title="複製或匯出／匯入比價清單給旅伴">📤 匯出／匯入</button>
               </div>
             </div>
 
             <!-- Collapsible Share / Export / Import Panel -->
             <div id="prSharePanel" class="price-share-panel" style="display:none;">
               <div style="font-size:11.5px;opacity:0.94;margin-bottom:6px;">
-                📤 可一鍵複製比價文字給旅伴，或匯出 JSON 檔案傳給親友匯入到他的好康比價庫！
+                📤 可一鍵複製比價文字給旅伴，或匯出 JSON 檔案傳給親友匯入到他的比價庫！
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" id="prCopySummaryBtn" class="badge badge-glass-link">📋 複製比價摘要</button>
@@ -372,7 +383,7 @@
           <!-- Add New Product & Price Record Drawer -->
           <div class="card">
             <details id="hubPrAddDetails">
-              <summary>➕ 新增比價商品／記錄一筆藥妝價格</summary>
+              <summary>➕ 新增比價商品／記錄商品價格</summary>
               <div style="margin-top:10px;">
                 <div class="form-row-2">
                   <div>
@@ -527,16 +538,126 @@
                   <input id="prNote" class="jr-input" type="text" placeholder="備註（例：每人限購 2 盒、只收現金、在 2F 結帳、幫媽媽買）" />
                 </div>
                 <div style="margin-bottom:8px;">
-                  <label class="jr-field-lbl">📷 上傳商品照片（選填，逛藥妝可直接放大給店員找貨）</label>
+                  <label class="jr-field-lbl">📷 上傳商品照片（選填，逛街可直接放大給店員找貨）</label>
                   <input id="prFile" class="jr-input" type="file" accept="image/*" />
                 </div>
+                <div id="prOwnerWrap" style="display:none;margin-bottom:8px;">
+                  <label class="jr-field-lbl">👥 存入哪個好康庫</label>
+                  <select id="prOwnerSel" class="jr-select"></select>
+                </div>
                 <div id="prLiveCalcPreview" class="price-live-preview" style="display:none;"></div>
-                <button id="prAddBtn" type="button" class="primary-btn" style="margin-top:0;">💾 存入藥妝比價庫</button>
+                <button id="prAddBtn" type="button" class="primary-btn" style="margin-top:0;">💾 存入比價庫</button>
               </div>
             </details>
           </div>
 
           <div id="hubPricesList"></div>
+        </div>
+
+        <!-- PANE C: Practical Travel Utilities Hub (實用庫：退稅平台 / 入境簽證 / VJW QR / 常用連結) -->
+        <div id="hubToolsPane" class="hc-pane">
+          <div class="card tools-hero">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;opacity:0.92;font-weight:700;">🧰 跨旅程實用庫</span>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <button type="button" id="openHubShareTlBtn" class="badge badge-glass-link" data-open-hub-share>👥 共享權限</button>
+                <span id="hubTlTotalBadge" class="badge badge-glass">0 筆資源</span>
+              </div>
+            </div>
+            <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">退稅平台・入境簽證＆常用 QR 夾</div>
+            <div id="hubTlHeroSub" style="font-size:12px;opacity:0.92;">集中收藏日本各大退稅商連結、Visit Japan Web QR、簽證網站與急難聯絡，出國秒開！</div>
+            <div class="conv-presets" style="margin-top:10px;">
+              <button type="button" class="badge badge-glass-link" data-tl-preset="vjw">➕ Visit Japan Web</button>
+              <button type="button" class="badge badge-glass-link" data-tl-preset="globalblue">➕ Global Blue 退稅</button>
+              <button type="button" class="badge badge-glass-link" data-tl-preset="pievat">➕ PIE VAT 退稅</button>
+              <button type="button" class="badge badge-glass-link" data-tl-preset="jtaxfree">➕ J-TaxFree 免稅</button>
+              <button type="button" class="badge badge-glass-link" data-tl-preset="jrwest">➕ JR 西日本訂票</button>
+              <button type="button" class="badge badge-glass-link" data-tl-preset="boca">➕ 外交部急難</button>
+            </div>
+          </div>
+
+          <!-- Search & Filters -->
+          <div class="card">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="hubTlSearch" class="jr-input" type="search" placeholder="🔍 搜尋退稅商、Visit Japan、簽證、帳號或備註..." style="flex:1;" />
+              <button type="button" id="hubTlToggleAllBtn" class="jr-edit-toggle" style="padding:7px 10px;">全部展開</button>
+            </div>
+            <div class="filter-group-lbl" style="margin-top:6px;">🌍 國家／適用地區</div>
+            <div id="hubTlCountryBar" class="exp-filter-bar"></div>
+            <div class="filter-group-lbl" style="margin-top:2px;">🧰 實用分類</div>
+            <div id="hubTlCatBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+          </div>
+
+          <!-- Add Practical Link / QR Drawer -->
+          <div class="card">
+            <details id="hubTlAddDetails">
+              <summary>➕ 新增實用連結／退稅網站／QR Code 截圖</summary>
+              <div style="margin-top:10px;">
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">適用國家</label>
+                    <select id="tlCountry" class="jr-select">
+                      <option value="日本">🇯🇵 日本</option>
+                      <option value="通用">🌍 全球通用</option>
+                      <option value="韓國">🇰🇷 韓國</option>
+                      <option value="台灣">🇹🇼 台灣</option>
+                      <option value="泰國">🇹🇭 泰國</option>
+                      <option value="歐洲">🇪🇺 歐洲</option>
+                      <option value="美國">🇺🇸 美國</option>
+                      <option value="其他">🌍 其他</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">實用分類</label>
+                    <select id="tlCat" class="jr-select">
+                      <option value="🧾 退稅服務">🧾 退稅服務</option>
+                      <option value="🛂 入境／簽證">🛂 入境／簽證</option>
+                      <option value="📱 QR／會員碼">📱 QR／會員碼</option>
+                      <option value="🚆 交通／訂票">🚆 交通／訂票</option>
+                      <option value="🛡️ 保險／急難">🛡️ 保險／急難</option>
+                      <option value="🔗 其他實用">🔗 其他實用</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">名稱 *</label>
+                    <input id="tlName" class="jr-input" type="text" placeholder="例：Visit Japan Web、PIE VAT 退稅" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">會員號／參考碼／電話（選填）</label>
+                    <input id="tlCode" class="jr-input" type="text" placeholder="例：帳號提醒、登錄碼、急難電話" />
+                  </div>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label class="jr-field-lbl">官方網站／登入連結（選填）</label>
+                  <input id="tlUrl" class="jr-input" type="url" placeholder="https://..." />
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input id="tlNote" class="jr-input" type="text" placeholder="使用說明／注意事項（例：通關與買藥妝免稅出示 QR、記得帶護照正本）" />
+                </div>
+                <div class="form-row-2" style="align-items:center;">
+                  <div>
+                    <label class="jr-field-lbl">📷 上傳 QR Code 截圖或 PDF（選填，可純白全螢幕出示）</label>
+                    <input id="tlFile" class="jr-input" type="file" accept="image/*,application/pdf,.pdf" />
+                  </div>
+                  <div style="padding-top:14px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;">
+                      <input id="tlPinned" type="checkbox" style="width:17px;height:17px;accent-color:var(--amber);" />
+                      ⭐ 置頂（常用 VJW／退稅）
+                    </label>
+                  </div>
+                </div>
+                <div id="tlOwnerWrap" style="display:none;margin-bottom:8px;">
+                  <label class="jr-field-lbl">👥 存入哪個好康庫</label>
+                  <select id="tlOwnerSel" class="jr-select"></select>
+                </div>
+                <button id="tlAddBtn" type="button" class="primary-btn" style="margin-top:0;">💾 存入實用庫</button>
+              </div>
+            </details>
+          </div>
+
+          <div id="hubToolsList"></div>
         </div>
       </main>
 
@@ -1066,8 +1187,9 @@
           <div class="card coupon-hero">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <span id="tripCpScopeTitle" style="font-size:13px;font-weight:800;">🏷️ 本趟適用好康券（自動連動好康庫）</span>
-              <div style="display:flex;gap:5px;">
-                <button id="goHubPricesBtn" type="button" class="badge badge-glass-link">💊 比價庫 ↗</button>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button id="goHubPricesBtn" type="button" class="badge badge-glass-link">💰 比價庫</button>
+                <button id="goHubToolsBtn" type="button" class="badge badge-glass-link">🧰 實用庫</button>
                 <button id="goHubCouponsBtn" type="button" class="badge badge-glass-link">管理全部 ↗</button>
               </div>
             </div>
@@ -1473,7 +1595,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v17)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v18)</button>
       </div>
     </div>
   </div>
@@ -1609,6 +1731,76 @@
     </div>
   </div>
 
+  <!-- Hub Goodies Multi-User Sharing Permissions Modal (好康庫即時共享權限) -->
+  <div id="hubShareModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title">👥 好康庫即時共享權限</span>
+        <button id="closeHubShareBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div id="hubShareStatusBox" class="sync-status-box">正在檢查雲端共享權限狀態...</div>
+
+      <!-- First-time SQL Setup Guide (shown only if travel_hub_shares table not yet created in Supabase) -->
+      <div id="hubShareSqlGuide" class="hub-sql-guide" style="display:none;">
+        <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:4px;">🛠️ 一次性啟用 Supabase 共享權限表</div>
+        <div class="small-muted" style="line-height:1.5;margin-bottom:8px;">
+          你的 Supabase 尚未建立 <code>travel_hub_shares</code> 權限表。請點下方按鈕複製 SQL → 到 Supabase Dashboard 左側 <b>SQL Editor</b> 貼上並點 <b>Run</b> 執行一次即可永久啟用！
+        </div>
+        <div class="exp-actions" style="margin-top:0;">
+          <button id="copyHubShareSqlBtn" type="button" class="primary-btn" style="margin-top:0;flex:1.2;">📋 一鍵複製升級 SQL</button>
+          <button id="recheckHubShareBtn" type="button" class="ghost-btn" style="flex:0.9;">🔄 重新檢查</button>
+        </div>
+      </div>
+
+      <!-- Active Sharing Controls (shown once logged in & SQL ready) -->
+      <div id="hubShareActiveBox" style="display:none;">
+        <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:6px;">➕ 授權給親友／旅伴（輸入對方登入 Email）</div>
+        <div style="margin-bottom:6px;">
+          <input id="hsEmailInput" class="jr-input" type="email" placeholder="partner@gmail.com（對方需註冊並登入同一個 Supabase）" />
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label class="jr-field-lbl">權限角色</label>
+            <select id="hsRoleSel" class="jr-select">
+              <option value="editor">✏️ 可共編（新增／記價／修改）</option>
+              <option value="viewer">👁️ 僅檢視（只能看與比價）</option>
+            </select>
+          </div>
+          <div>
+            <label class="jr-field-lbl">共享範圍</label>
+            <select id="hsScopeSel" class="jr-select">
+              <option value="all">🌟 全部（優惠券＋比價庫＋實用庫）</option>
+              <option value="prices">💰 僅比價庫</option>
+              <option value="coupons">🏷️ 僅優惠券</option>
+              <option value="tools">🧰 僅實用庫</option>
+            </select>
+          </div>
+        </div>
+        <button id="hsAddBtn" type="button" class="primary-btn" style="margin-top:0;margin-bottom:12px;">➕ 加入／更新共享權限</button>
+
+        <div style="padding-top:10px;border-top:1px dashed var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:13px;font-weight:800;color:var(--navy);">📤 我已授權的對象</span>
+            <span id="hsOutCount" class="badge badge-teal" style="font-size:11px;padding:1px 7px;">0 人</span>
+          </div>
+          <div id="hsOutgoingList"></div>
+        </div>
+
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:13px;font-weight:800;color:var(--navy);">📥 別人共享給我的好康庫</span>
+            <button id="hsRefreshNowBtn" type="button" class="jr-edit-toggle">🔄 立即同步</button>
+          </div>
+          <div id="hsIncomingList"></div>
+        </div>
+      </div>
+
+      <div id="hubShareLoginPrompt" style="display:none;text-align:center;padding:8px 0;">
+        <button id="hsGoLoginBtn" type="button" class="primary-btn" style="margin-top:0;">☁️ 前往登入 Supabase 帳號</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Photo / Ticket / Receipt Lightbox -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
     <img id="lightboxImg" src="" alt="" />
@@ -1622,9 +1814,9 @@
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=17"></script>
-  <script src="./hiroshima-seed.js?v=17"></script>
-  <script src="./db.js?v=17"></script>
-  <script src="./app.js?v=17"></script>
+  <script src="./supabase-config.js?v=18"></script>
+  <script src="./hiroshima-seed.js?v=18"></script>
+  <script src="./db.js?v=18"></script>
+  <script src="./app.js?v=18"></script>
 </body>
 </html>

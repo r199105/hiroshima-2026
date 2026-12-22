@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v17";
+  const APP_VERSION = "v18";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -73,7 +73,7 @@
   let editingHubCouponId = null;
   let couponFilter = "全部";
   let couponRegionFilter = "全部";
-  let hubCouponMode = pref.hubCouponMode || "coupons"; // "coupons" | "prices"
+  let hubCouponMode = pref.hubCouponMode || "coupons"; // "coupons" | "prices" | "tools"
   let priceBasisMode = pref.priceBasisMode || "taxfree"; // "taxfree" | "taxincl"
   let priceFxRate = Number(pref.priceFxRate) || 0.215;
   let hubCpQuery = "";
@@ -87,6 +87,10 @@
   let hubPrSort = pref.hubPrSort || "recent";
   let editingPriceId = null;
   let addingEntryForPriceId = null;
+  let hubTlQuery = "";
+  let hubTlCountry = "全部";
+  let hubTlCat = "全部";
+  let editingToolId = null;
   let editingDocId = null;
   let docCatFilter = "全部";
   let docSearchQuery = "";
@@ -222,7 +226,8 @@
 
   const DOC_PLACE_CAT = "憑證資料夾";
   const PRICE_PLACE_CAT = "比價庫";
-  const SPECIAL_PLACE_CATS = new Set(["優惠券", DOC_PLACE_CAT, PRICE_PLACE_CAT]);
+  const TOOLS_PLACE_CAT = "實用庫";
+  const SPECIAL_PLACE_CATS = new Set(["優惠券", DOC_PLACE_CAT, PRICE_PLACE_CAT, TOOLS_PLACE_CAT]);
   function isNormalPlace(p) {
     return !SPECIAL_PLACE_CATS.has(p.category);
   }
@@ -374,6 +379,41 @@
 
   function getAllPriceItems() {
     return (DB.store.places || []).filter(p => p.category === PRICE_PLACE_CAT);
+  }
+
+  function getAllToolsItems() {
+    return (DB.store.places || [])
+      .filter(p => p.category === TOOLS_PLACE_CAT)
+      .sort((a, b) => ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant"));
+  }
+
+  function parseToolMeta(t) {
+    const rawCity = String((t && t.city) || "日本").trim();
+    const parts = rawCity.split("/").map(s => s.trim());
+    const country = parts[0] || "日本";
+    const toolType = parts[1] || "🔗 其他實用";
+    const rawMeal = String((t && t.meal) || "").trim();
+    let fileKind = "";
+    let fileName = "";
+    if (rawMeal.includes("|")) {
+      const idx = rawMeal.indexOf("|");
+      fileKind = rawMeal.slice(0, idx).trim();
+      fileName = rawMeal.slice(idx + 1).trim();
+    } else if (rawMeal === "image" || rawMeal === "pdf" || rawMeal === "file" || rawMeal === "link") {
+      fileKind = rawMeal;
+    }
+    if (!fileKind && t && t.photo_url) {
+      const u = String(t.photo_url).toLowerCase();
+      if (u.startsWith("data:application/pdf") || u.endsWith(".pdf")) fileKind = "pdf";
+      else fileKind = "image";
+    }
+    return {
+      country,
+      toolType,
+      fileKind,
+      fileName: fileName || ((t && t.name) || "qr") + (fileKind === "pdf" ? ".pdf" : ".png"),
+      pinned: Number(t && t.rating) > 0
+    };
   }
 
   const PRICE_CUR_SYMBOLS = { JPY: "¥", KRW: "₩", TWD: "NT$", USD: "$", EUR: "€" };
@@ -1332,6 +1372,7 @@
       renderHubPlaces();
       renderHubCoupons();
       renderHubPrices();
+      renderHubTools();
       renderHubAnalytics();
     }
   }
@@ -1375,7 +1416,7 @@
     document.querySelectorAll("#hubShell .view").forEach(v => v.classList.toggle("active", v.id === "hub-" + tab));
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "places") renderHubPlaces();
-    if (tab === "coupons") { renderHubCoupons(); renderHubPrices(); }
+    if (tab === "coupons") { renderHubCoupons(); renderHubPrices(); renderHubTools(); }
     if (tab === "analytics") renderHubAnalytics();
   }
   document.querySelectorAll("[data-hub-tab]").forEach(b => b.addEventListener("click", () => switchHubTab(b.dataset.hubTab)));
@@ -1431,7 +1472,12 @@
     document.getElementById("statPlaces").textContent = places.length;
     const cpCnt = getAllCoupons().length;
     const prCnt = getAllPriceItems().length;
-    document.getElementById("statCoupons").textContent = prCnt > 0 ? `${cpCnt}券 · ${prCnt}比價` : `${cpCnt}`;
+    const tlCnt = getAllToolsItems().length;
+    const parts = [];
+    if (cpCnt || (!prCnt && !tlCnt)) parts.push(`${cpCnt}券`);
+    if (prCnt) parts.push(`${prCnt}比價`);
+    if (tlCnt) parts.push(`${tlCnt}實用`);
+    document.getElementById("statCoupons").textContent = parts.join(" · ");
     document.getElementById("statSpend").textContent = `NT$ ${fmtNum(grandTwd)}`;
 
     const filtered = hubTripFilter === "all" ? trips : trips.filter(t => (t.status || "planned") === hubTripFilter);
@@ -6006,6 +6052,8 @@
     }
 
     const collapsed = isCollapsed(`cp::${c.id}`, true);
+    const perm = DB.getHubItemPermission(c);
+    const ownerShort = perm.ownerLabel ? perm.ownerLabel.split("@")[0] : "";
     return `
       <div class="coupon-card ${accentCls} ${collapsed ? "is-collapsed" : ""}">
         <div class="cc-head" data-cp-toggle="${c.id}">
@@ -6015,6 +6063,7 @@
               <span class="badge badge-amber" style="font-size:10.5px;padding:1px 7px;">${escapeHtml(meta.storeType)}</span>
               ${meta.expiry ? `<span class="badge badge-purple" style="font-size:10.5px;padding:1px 6px;">⏳ ${escapeHtml(meta.expiry)}</span>` : ""}
               ${c.trip_id ? `<span class="badge badge-teal" style="font-size:10.5px;padding:1px 6px;">📍 單趟</span>` : ""}
+              ${!perm.isMine ? `<span class="badge badge-purple" style="font-size:10px;padding:1px 6px;">🤝 ${escapeHtml(ownerShort)}${perm.canEdit ? "·共編" : "·檢視"}</span>` : ""}
             </div>
             <div class="cc-title" style="margin-top:3px;">${escapeHtml(c.name)}</div>
             ${collapsed && (c.visit_time || c.note) ? `<div class="cc-sub">${c.visit_time ? `🎟️ ${escapeHtml(c.visit_time)}` : ""}${c.visit_time && c.note ? "・" : ""}${c.note ? escapeHtml(c.note) : ""}</div>` : ""}
@@ -6037,10 +6086,12 @@
             <button type="button" class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.3;" data-cp-show="${c.id}">🔍 結帳出示條碼／折扣</button>
             ${c.url ? `<a class="ghost-btn" style="text-align:center;text-decoration:none;flex:1;display:inline-flex;align-items:center;justify-content:center;" target="_blank" rel="noopener" href="${escapeHtml(c.url)}">🔗 優惠券網頁 ↗</a>` : ""}
           </div>
-          <div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:8px;">
-            <button type="button" class="jr-edit-toggle" data-cp-edit="${c.id}">✏️ 編輯</button>
-            <button type="button" class="del-btn" data-cp-del="${c.id}">✕ 刪除</button>
-          </div>
+          ${perm.canEdit ? `
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:8px;">
+              <button type="button" class="jr-edit-toggle" data-cp-edit="${c.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-cp-del="${c.id}">✕ 刪除</button>
+            </div>
+          ` : `<div class="small-muted" style="text-align:right;margin-top:6px;">👁️ 此為 ${escapeHtml(perm.ownerLabel)} 共享的檢視權限項目</div>`}
         </div>
       </div>
     `;
@@ -6139,6 +6190,7 @@
     const all = getAllCoupons();
     const segCpEl = document.getElementById("hcSegCpCnt");
     if (segCpEl) segCpEl.textContent = all.length;
+    syncHubShareControls();
     const withImg = all.filter(c => c.photo_url).length;
     const countriesFound = Array.from(new Set(all.map(c => parseCouponMeta(c).country)));
     document.getElementById("hubCpTotalBadge").textContent = `${all.length} 張券`;
@@ -6204,9 +6256,11 @@
     const country = document.getElementById("hcpCountry").value || "日本";
     const region = document.getElementById("hcpRegion").value.trim() || "全國連鎖";
     const expiry = document.getElementById("hcpExpiry").value.trim();
+    const ownerSel = document.getElementById("hcpOwnerSel");
+    const targetOwnerId = (ownerSel && ownerSel.value) ? ownerSel.value : (DB.user ? DB.user.id : "local");
     const obj = {
       id: DB.makeUuid(),
-      owner_id: DB.user ? DB.user.id : "local",
+      owner_id: targetOwnerId,
       trip_id: null, // Global Hub Coupon!
       day_date: null,
       city: encodeCouponCity(country, region),
@@ -6232,7 +6286,7 @@
   });
 
   // ========================================================================
-  // HUB VIEW 3B: JAPAN DRUGSTORE & SHOPPING PRICE COMPARE HUB (藥妝比價庫)
+  // HUB VIEW 3B: CROSS-TRIP PRICE COMPARE HUB (比價庫)
   // ========================================================================
   const PRICE_CATS = ["💊 醫藥保健", "🧴 美妝保養", "🧼 日用洗護", "🍬 零食伴手禮", "⚡ 電器雜貨", "🛍️ 服飾其他"];
   const PRICE_STATUSES = ["🛒 必買比價", "🎁 幫買代購", "👀 觀察中", "✅ 已購入"];
@@ -6245,7 +6299,7 @@
   };
 
   function switchHubCouponMode(mode) {
-    hubCouponMode = (mode === "prices") ? "prices" : "coupons";
+    hubCouponMode = (mode === "prices" || mode === "tools") ? mode : "coupons";
     pref.hubCouponMode = hubCouponMode;
     savePref();
     document.querySelectorAll("[data-hc-mode]").forEach(btn => {
@@ -6253,9 +6307,12 @@
     });
     const cpPane = document.getElementById("hubCouponsPane");
     const prPane = document.getElementById("hubPricesPane");
+    const tlPane = document.getElementById("hubToolsPane");
     if (cpPane) cpPane.classList.toggle("active", hubCouponMode === "coupons");
     if (prPane) prPane.classList.toggle("active", hubCouponMode === "prices");
+    if (tlPane) tlPane.classList.toggle("active", hubCouponMode === "tools");
     if (hubCouponMode === "prices") renderHubPrices();
+    else if (hubCouponMode === "tools") renderHubTools();
     else renderHubCoupons();
   }
 
@@ -6552,10 +6609,12 @@
     }
 
     const collapsed = isCollapsed(`pr::${p.id}`, true) && addingEntryForPriceId !== p.id;
+    const perm = DB.getHubItemPermission(p);
+    const ownerShort = perm.ownerLabel ? perm.ownerLabel.split("@")[0] : "";
     const statusCls = status === "✅ 已購入" ? "badge-teal" : status === "🎁 幫買代購" ? "badge-purple" : "badge-amber";
     const best = st.best;
     const bestUnit = best ? formatUnitPrice(best._eff, meta.qty, meta.unit, best._calc.symbol) : "";
-    const isAddingHere = addingEntryForPriceId === p.id;
+    const isAddingHere = addingEntryForPriceId === p.id && perm.canEdit;
     const defaultTripTitle = (DB.store.trips && DB.store.trips[0]) ? DB.store.trips[0].title : "";
 
     return `
@@ -6567,6 +6626,7 @@
               <span class="badge badge-navy" style="font-size:10px;padding:1px 6px;">${escapeHtml(cat)}</span>
               <span class="badge ${statusCls}" style="font-size:10px;padding:1px 6px;">${escapeHtml(status)}</span>
               ${st.twSave !== null && st.twSave > 0 ? `<span class="badge badge-teal" style="font-size:10px;padding:1px 6px;">省 NT$${fmtNum(st.twSave)}</span>` : ""}
+              ${!perm.isMine ? `<span class="badge badge-purple" style="font-size:10px;padding:1px 6px;">🤝 ${escapeHtml(ownerShort)}${perm.canEdit ? "·共編" : "·檢視"}</span>` : ""}
               ${p.rating ? starsHtml(p.rating) : ""}
             </div>
             <div class="cc-title" style="margin-top:3px;">
@@ -6593,7 +6653,7 @@
           ${meta.memo ? `<div class="small-muted" style="margin-bottom:8px;">📝 ${escapeHtml(meta.memo)}</div>` : ""}
           ${st.twSave !== null ? `
             <div class="price-tw-bar ${st.twSave >= 0 ? "is-save" : "is-more"}">
-              🇹🇼 台灣參考價 NT$ ${fmtNum(meta.twPrice)} → 日本最低約 <b>NT$ ${fmtNum(best._effTwd)}</b>
+              🇹🇼 台灣參考價 NT$ ${fmtNum(meta.twPrice)} → 最低約 <b>NT$ ${fmtNum(best._effTwd)}</b>
               （${st.twSave >= 0 ? `省 <b>NT$ ${fmtNum(st.twSave)}</b>・約 <b>${st.twRatioPct}%</b>` : `比台灣貴 NT$ ${fmtNum(-st.twSave)}`}）
             </div>
           ` : ""}
@@ -6619,7 +6679,7 @@
           <!-- Price History Sightings List (Sorted Cheapest -> Highest) -->
           <div class="price-entries-head">
             <span>📊 各店歷史報價（依${priceBasisMode === "taxincl" ? "含稅" : "免稅"}價 低→高）</span>
-            <button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-pr-open-entry="${p.id}">${isAddingHere ? "收起" : "➕ 記新報價"}</button>
+            ${perm.canEdit ? `<button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-pr-open-entry="${p.id}">${isAddingHere ? "收起" : "➕ 記新報價"}</button>` : ""}
           </div>
           <div class="price-entries-list">
             ${st.entries.length ? st.entries.map((en, idx) => {
@@ -6647,7 +6707,7 @@
                     <div class="pe-eff-sub">≈NT$${fmtNum(en._effTwd)}${rowUnit ? ` · ${escapeHtml(rowUnit)}` : ""}</div>
                     ${delta > 0 ? `<div class="pe-delta">+${en._calc.symbol}${fmtNum(delta)}</div>` : ""}
                   </div>
-                  <button type="button" class="del-btn" style="padding:2px 4px;font-size:12px;" data-pr-del-entry="${p.id}::${en.id}" title="刪除此筆報價">✕</button>
+                  ${perm.canEdit ? `<button type="button" class="del-btn" style="padding:2px 4px;font-size:12px;" data-pr-del-entry="${p.id}::${en.id}" title="刪除此筆報價">✕</button>` : ""}
                 </div>
               `;
             }).join("") : `<div class="small-muted" style="padding:8px 0;">尚無價格紀錄，點上方「➕ 記新報價」新增第一筆！</div>`}
@@ -6702,13 +6762,16 @@
 
           <!-- Footer Actions -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);flex-wrap:wrap;">
-            <select class="jr-select ${status === "✅ 已購入" ? "status-done" : ""}" style="width:auto;min-width:118px;padding:4px 8px;font-size:12px;" data-pr-status="${p.id}">
-              ${PRICE_STATUSES.map(s => `<option value="${s}" ${status === s ? "selected" : ""}>${s}</option>`).join("")}
-            </select>
+            ${perm.canEdit
+              ? `<select class="jr-select ${status === "✅ 已購入" ? "status-done" : ""}" style="width:auto;min-width:118px;padding:4px 8px;font-size:12px;" data-pr-status="${p.id}">
+                  ${PRICE_STATUSES.map(s => `<option value="${s}" ${status === s ? "selected" : ""}>${s}</option>`).join("")}
+                 </select>`
+              : `<span class="small-muted">👁️ ${escapeHtml(perm.ownerLabel)} 共享（僅檢視）</span>`
+            }
             <div style="display:flex;align-items:center;gap:4px;">
               ${p.photo_url ? `<button type="button" class="jr-edit-toggle" data-zoom-img="${escapeHtml(p.photo_url)}" data-zoom-cap="${escapeHtml(p.name + (meta.jpName ? "｜" + meta.jpName : ""))}">🖼️ 看大圖</button>` : ""}
-              <button type="button" class="jr-edit-toggle" data-pr-edit="${p.id}">✏️ 編輯</button>
-              <button type="button" class="del-btn" data-pr-del="${p.id}" title="刪除商品">✕</button>
+              ${perm.canEdit ? `<button type="button" class="jr-edit-toggle" data-pr-edit="${p.id}">✏️ 編輯</button>` : ""}
+              ${perm.canEdit ? `<button type="button" class="del-btn" data-pr-del="${p.id}" title="刪除商品">✕</button>` : ""}
             </div>
           </div>
         </div>
@@ -6720,15 +6783,18 @@
     const all = getAllPriceItems();
     const segPrEl = document.getElementById("hcSegPrCnt");
     if (segPrEl) segPrEl.textContent = all.length;
+    syncHubShareControls();
 
-    // Keep segmented bar & panes in sync
+    // Keep segmented bar & 3 panes in sync
     document.querySelectorAll("[data-hc-mode]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.hcMode === hubCouponMode);
     });
     const cpPane = document.getElementById("hubCouponsPane");
     const prPane = document.getElementById("hubPricesPane");
+    const tlPane = document.getElementById("hubToolsPane");
     if (cpPane) cpPane.classList.toggle("active", hubCouponMode === "coupons");
     if (prPane) prPane.classList.toggle("active", hubCouponMode === "prices");
+    if (tlPane) tlPane.classList.toggle("active", hubCouponMode === "tools");
 
     // Sync basis buttons & rate label
     document.querySelectorAll("[data-pr-basis]").forEach(btn => {
@@ -6878,9 +6944,10 @@
         cls = "is-pricey";
         msg = `⚠️ 偏貴喔！實付 <b>${curCalc.symbol}${fmtNum(curEff)}</b> (NT$${fmtNum(curTwd)})，比歷史最低 (${best.store}) 貴 <b>${curCalc.symbol}${fmtNum(diff)} (+${pct.toFixed(1)}%)</b>`;
       }
+      const canEditItem = DB.getHubItemPermission(item).canEdit;
       vBox.className = `shelf-verdict ${cls}`;
       vBox.style.display = "flex";
-      vBox.innerHTML = `<div style="flex:1;min-width:0;">${msg}</div><button type="button" class="jr-edit-toggle" style="flex-shrink:0;background:#fff;color:#111827;" data-shelf-save="${pid}">💾 記下</button>`;
+      vBox.innerHTML = `<div style="flex:1;min-width:0;">${msg}</div>${canEditItem ? `<button type="button" class="jr-edit-toggle" style="flex-shrink:0;background:#fff;color:#111827;" data-shelf-save="${pid}">💾 記下</button>` : ""}`;
       const saveQuickBtn = vBox.querySelector("[data-shelf-save]");
       if (saveQuickBtn) {
         saveQuickBtn.addEventListener("click", () => {
@@ -7079,10 +7146,15 @@
     const status = entry.bought ? "✅ 已購入" : (document.getElementById("prStatus").value || "🛒 必買比價");
     const rating = Number(document.getElementById("prRating").value) || 0;
 
-    // Smart merge if an item with the same name & spec already exists!
+    const prOwnerSel = document.getElementById("prOwnerSel");
+    const targetOwnerId = (prOwnerSel && prOwnerSel.value) ? prOwnerSel.value : (DB.user ? DB.user.id : "local");
+
+    // Smart merge if an editable item with the same owner, name & spec already exists!
     const existing = getAllPriceItems().find(x =>
       String(x.name || "").trim().toLowerCase() === name.toLowerCase() &&
-      String(x.visit_time || "").trim().toLowerCase() === spec.toLowerCase()
+      String(x.visit_time || "").trim().toLowerCase() === spec.toLowerCase() &&
+      DB.getHubItemPermission(x).canEdit &&
+      (x.owner_id === targetOwnerId || (!x.owner_id && targetOwnerId === "local"))
     );
 
     try {
@@ -7107,7 +7179,7 @@
         const meta = { jpName, twPrice, qty, unit, memo: "", entries: [entry] };
         await DB.upsertPlace({
           id: newId,
-          owner_id: DB.user ? DB.user.id : "local",
+          owner_id: targetOwnerId,
           trip_id: null,
           day_date: entry.date,
           city: `日本 / ${entry.currency}`,
@@ -7122,7 +7194,7 @@
           note: encodePriceNote(meta)
         });
         if (isCollapsed(`pr::${newId}`, true)) toggleCollapsed(`pr::${newId}`, true);
-        showToast(`已新增「${name}」到藥妝比價庫 ✓`);
+        showToast(`已新增「${name}」到比價庫 ✓`);
       }
 
       ["prName", "prSpec", "prJpName", "prTwPrice", "prQty", "prPrice", "prStore", "prBranch", "prNote"].forEach(id => {
@@ -7141,6 +7213,586 @@
     } catch (err) {
       showToast("新增失敗：" + err.message);
     }
+  });
+
+  // ========================================================================
+  // HUB VIEW 3C: PRACTICAL TRAVEL UTILITIES HUB (實用庫：退稅連結 / 簽證 / VJW QR)
+  // ========================================================================
+  const TOOL_CATS = ["🧾 退稅服務", "🛂 入境／簽證", "📱 QR／會員碼", "🚆 交通／訂票", "🛡️ 保險／急難", "🔗 其他實用"];
+  const TOOL_COUNTRIES = ["日本", "通用", "韓國", "台灣", "泰國", "歐洲", "美國", "其他"];
+  const TOOL_PRESETS = {
+    vjw: { country: "日本", cat: "🛂 入境／簽證", name: "Visit Japan Web（入境・海關・免稅 QR）", code: "", url: "https://services.digital.go.jp/zh-hant/visit-japan-web/", note: "出發前填寫入境審查＆海關申報；可把產生的 QR Code 截圖上傳到這裡，過關免網路秒開！", pinned: true },
+    globalblue: { country: "日本", cat: "🧾 退稅服務", name: "Global Blue 退稅服務", code: "", url: "https://www.globalblue.com/", note: "日本百貨與精品常見退稅平台；可先綁定信用卡並追蹤退稅進度。", pinned: false },
+    pievat: { country: "日本", cat: "🧾 退稅服務", name: "PIE VAT 日本數位退稅", code: "", url: "https://www.pievat.com/", note: "許多日本藥妝、商店街與服飾店使用的數位退稅平台（支援線上登錄護照與退款帳戶）。", pinned: false },
+    jtaxfree: { country: "日本", cat: "🧾 退稅服務", name: "J-TaxFree / 日本免稅系統", code: "", url: "https://www.mlit.go.jp/kankocho/tax-free/tw/", note: "日本觀光廳官方免稅須知與各百貨免稅平台備忘（未稅滿 ¥5,000 免稅，消耗品免稅袋勿拆封）。", pinned: false },
+    jrwest: { country: "日本", cat: "🚆 交通／訂票", name: "JR 西日本網路訂票（JR-WEST）", code: "", url: "https://www.westjr.co.jp/global/tc/ticket/overview/", note: "預約關西廣島 Pass、山陽新幹線指定席與查詢領票代號（現場領票須帶原刷卡實體信用卡）。", pinned: false },
+    boca: { country: "通用", cat: "🛡️ 保險／急難", name: "外交部旅外國人急難救助", code: "+886-800-085-095", url: "https://www.boca.gov.tw/", note: "24 小時全球免付費旅外國人緊急服務專線（護照遺失、急難協助）；駐日代表處亦適用。", pinned: false }
+  };
+
+  function toolAccentClass(toolType) {
+    if (!toolType) return "tool-other";
+    if (toolType.includes("退稅")) return "tool-tax";
+    if (toolType.includes("入境") || toolType.includes("簽證")) return "tool-visa";
+    if (toolType.includes("QR") || toolType.includes("會員")) return "tool-qr";
+    if (toolType.includes("交通")) return "tool-transit";
+    if (toolType.includes("保險") || toolType.includes("急難")) return "tool-safety";
+    return "tool-other";
+  }
+
+  document.getElementById("hubTlSearch").addEventListener("input", (e) => {
+    hubTlQuery = e.target.value.trim().toLowerCase();
+    renderHubTools();
+  });
+
+  document.querySelectorAll("[data-tl-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = TOOL_PRESETS[btn.dataset.tlPreset];
+      if (!p) return;
+      document.getElementById("tlCountry").value = p.country;
+      document.getElementById("tlCat").value = p.cat;
+      document.getElementById("tlName").value = p.name;
+      document.getElementById("tlCode").value = p.code || "";
+      document.getElementById("tlUrl").value = p.url || "";
+      document.getElementById("tlNote").value = p.note || "";
+      document.getElementById("tlPinned").checked = !!p.pinned;
+      document.getElementById("hubTlAddDetails").open = true;
+      document.getElementById("tlFile").focus();
+      showToast(`已帶入「${p.name}」，可順便上傳 QR 截圖後按「💾 存入實用庫」`);
+    });
+  });
+
+  function renderToolCardHtml(t, isEditing) {
+    const meta = parseToolMeta(t);
+    const perm = DB.getHubItemPermission(t);
+    const ownerShort = perm.ownerLabel ? perm.ownerLabel.split("@")[0] : "";
+    const accentCls = toolAccentClass(meta.toolType);
+
+    if (isEditing) {
+      return `
+        <div class="tool-card ${accentCls}">
+          <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯實用項目</div>
+          <div class="form-row-2">
+            <div>
+              <label class="jr-field-lbl">適用國家</label>
+              <select id="etlCountry" class="jr-select">
+                ${TOOL_COUNTRIES.map(c => `<option value="${c}" ${meta.country === c ? "selected" : ""}>${c === "通用" ? "🌍 全球通用" : countryFlag(c)}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="jr-field-lbl">實用分類</label>
+              <select id="etlCat" class="jr-select">
+                ${TOOL_CATS.map(c => `<option value="${c}" ${meta.toolType === c ? "selected" : ""}>${c}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <input id="etlName" class="jr-input" type="text" value="${escapeHtml(t.name)}" placeholder="名稱 *" />
+            <input id="etlCode" class="jr-input" type="text" value="${escapeHtml(t.visit_time || "")}" placeholder="會員號／參考碼／電話" />
+          </div>
+          <input id="etlUrl" class="jr-input" type="url" value="${escapeHtml(t.url || "")}" placeholder="官方網站連結" style="margin-bottom:6px;" />
+          <input id="etlNote" class="jr-input" type="text" value="${escapeHtml(t.note || "")}" placeholder="使用說明／注意事項" style="margin-bottom:6px;" />
+          <div class="form-row-2" style="align-items:center;margin-bottom:6px;">
+            <div><label class="jr-field-lbl">📷 更換 QR／PDF 檔案</label><input id="etlFile" class="jr-input" type="file" accept="image/*,application/pdf,.pdf" /></div>
+            <div style="padding-top:14px;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;">
+                <input id="etlPinned" type="checkbox" ${meta.pinned ? "checked" : ""} style="width:17px;height:17px;accent-color:var(--amber);" /> ⭐ 置頂
+              </label>
+            </div>
+          </div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn-save-sm" data-tl-save="${t.id}">💾 儲存</button>
+            <button type="button" class="btn-cancel-sm" data-tl-cancel>取消</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const collapsed = isCollapsed(`tl::${t.id}`, true);
+    const hasFile = !!t.photo_url;
+    const isPdf = meta.fileKind === "pdf";
+    return `
+      <div class="tool-card ${accentCls} ${collapsed ? "is-collapsed" : ""}">
+        <div class="cc-head" data-tl-toggle="${t.id}">
+          <div class="cc-main">
+            <div class="cc-title-row">
+              ${meta.pinned ? `<span class="badge badge-amber" style="font-size:10px;padding:1px 6px;">⭐ 置頂</span>` : ""}
+              <span class="badge badge-navy" style="font-size:10px;padding:1px 6px;">${escapeHtml(meta.country === "通用" ? "🌍 通用" : countryFlag(meta.country))}</span>
+              <span class="badge badge-teal" style="font-size:10px;padding:1px 6px;">${escapeHtml(meta.toolType)}</span>
+              ${hasFile ? `<span class="badge badge-purple" style="font-size:10px;padding:1px 6px;">${isPdf ? "📄 PDF" : "📱 QR"}</span>` : ""}
+              ${!perm.isMine ? `<span class="badge badge-purple" style="font-size:10px;padding:1px 6px;">🤝 ${escapeHtml(ownerShort)}${perm.canEdit ? "·共編" : "·檢視"}</span>` : ""}
+            </div>
+            <div class="cc-title" style="margin-top:3px;">${escapeHtml(t.name)}</div>
+            ${collapsed && (t.visit_time || t.note || t.url) ? `<div class="cc-sub">${t.visit_time ? `🔑 ${escapeHtml(t.visit_time)}` : ""}${t.visit_time && t.note ? " · " : ""}${t.note ? escapeHtml(t.note) : (t.url ? escapeHtml(t.url) : "")}</div>` : ""}
+          </div>
+          <div class="cc-actions">
+            ${hasFile ? `<button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);padding:4px 8px;" data-tl-show="${t.id}" data-stop-toggle title="全螢幕出示 QR／檢視檔案">${isPdf ? "📄" : "🔍 QR"}</button>` : ""}
+            ${t.url ? `<a class="map-chip link-chip" style="padding:4px 8px;font-size:11.5px;" target="_blank" rel="noopener" href="${escapeHtml(t.url)}" data-stop-toggle title="開啟網站">🔗 ↗</a>` : ""}
+            <span class="cc-chevron" aria-hidden="true">▾</span>
+          </div>
+        </div>
+        <div class="cc-body">
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <div style="flex:1;min-width:0;">
+              ${t.visit_time ? `<button type="button" class="coupon-code-pill" data-tl-copy="${escapeHtml(t.visit_time)}" title="點擊複製">🔑 ${escapeHtml(t.visit_time)} 📋</button>` : ""}
+              ${t.note ? `<div class="small-muted" style="margin-top:5px;line-height:1.5;">📝 ${escapeHtml(t.note)}</div>` : ""}
+              ${t.url ? `<div class="small-muted" style="margin-top:4px;word-break:break-all;font-size:11px;">🌐 ${escapeHtml(t.url)}</div>` : ""}
+            </div>
+            ${hasFile && !isPdf ? `<img class="attach-thumb" style="width:72px;height:72px;background:#fff;" src="${escapeHtml(t.photo_url)}" alt="QR Code" data-tl-show="${t.id}" />` : ""}
+          </div>
+          <hr class="coupon-divider" />
+          <div class="exp-actions" style="margin-top:0;">
+            ${t.url ? `<a class="primary-btn" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1.1;text-align:center;text-decoration:none;" target="_blank" rel="noopener" href="${escapeHtml(t.url)}">🌐 開啟官方網站 ↗</a>` : ""}
+            ${hasFile ? `<button type="button" class="${t.url ? "ghost-btn" : "primary-btn"}" style="margin-top:0;padding:8px 10px;font-size:12.5px;flex:1;" data-tl-show="${t.id}">${isPdf ? "📄 檢視 PDF 檔案" : "🔍 全螢幕出示 QR"}</button>` : ""}
+          </div>
+          ${perm.canEdit ? `
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:8px;">
+              <button type="button" class="jr-edit-toggle" data-tl-pin="${t.id}">${meta.pinned ? "取消置頂" : "⭐ 置頂"}</button>
+              <button type="button" class="jr-edit-toggle" data-tl-edit="${t.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-tl-del="${t.id}">✕ 刪除</button>
+            </div>
+          ` : `<div class="small-muted" style="text-align:right;margin-top:6px;">👁️ 此為 ${escapeHtml(perm.ownerLabel)} 共享的檢視權限項目</div>`}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHubTools() {
+    const all = getAllToolsItems();
+    const segTlEl = document.getElementById("hcSegTlCnt");
+    if (segTlEl) segTlEl.textContent = all.length;
+    syncHubShareControls();
+
+    const qrCnt = all.filter(t => !!t.photo_url).length;
+    const linkCnt = all.filter(t => !!t.url).length;
+    document.getElementById("hubTlTotalBadge").textContent = `${all.length} 筆資源`;
+    document.getElementById("hubTlHeroSub").textContent = all.length
+      ? `已收錄 🌐 ${linkCnt} 個網站連結｜📱 ${qrCnt} 份 QR／檔案（點 🔍 即可全螢幕純白出示）`
+      : "集中收藏日本各大退稅商連結、Visit Japan Web QR、簽證網站與急難聯絡，出國秒開！";
+
+    const countriesFound = Array.from(new Set(all.map(t => parseToolMeta(t).country)));
+    const countries = ["全部", ...Array.from(new Set([...countriesFound, ...TOOL_COUNTRIES.filter(c => countriesFound.includes(c))]))];
+    if (!countries.includes(hubTlCountry)) hubTlCountry = "全部";
+    const cBar = document.getElementById("hubTlCountryBar");
+    cBar.innerHTML = countries.map(c => `<button type="button" class="filter-pill ${hubTlCountry === c ? "active" : ""}" data-htlc="${escapeHtml(c)}">${c === "全部" ? "全部國家" : c === "通用" ? "🌍 全球通用" : escapeHtml(countryFlag(c))}</button>`).join("");
+    cBar.querySelectorAll("[data-htlc]").forEach(b => b.addEventListener("click", () => { hubTlCountry = b.dataset.htlc; renderHubTools(); }));
+
+    const catBar = document.getElementById("hubTlCatBar");
+    catBar.innerHTML = ["全部", ...TOOL_CATS].map(c => `<button type="button" class="filter-pill ${hubTlCat === c ? "active" : ""}" data-htlcat="${escapeHtml(c)}">${c === "全部" ? "全部分類" : escapeHtml(c)}</button>`).join("");
+    catBar.querySelectorAll("[data-htlcat]").forEach(b => b.addEventListener("click", () => { hubTlCat = b.dataset.htlcat; renderHubTools(); }));
+
+    const filtered = all.filter(t => {
+      const m = parseToolMeta(t);
+      if (hubTlCountry !== "全部" && m.country !== hubTlCountry) return false;
+      if (hubTlCat !== "全部" && m.toolType !== hubTlCat) return false;
+      if (hubTlQuery) {
+        const hay = `${t.name} ${m.country} ${m.toolType} ${t.visit_time || ""} ${t.url || ""} ${t.note || ""}`.toLowerCase();
+        if (!hay.includes(hubTlQuery)) return false;
+      }
+      return true;
+    });
+
+    syncToggleAllBtn("hubTlToggleAllBtn", filtered.map(t => `tl::${t.id}`), true, renderHubTools);
+    const box = document.getElementById("hubToolsList");
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:24px;">
+        <div style="font-size:28px;margin-bottom:6px;">🧰</div>
+        尚無實用連結或 QR Code！<br/>點上方「➕ Visit Japan Web／Global Blue／PIE VAT」一鍵收錄，出國秒開免再找網址！
+      </div>`;
+      return;
+    }
+
+    box.innerHTML = filtered.map(t => renderToolCardHtml(t, editingToolId === t.id)).join("");
+
+    // Resolve any local IndexedDB thumbnails cleanly
+    box.querySelectorAll("img[data-tl-show]").forEach(async img => {
+      const src = img.getAttribute("src") || "";
+      if (src.startsWith("idb://")) {
+        const resolved = await DB.resolveFileUrl(src);
+        if (resolved) img.src = resolved;
+      }
+    });
+
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-tl-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`tl::${head.dataset.tlToggle}`, true);
+        renderHubTools();
+      });
+    });
+    box.querySelectorAll("[data-tl-show]").forEach(el => el.addEventListener("click", () => {
+      const item = all.find(x => x.id === el.dataset.tlShow);
+      if (!item) return;
+      const m = parseToolMeta(item);
+      // Reuse pure-white high-contrast doc/QR viewer!
+      openDocOverlay(Object.assign({}, item, {
+        city: m.toolType,
+        meal: encodeDocMeta(m.fileKind || "image", m.fileName),
+        day_date: null
+      }));
+    }));
+    box.querySelectorAll("[data-tl-copy]").forEach(btn => btn.addEventListener("click", () => {
+      const code = btn.dataset.tlCopy;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => showToast(`已複製「${code}」✓`));
+      }
+    }));
+    box.querySelectorAll("[data-tl-pin]").forEach(btn => btn.addEventListener("click", async () => {
+      const item = all.find(x => x.id === btn.dataset.tlPin);
+      if (!item) return;
+      try {
+        await DB.upsertPlace(Object.assign({}, item, { rating: Number(item.rating) > 0 ? 0 : 1 }));
+        renderHubTools();
+      } catch (err) { showToast("更新失敗：" + err.message); }
+    }));
+    box.querySelectorAll("[data-tl-edit]").forEach(btn => btn.addEventListener("click", () => {
+      editingToolId = btn.dataset.tlEdit;
+      renderHubTools();
+    }));
+    box.querySelectorAll("[data-tl-cancel]").forEach(btn => btn.addEventListener("click", () => {
+      editingToolId = null;
+      renderHubTools();
+    }));
+    box.querySelectorAll("[data-tl-save]").forEach(btn => btn.addEventListener("click", async () => {
+      const item = all.find(x => x.id === btn.dataset.tlSave);
+      const name = document.getElementById("etlName").value.trim();
+      if (!item || !name) { showToast("名稱不能為空"); return; }
+      let url = document.getElementById("etlUrl").value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      const prevMeta = parseToolMeta(item);
+      let photoUrl = item.photo_url || "";
+      let fileKind = prevMeta.fileKind;
+      let fileName = prevMeta.fileName;
+      const fEl = document.getElementById("etlFile");
+      if (fEl && fEl.files && fEl.files[0]) {
+        try {
+          showToast("正在上傳 QR／檔案...");
+          const res = await DB.uploadDocument(fEl.files[0], "tools");
+          photoUrl = res.url;
+          fileKind = res.fileKind;
+          fileName = res.fileName;
+        } catch (err) { showToast("上傳失敗：" + err.message); }
+      }
+      const country = document.getElementById("etlCountry").value || "日本";
+      const toolType = document.getElementById("etlCat").value || "🔗 其他實用";
+      try {
+        await DB.upsertPlace(Object.assign({}, item, {
+          name,
+          city: `${country} / ${toolType}`,
+          meal: photoUrl ? encodeDocMeta(fileKind, fileName) : "link",
+          visit_time: document.getElementById("etlCode").value.trim(),
+          url,
+          note: document.getElementById("etlNote").value.trim(),
+          photo_url: photoUrl,
+          rating: document.getElementById("etlPinned").checked ? 1 : 0
+        }));
+        editingToolId = null;
+        renderHubTools();
+        showToast("已更新實用項目 ✓");
+      } catch (err) { showToast("儲存失敗：" + err.message); }
+    }));
+    box.querySelectorAll("[data-tl-del]").forEach(btn => btn.addEventListener("click", async () => {
+      if (!confirm("確定刪除這個實用項目嗎？")) return;
+      try {
+        await DB.deletePlace(btn.dataset.tlDel);
+        renderHubTools();
+        renderHubTrips();
+        showToast("已刪除實用項目");
+      } catch (err) { showToast("刪除失敗：" + err.message); }
+    }));
+  }
+
+  document.getElementById("tlAddBtn").addEventListener("click", async () => {
+    const name = document.getElementById("tlName").value.trim();
+    if (!name) { showToast("請輸入項目名稱"); return; }
+    let url = document.getElementById("tlUrl").value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    let photoUrl = "";
+    let fileKind = "link";
+    let fileName = "";
+    const fEl = document.getElementById("tlFile");
+    if (fEl && fEl.files && fEl.files[0]) {
+      try {
+        showToast("正在上傳 QR／檔案...");
+        const res = await DB.uploadDocument(fEl.files[0], "tools");
+        photoUrl = res.url;
+        fileKind = res.fileKind;
+        fileName = res.fileName;
+      } catch (err) { showToast("檔案上傳失敗：" + err.message); }
+    }
+    const country = document.getElementById("tlCountry").value || "日本";
+    const toolType = document.getElementById("tlCat").value || "🔗 其他實用";
+    const tlOwnerSel = document.getElementById("tlOwnerSel");
+    const targetOwnerId = (tlOwnerSel && tlOwnerSel.value) ? tlOwnerSel.value : (DB.user ? DB.user.id : "local");
+    const newId = DB.makeUuid();
+    try {
+      await DB.upsertPlace({
+        id: newId,
+        owner_id: targetOwnerId,
+        trip_id: null,
+        day_date: null,
+        city: `${country} / ${toolType}`,
+        category: TOOLS_PLACE_CAT,
+        meal: photoUrl ? encodeDocMeta(fileKind, fileName) : "link",
+        name,
+        visit_status: "可用",
+        rating: document.getElementById("tlPinned").checked ? 1 : 0,
+        visit_time: document.getElementById("tlCode").value.trim(),
+        url,
+        photo_url: photoUrl,
+        note: document.getElementById("tlNote").value.trim()
+      });
+      ["tlName", "tlCode", "tlUrl", "tlNote"].forEach(id => { document.getElementById(id).value = ""; });
+      document.getElementById("tlPinned").checked = false;
+      if (fEl) fEl.value = "";
+      document.getElementById("hubTlAddDetails").open = false;
+      renderHubTools();
+      renderHubTrips();
+      showToast(`已收入「${name}」到實用庫 ✓`);
+    } catch (err) { showToast("新增失敗：" + err.message); }
+  });
+
+  // ========================================================================
+  // HUB GOODIES MULTI-USER SHARING PERMISSIONS MODAL (👥 好康庫即時共享權限)
+  // ========================================================================
+  const HUB_SHARE_SQL_SNIPPET = `-- 好康庫（優惠券＋比價庫＋實用庫）多人即時共享權限升級 SQL (v18)
+create table if not exists public.travel_hub_shares (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  owner_email text not null default '',
+  shared_email text not null,
+  role text not null default 'editor' check (role in ('editor', 'viewer')),
+  scope text not null default 'all' check (scope in ('all', 'prices', 'coupons', 'tools')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.travel_hub_shares drop constraint if exists travel_hub_shares_scope_check;
+alter table public.travel_hub_shares add constraint travel_hub_shares_scope_check check (scope in ('all', 'prices', 'coupons', 'tools'));
+create unique index if not exists idx_travel_hub_shares_owner_email_uniq on public.travel_hub_shares (owner_id, lower(shared_email));
+create index if not exists idx_travel_hub_shares_shared_email on public.travel_hub_shares (lower(shared_email));
+alter table public.travel_hub_shares enable row level security;
+
+create or replace function public.current_user_email() returns text language sql stable as $$
+  select lower(coalesce(auth.jwt() ->> 'email', ''));
+$$;
+
+create or replace function public.can_access_hub_place(p_owner_id uuid, p_category text, p_need_write boolean default false)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.travel_hub_shares s
+    where s.owner_id = p_owner_id
+      and lower(s.shared_email) = public.current_user_email()
+      and (not p_need_write or s.role = 'editor')
+      and (s.scope = 'all' or (s.scope = 'prices' and p_category = '比價庫') or (s.scope = 'coupons' and p_category = '優惠券') or (s.scope = 'tools' and p_category = '實用庫'))
+  );
+$$;
+
+drop policy if exists "hub_shares_owner_all" on public.travel_hub_shares;
+create policy "hub_shares_owner_all" on public.travel_hub_shares for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+drop policy if exists "hub_shares_invitee_select" on public.travel_hub_shares;
+create policy "hub_shares_invitee_select" on public.travel_hub_shares for select to authenticated using (lower(shared_email) = public.current_user_email());
+
+drop policy if exists "places_hub_shared_select" on public.places;
+create policy "places_hub_shared_select" on public.places for select to authenticated using (trip_id is null and category in ('優惠券', '比價庫', '實用庫') and public.can_access_hub_place(owner_id, category, false));
+
+drop policy if exists "places_hub_shared_insert" on public.places;
+create policy "places_hub_shared_insert" on public.places for insert to authenticated with check (trip_id is null and category in ('優惠券', '比價庫', '實用庫') and public.can_access_hub_place(owner_id, category, true));
+
+drop policy if exists "places_hub_shared_update" on public.places;
+create policy "places_hub_shared_update" on public.places for update to authenticated using (trip_id is null and category in ('優惠券', '比價庫', '實用庫') and public.can_access_hub_place(owner_id, category, true)) with check (trip_id is null and category in ('優惠券', '比價庫', '實用庫') and public.can_access_hub_place(owner_id, category, true));
+
+drop policy if exists "places_hub_shared_delete" on public.places;
+create policy "places_hub_shared_delete" on public.places for delete to authenticated using (trip_id is null and category in ('優惠券', '比價庫', '實用庫') and public.can_access_hub_place(owner_id, category, true));
+
+do $$ begin alter publication supabase_realtime add table public.travel_hub_shares; exception when duplicate_object then null; end $$;`;
+
+  const SHARE_SCOPE_LABELS = {
+    all: "🌟 全部",
+    prices: "💰 比價庫",
+    coupons: "🏷️ 優惠券",
+    tools: "🧰 實用庫"
+  };
+
+  function syncHubShareControls() {
+    const outCnt = DB.getOutgoingHubShares().length;
+    const inShares = DB.getIncomingHubShares();
+    const total = outCnt + inShares.length;
+    document.querySelectorAll("[data-open-hub-share]").forEach(btn => {
+      btn.textContent = total > 0 ? `👥 共享 (${total})` : "👥 共享權限";
+    });
+
+    const fillOwnerSel = (wrapId, selId, scopeKey) => {
+      const wrap = document.getElementById(wrapId);
+      const sel = document.getElementById(selId);
+      if (!wrap || !sel) return;
+      const editableIncoming = inShares.filter(s => s.role === "editor" && (s.scope === "all" || s.scope === scopeKey));
+      if (!DB.user || !editableIncoming.length) {
+        wrap.style.display = "none";
+        sel.innerHTML = "";
+        return;
+      }
+      const prev = sel.value;
+      wrap.style.display = "block";
+      sel.innerHTML = `<option value="${DB.user.id}">👤 我自己的好康庫</option>`
+        + editableIncoming.map(s => `<option value="${s.owner_id}">🤝 存入 ${escapeHtml(s.owner_email || "共享夥伴")} 的共享庫</option>`).join("");
+      if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    };
+    fillOwnerSel("hcpOwnerWrap", "hcpOwnerSel", "coupons");
+    fillOwnerSel("prOwnerWrap", "prOwnerSel", "prices");
+    fillOwnerSel("tlOwnerWrap", "tlOwnerSel", "tools");
+  }
+
+  const hubShareModal = document.getElementById("hubShareModal");
+
+  function renderHubShareModal() {
+    const statusBox = document.getElementById("hubShareStatusBox");
+    const sqlGuide = document.getElementById("hubShareSqlGuide");
+    const activeBox = document.getElementById("hubShareActiveBox");
+    const loginPrompt = document.getElementById("hubShareLoginPrompt");
+
+    if (!DB.isCloudActive() || !DB.user) {
+      statusBox.innerHTML = `目前為 <b>本機模式</b>（尚未登入 Supabase）。登入個人雲端帳號後，即可設定親友 Email 即時共享「優惠券、比價庫、實用庫」！`;
+      sqlGuide.style.display = "none";
+      activeBox.style.display = "none";
+      loginPrompt.style.display = "block";
+      return;
+    }
+
+    loginPrompt.style.display = "none";
+    if (DB.hubSharesReady === false) {
+      statusBox.innerHTML = `已登入 <b>${escapeHtml(DB.user.email || "")}</b>，尚需在 Supabase 執行一次升級 SQL 以啟用多人共享權限表。`;
+      sqlGuide.style.display = "block";
+      activeBox.style.display = "none";
+      return;
+    }
+
+    sqlGuide.style.display = "none";
+    activeBox.style.display = "block";
+    const outgoing = DB.getOutgoingHubShares();
+    const incoming = DB.getIncomingHubShares();
+    statusBox.innerHTML = `✅ 已啟用雲端即時共享（目前帳號：<b>${escapeHtml(DB.user.email || "")}</b>）。對方登入自己帳號後，就能即時同步你授權的好康庫項目！`;
+
+    document.getElementById("hsOutCount").textContent = `${outgoing.length} 人`;
+    const outBox = document.getElementById("hsOutgoingList");
+    if (!outgoing.length) {
+      outBox.innerHTML = `<div class="small-muted" style="padding:6px 0;">尚未授權給其他人；在上方輸入親友 Email 即可立即共享！</div>`;
+    } else {
+      outBox.innerHTML = outgoing.map(s => `
+        <div class="hub-share-row">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:13px;font-weight:800;word-break:break-all;">${escapeHtml(s.shared_email)}</div>
+            <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+              <select class="jr-select" style="width:auto;padding:3px 7px;font-size:11.5px;" data-hs-role="${s.id}">
+                <option value="editor" ${s.role === "editor" ? "selected" : ""}>✏️ 可共編</option>
+                <option value="viewer" ${s.role === "viewer" ? "selected" : ""}>👁️ 僅檢視</option>
+              </select>
+              <select class="jr-select" style="width:auto;padding:3px 7px;font-size:11.5px;" data-hs-scope="${s.id}">
+                <option value="all" ${s.scope === "all" ? "selected" : ""}>🌟 全部</option>
+                <option value="prices" ${s.scope === "prices" ? "selected" : ""}>💰 僅比價庫</option>
+                <option value="coupons" ${s.scope === "coupons" ? "selected" : ""}>🏷️ 僅優惠券</option>
+                <option value="tools" ${s.scope === "tools" ? "selected" : ""}>🧰 僅實用庫</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="del-btn" data-hs-del="${s.id}" title="移除共享權限">✕</button>
+        </div>
+      `).join("");
+
+      outBox.querySelectorAll("[data-hs-role]").forEach(sel => sel.addEventListener("change", async () => {
+        try {
+          await DB.updateHubShare(sel.dataset.hsRole, { role: sel.value });
+          renderHubShareModal();
+          syncHubShareControls();
+          showToast("已更新權限角色 ✓");
+        } catch (err) { showToast("更新失敗：" + err.message); }
+      }));
+      outBox.querySelectorAll("[data-hs-scope]").forEach(sel => sel.addEventListener("change", async () => {
+        try {
+          await DB.updateHubShare(sel.dataset.hsScope, { scope: sel.value });
+          renderHubShareModal();
+          syncHubShareControls();
+          showToast("已更新共享範圍 ✓");
+        } catch (err) { showToast("更新失敗：" + err.message); }
+      }));
+      outBox.querySelectorAll("[data-hs-del]").forEach(btn => btn.addEventListener("click", async () => {
+        if (!confirm("確定移除這位使用者的好康庫共享權限？")) return;
+        try {
+          await DB.removeHubShare(btn.dataset.hsDel);
+          renderHubShareModal();
+          syncHubShareControls();
+          showToast("已移除共享權限");
+        } catch (err) { showToast("移除失敗：" + err.message); }
+      }));
+    }
+
+    const inBox = document.getElementById("hsIncomingList");
+    if (!incoming.length) {
+      inBox.innerHTML = `<div class="small-muted" style="padding:6px 0;">目前沒有其他人共享好康庫給你。</div>`;
+    } else {
+      inBox.innerHTML = incoming.map(s => `
+        <div class="hub-share-row is-incoming">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:13px;font-weight:800;">🤝 ${escapeHtml(s.owner_email || "共享夥伴")}</div>
+            <div class="small-muted" style="margin-top:2px;">
+              權限：<b>${s.role === "editor" ? "✏️ 可共編" : "👁️ 僅檢視"}</b> ｜ 範圍：<b>${escapeHtml(SHARE_SCOPE_LABELS[s.scope] || "🌟 全部")}</b>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+  }
+
+  async function openHubShareModal() {
+    hubShareModal.classList.add("open");
+    if (DB.isCloudActive() && DB.user) {
+      document.getElementById("hubShareStatusBox").textContent = "正在載入雲端共享權限...";
+      await DB.loadHubShares();
+    }
+    syncHubShareControls();
+    renderHubShareModal();
+  }
+
+  document.querySelectorAll("[data-open-hub-share]").forEach(btn => {
+    btn.addEventListener("click", openHubShareModal);
+  });
+  document.getElementById("closeHubShareBtn").addEventListener("click", () => hubShareModal.classList.remove("open"));
+  hubShareModal.addEventListener("click", (e) => { if (e.target === hubShareModal) hubShareModal.classList.remove("open"); });
+  document.getElementById("hsGoLoginBtn").addEventListener("click", () => {
+    hubShareModal.classList.remove("open");
+    document.getElementById("authModal").classList.add("open");
+  });
+  document.getElementById("copyHubShareSqlBtn").addEventListener("click", () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(HUB_SHARE_SQL_SNIPPET).then(() => showToast("已複製升級 SQL！請貼到 Supabase SQL Editor 點 Run ✓"));
+    } else {
+      prompt("複製以下 SQL 貼到 Supabase SQL Editor 執行：", HUB_SHARE_SQL_SNIPPET);
+    }
+  });
+  document.getElementById("recheckHubShareBtn").addEventListener("click", async () => {
+    showToast("正在重新檢查 Supabase 權限表...");
+    await DB.loadHubShares();
+    syncHubShareControls();
+    renderHubShareModal();
+    if (DB.hubSharesReady) showToast("🎉 已偵測到共享權限表，立即開始設定共享對象！");
+    else showToast("尚未偵測到 travel_hub_shares，請確認已在 Supabase SQL Editor 按 Run");
+  });
+  document.getElementById("hsAddBtn").addEventListener("click", async () => {
+    const email = document.getElementById("hsEmailInput").value.trim();
+    const role = document.getElementById("hsRoleSel").value || "editor";
+    const scope = document.getElementById("hsScopeSel").value || "all";
+    try {
+      await DB.addOrUpdateHubShare(email, role, scope);
+      document.getElementById("hsEmailInput").value = "";
+      renderHubShareModal();
+      syncHubShareControls();
+      showToast(`已授權給 ${email} ✓`);
+    } catch (err) {
+      showToast("授權失敗：" + (err.message || err));
+    }
+  });
+  document.getElementById("hsRefreshNowBtn").addEventListener("click", async () => {
+    await refreshFromCloud(false);
+    renderHubShareModal();
   });
 
   // --- Inside-Trip Coupons Sub-tab (Auto-shows matching Country + Trip Coupons!) ---
@@ -7163,6 +7815,20 @@
       hubCouponMode = "prices";
       pref.hubTab = "coupons";
       pref.hubCouponMode = "prices";
+      savePref();
+      renderScreen();
+      switchHubTab("coupons");
+    });
+  }
+
+  const goHubToolsBtn = document.getElementById("goHubToolsBtn");
+  if (goHubToolsBtn) {
+    goHubToolsBtn.addEventListener("click", () => {
+      if (DB.isGuestMode()) { showToast("旅伴模式無法檢視個人全站實用庫"); return; }
+      activeTripId = null;
+      hubCouponMode = "tools";
+      pref.hubTab = "coupons";
+      pref.hubCouponMode = "tools";
       savePref();
       renderScreen();
       switchHubTab("coupons");
@@ -7197,6 +7863,8 @@
     document.getElementById("goHubCouponsBtn").style.display = DB.isGuestMode() ? "none" : "inline-flex";
     const gpBtn = document.getElementById("goHubPricesBtn");
     if (gpBtn) gpBtn.style.display = DB.isGuestMode() ? "none" : "inline-flex";
+    const gtBtn = document.getElementById("goHubToolsBtn");
+    if (gtBtn) gtBtn.style.display = DB.isGuestMode() ? "none" : "inline-flex";
     const cpCountryEl = document.getElementById("cpCountry");
     if (cpCountryEl && !cpCountryEl.value) cpCountryEl.value = tripCountry;
 

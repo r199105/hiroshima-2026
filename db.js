@@ -268,6 +268,8 @@
       this.store = loadLocalStore();
       this.realtimeChannel = null;
       this.onlineMode = false;
+      this.hubShares = [];
+      this.hubSharesReady = null; // null = unchecked/offline, true = enabled, false = SQL not run yet
     }
 
     makeUuid() { return makeUuid(); }
@@ -427,6 +429,119 @@
         try { await this.sb.auth.signOut(); } catch (e) {}
       }
       this.user = null;
+      this.hubShares = [];
+      this.hubSharesReady = null;
+    }
+
+    // ---- Hub Goodies (Coupons & Price Compare) Multi-User Sharing ----
+    async loadHubShares() {
+      if (!this.isCloudActive() || !this.user) {
+        this.hubShares = [];
+        this.hubSharesReady = null;
+        return [];
+      }
+      try {
+        const { data, error } = await this.sb
+          .from("travel_hub_shares")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) {
+          const msg = String(error.message || "");
+          const code = String(error.code || "");
+          if (code === "42P01" || code === "PGRST205" || /travel_hub_shares|does not exist|Could not find/i.test(msg)) {
+            this.hubSharesReady = false;
+            this.hubShares = [];
+            return [];
+          }
+          return this.hubShares || [];
+        }
+        this.hubSharesReady = true;
+        this.hubShares = data || [];
+        return this.hubShares;
+      } catch (e) {
+        return this.hubShares || [];
+      }
+    }
+
+    getOutgoingHubShares() {
+      if (!this.user) return [];
+      return (this.hubShares || []).filter(s => s.owner_id === this.user.id);
+    }
+
+    getIncomingHubShares() {
+      if (!this.user) return [];
+      return (this.hubShares || []).filter(s => s.owner_id !== this.user.id);
+    }
+
+    getHubItemPermission(placeObj) {
+      if (!this.user || !placeObj || !placeObj.owner_id || placeObj.owner_id === "local" || placeObj.owner_id === this.user.id) {
+        return { isMine: true, canEdit: true, ownerLabel: "", role: "owner", scope: "all" };
+      }
+      const match = this.getIncomingHubShares().find(s => s.owner_id === placeObj.owner_id);
+      if (!match) {
+        return { isMine: false, canEdit: false, ownerLabel: "其他使用者", role: "viewer", scope: "all" };
+      }
+      const cat = placeObj.category;
+      const scopeOk = match.scope === "all"
+        || (match.scope === "prices" && cat === "比價庫")
+        || (match.scope === "coupons" && cat === "優惠券")
+        || (match.scope === "tools" && cat === "實用庫");
+      return {
+        isMine: false,
+        canEdit: scopeOk && match.role === "editor",
+        ownerLabel: match.owner_email || "共享夥伴",
+        role: match.role || "viewer",
+        scope: match.scope || "all"
+      };
+    }
+
+    async addOrUpdateHubShare(sharedEmail, role = "editor", scope = "all") {
+      if (!this.isCloudActive() || !this.user) throw new Error("請先登入 Supabase 雲端帳號");
+      const cleanEmail = String(sharedEmail || "").trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new Error("請輸入正確的 Email 格式");
+      }
+      const myEmail = String(this.user.email || "").trim().toLowerCase();
+      if (myEmail && cleanEmail === myEmail) {
+        throw new Error("不需要共享給自己的帳號喔");
+      }
+      const existing = this.getOutgoingHubShares().find(s => String(s.shared_email || "").trim().toLowerCase() === cleanEmail);
+      const nowIso = new Date().toISOString();
+      if (existing) {
+        const { error } = await this.sb
+          .from("travel_hub_shares")
+          .update({ role, scope, updated_at: nowIso })
+          .eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await this.sb
+          .from("travel_hub_shares")
+          .insert({
+            owner_id: this.user.id,
+            owner_email: myEmail,
+            shared_email: cleanEmail,
+            role,
+            scope,
+            updated_at: nowIso
+          });
+        if (error) throw error;
+      }
+      return await this.loadHubShares();
+    }
+
+    async updateHubShare(id, patch) {
+      if (!this.isCloudActive() || !this.user) throw new Error("請先登入 Supabase 雲端帳號");
+      const next = Object.assign({}, patch, { updated_at: new Date().toISOString() });
+      const { error } = await this.sb.from("travel_hub_shares").update(next).eq("id", id);
+      if (error) throw error;
+      return await this.loadHubShares();
+    }
+
+    async removeHubShare(id) {
+      if (!this.isCloudActive() || !this.user) throw new Error("請先登入 Supabase 雲端帳號");
+      const { error } = await this.sb.from("travel_hub_shares").delete().eq("id", id);
+      if (error) throw error;
+      return await this.loadHubShares();
     }
 
     async loadAll() {
@@ -477,14 +592,14 @@
         expenses: eRes.data || []
       };
       saveLocalStore(this.store);
-      await this.loadCloudAppSettings();
+      await Promise.all([this.loadCloudAppSettings(), this.loadHubShares()]);
       return this.store;
     }
 
     subscribeRealtime(onRemoteChange) {
       this.unsubscribeRealtime();
       if (!this.isCloudActive()) return;
-      const tables = ["trips", "trip_days", "bookings", "places", "expenses"];
+      const tables = ["trips", "trip_days", "bookings", "places", "expenses", "travel_hub_shares"];
       let ch = this.sb.channel("travel-hub-live");
       tables.forEach((tbl) => {
         ch = ch.on("postgres_changes", { event: "*", schema: "public", table: tbl }, () => {
@@ -779,6 +894,8 @@
       const bookings = local.bookings || [];
       const places = [];
       for (const rawP of (local.places || [])) {
+        // Don't hijack other users' shared hub items cached locally
+        if (rawP.owner_id && rawP.owner_id !== "local" && rawP.owner_id !== uid) continue;
         const p = Object.assign({}, rawP, { owner_id: uid });
         if (typeof p.photo_url === "string" && p.photo_url.startsWith("idb://")) {
           try {
