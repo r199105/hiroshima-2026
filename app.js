@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v16";
+  const APP_VERSION = "v17";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -73,10 +73,20 @@
   let editingHubCouponId = null;
   let couponFilter = "全部";
   let couponRegionFilter = "全部";
+  let hubCouponMode = pref.hubCouponMode || "coupons"; // "coupons" | "prices"
+  let priceBasisMode = pref.priceBasisMode || "taxfree"; // "taxfree" | "taxincl"
+  let priceFxRate = Number(pref.priceFxRate) || 0.215;
   let hubCpQuery = "";
   let hubCpCountry = "全部";
   let hubCpRegion = "全部";
   let hubCpType = "全部";
+  let hubPrQuery = "";
+  let hubPrCat = "全部";
+  let hubPrStatus = "全部";
+  let hubPrStore = "全部";
+  let hubPrSort = pref.hubPrSort || "recent";
+  let editingPriceId = null;
+  let addingEntryForPriceId = null;
   let editingDocId = null;
   let docCatFilter = "全部";
   let docSearchQuery = "";
@@ -211,7 +221,8 @@
   }
 
   const DOC_PLACE_CAT = "憑證資料夾";
-  const SPECIAL_PLACE_CATS = new Set(["優惠券", DOC_PLACE_CAT]);
+  const PRICE_PLACE_CAT = "比價庫";
+  const SPECIAL_PLACE_CATS = new Set(["優惠券", DOC_PLACE_CAT, PRICE_PLACE_CAT]);
   function isNormalPlace(p) {
     return !SPECIAL_PLACE_CATS.has(p.category);
   }
@@ -359,6 +370,127 @@
 
   function getAllCoupons() {
     return (DB.store.places || []).filter(p => p.category === "優惠券");
+  }
+
+  function getAllPriceItems() {
+    return (DB.store.places || []).filter(p => p.category === PRICE_PLACE_CAT);
+  }
+
+  const PRICE_CUR_SYMBOLS = { JPY: "¥", KRW: "₩", TWD: "NT$", USD: "$", EUR: "€" };
+  const PRICE_TAX_LABELS = {
+    tax_excl: "未稅",
+    tax_incl_10: "含稅10%",
+    tax_incl_8: "含稅8%",
+    no_tax_free: "含稅不退稅"
+  };
+
+  function getPriceCurSymbol(cur) {
+    return PRICE_CUR_SYMBOLS[String(cur || "JPY").toUpperCase()] || (cur ? cur + " " : "¥");
+  }
+
+  function getPriceCurToTwd(cur, jpyRate) {
+    const c = String(cur || "JPY").toUpperCase();
+    if (c === "TWD") return 1;
+    if (c === "JPY") return Number(jpyRate) || priceFxRate || 0.215;
+    if (c === "KRW") return 0.023;
+    if (c === "USD") return 32.5;
+    if (c === "EUR") return 35.0;
+    return Number(jpyRate) || priceFxRate || 0.215;
+  }
+
+  function encodePriceNote(payload) {
+    return "PRICEV1:" + JSON.stringify(payload);
+  }
+
+  function parsePriceItem(p) {
+    const raw = String((p && p.note) || "");
+    let data = { jpName: "", twPrice: 0, qty: 0, unit: "", memo: "", entries: [] };
+    if (raw.startsWith("PRICEV1:")) {
+      try {
+        const parsed = JSON.parse(raw.slice(8));
+        if (parsed && typeof parsed === "object") {
+          data = Object.assign(data, parsed);
+          if (!Array.isArray(data.entries)) data.entries = [];
+        }
+      } catch (e) {}
+    } else if (raw) {
+      data.memo = raw;
+    }
+    return {
+      jpName: String(data.jpName || "").trim(),
+      twPrice: Number(data.twPrice) || 0,
+      qty: Number(data.qty) || 0,
+      unit: String(data.unit || "").trim(),
+      memo: String(data.memo || "").trim(),
+      entries: data.entries
+    };
+  }
+
+  function calcEntryPrices(entry, jpyRate) {
+    const rawPrice = Number(entry && entry.price) || 0;
+    const currency = String((entry && entry.currency) || "JPY").toUpperCase();
+    const taxType = (entry && entry.taxType) || "tax_excl";
+    const discPct = Math.max(0, Math.min(90, Number(entry && entry.discountPct) || 0));
+    const discMult = 1 - discPct / 100;
+    let taxFree = rawPrice;
+    let taxIncl = rawPrice;
+    if (taxType === "tax_excl") {
+      taxFree = Math.round(rawPrice * discMult);
+      taxIncl = Math.round(rawPrice * 1.10 * discMult);
+    } else if (taxType === "tax_incl_10") {
+      taxFree = Math.round((rawPrice / 1.10) * discMult);
+      taxIncl = Math.round(rawPrice * discMult);
+    } else if (taxType === "tax_incl_8") {
+      taxFree = Math.round((rawPrice / 1.08) * discMult);
+      taxIncl = Math.round(rawPrice * discMult);
+    } else {
+      // no_tax_free (e.g. OS Drug / supermarket): cannot claim tax refund, effective price is always shelf price * discount
+      taxFree = Math.round(rawPrice * discMult);
+      taxIncl = Math.round(rawPrice * discMult);
+    }
+    const rate = getPriceCurToTwd(currency, jpyRate);
+    return {
+      rawPrice,
+      currency,
+      symbol: getPriceCurSymbol(currency),
+      taxType,
+      taxLabel: PRICE_TAX_LABELS[taxType] || "未稅",
+      discPct,
+      taxFree,
+      taxIncl,
+      taxFreeTwd: Math.round(taxFree * rate),
+      taxInclTwd: Math.round(taxIncl * rate),
+      effective: (basis) => (basis === "taxincl" ? taxIncl : taxFree),
+      effectiveTwd: (basis) => Math.round((basis === "taxincl" ? taxIncl : taxFree) * rate)
+    };
+  }
+
+  function formatUnitPrice(effective, qty, unit, symbol) {
+    const q = Number(qty) || 0;
+    if (!q || !unit || !effective) return "";
+    const per = effective / q;
+    const numStr = per >= 100 ? Math.round(per).toLocaleString("en-US") : per >= 10 ? per.toFixed(1) : per.toFixed(2);
+    return `${symbol}${numStr}/${unit}`;
+  }
+
+  function getPriceItemStats(p, basis, jpyRate) {
+    const meta = parsePriceItem(p);
+    const enriched = meta.entries.map(e => {
+      const calc = calcEntryPrices(e, jpyRate);
+      const eff = calc.effective(basis);
+      const effTwd = calc.effectiveTwd(basis);
+      return Object.assign({}, e, { _calc: calc, _eff: eff, _effTwd: effTwd });
+    });
+    const byPrice = enriched.slice().sort((a, b) => (a._effTwd - b._effTwd) || String(b.date || "").localeCompare(String(a.date || "")));
+    const byDate = enriched.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const best = byPrice[0] || null;
+    const highest = byPrice[byPrice.length - 1] || null;
+    const latest = byDate[0] || null;
+    const spread = (best && highest && best.currency === highest.currency) ? Math.max(0, highest._eff - best._eff) : 0;
+    const spreadTwd = (best && highest) ? Math.max(0, highest._effTwd - best._effTwd) : 0;
+    const twSave = (meta.twPrice > 0 && best) ? Math.round(meta.twPrice - best._effTwd) : null;
+    const twRatioPct = (meta.twPrice > 0 && best) ? Math.round((best._effTwd / meta.twPrice) * 100) : null;
+    return { meta, entries: byPrice, best, highest, latest, spread, spreadTwd, twSave, twRatioPct };
   }
 
   function getTripDocs(tripId) {
@@ -1199,6 +1331,7 @@
       renderHubTrips();
       renderHubPlaces();
       renderHubCoupons();
+      renderHubPrices();
       renderHubAnalytics();
     }
   }
@@ -1242,7 +1375,7 @@
     document.querySelectorAll("#hubShell .view").forEach(v => v.classList.toggle("active", v.id === "hub-" + tab));
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "places") renderHubPlaces();
-    if (tab === "coupons") renderHubCoupons();
+    if (tab === "coupons") { renderHubCoupons(); renderHubPrices(); }
     if (tab === "analytics") renderHubAnalytics();
   }
   document.querySelectorAll("[data-hub-tab]").forEach(b => b.addEventListener("click", () => switchHubTab(b.dataset.hubTab)));
@@ -1296,7 +1429,9 @@
 
     document.getElementById("statTrips").textContent = trips.length;
     document.getElementById("statPlaces").textContent = places.length;
-    document.getElementById("statCoupons").textContent = getAllCoupons().length;
+    const cpCnt = getAllCoupons().length;
+    const prCnt = getAllPriceItems().length;
+    document.getElementById("statCoupons").textContent = prCnt > 0 ? `${cpCnt}券 · ${prCnt}比價` : `${cpCnt}`;
     document.getElementById("statSpend").textContent = `NT$ ${fmtNum(grandTwd)}`;
 
     const filtered = hubTripFilter === "all" ? trips : trips.filter(t => (t.status || "planned") === hubTripFilter);
@@ -6002,6 +6137,8 @@
 
   function renderHubCoupons() {
     const all = getAllCoupons();
+    const segCpEl = document.getElementById("hcSegCpCnt");
+    if (segCpEl) segCpEl.textContent = all.length;
     const withImg = all.filter(c => c.photo_url).length;
     const countriesFound = Array.from(new Set(all.map(c => parseCouponMeta(c).country)));
     document.getElementById("hubCpTotalBadge").textContent = `${all.length} 張券`;
@@ -6094,15 +6231,943 @@
     } catch (err) { showToast("新增失敗：" + err.message); }
   });
 
+  // ========================================================================
+  // HUB VIEW 3B: JAPAN DRUGSTORE & SHOPPING PRICE COMPARE HUB (藥妝比價庫)
+  // ========================================================================
+  const PRICE_CATS = ["💊 醫藥保健", "🧴 美妝保養", "🧼 日用洗護", "🍬 零食伴手禮", "⚡ 電器雜貨", "🛍️ 服飾其他"];
+  const PRICE_STATUSES = ["🛒 必買比價", "🎁 幫買代購", "👀 觀察中", "✅ 已購入"];
+  const PRICE_PRESETS = {
+    alinamin: { name: "合利他命 EX Plus", spec: "270錠", cat: "💊 醫藥保健", jpName: "アリナミンEXプラス 270錠", twPrice: 2100, qty: 270, unit: "錠", taxType: "tax_excl", memo: "常見藥妝必比價指標商品，OS Drug 常有低價（不退稅記得比實付價）" },
+    eve: { name: "EVE A錠 止痛藥", spec: "60錠", cat: "💊 醫藥保健", jpName: "イブA錠 60錠", twPrice: 0, qty: 60, unit: "錠", taxType: "tax_excl", memo: "白盒標準版；另有藍盒 Quick DX（40錠）" },
+    ryukakusan: { name: "龍角散 Direct 顆粒", spec: "16包", cat: "💊 醫藥保健", jpName: "龍角散ダイレクト スティック 16包", twPrice: 280, qty: 16, unit: "包", taxType: "tax_excl", memo: "薄荷藍盒／水蜜桃粉盒，免配水直接入口" },
+    dhc: { name: "DHC 純欖護唇膏", spec: "1.5g", cat: "🧴 美妝保養", jpName: "DHC 薬用リップクリーム", twPrice: 350, qty: 1, unit: "入", taxType: "tax_excl", memo: "藥妝店特價常在 ¥450–¥550 之間" },
+    eyedrop: { name: "樂敦 Rohto 眼藥水", spec: "12ml", cat: "💊 醫藥保健", jpName: "ロート目薬 / リセ", twPrice: 260, qty: 12, unit: "ml", taxType: "tax_excl", memo: "小花／Lycee／Z! 涼感等系列" }
+  };
+
+  function switchHubCouponMode(mode) {
+    hubCouponMode = (mode === "prices") ? "prices" : "coupons";
+    pref.hubCouponMode = hubCouponMode;
+    savePref();
+    document.querySelectorAll("[data-hc-mode]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.hcMode === hubCouponMode);
+    });
+    const cpPane = document.getElementById("hubCouponsPane");
+    const prPane = document.getElementById("hubPricesPane");
+    if (cpPane) cpPane.classList.toggle("active", hubCouponMode === "coupons");
+    if (prPane) prPane.classList.toggle("active", hubCouponMode === "prices");
+    if (hubCouponMode === "prices") renderHubPrices();
+    else renderHubCoupons();
+  }
+
+  document.querySelectorAll("[data-hc-mode]").forEach(btn => {
+    btn.addEventListener("click", () => switchHubCouponMode(btn.dataset.hcMode));
+  });
+
+  function updatePriceFormLivePreview() {
+    const box = document.getElementById("prLiveCalcPreview");
+    if (!box) return;
+    const priceVal = parseFloat(document.getElementById("prPrice").value);
+    if (!priceVal || priceVal <= 0) {
+      box.style.display = "none";
+      return;
+    }
+    const currency = document.getElementById("prCurrency").value || "JPY";
+    const taxType = document.getElementById("prTaxType").value || "tax_excl";
+    const discountPct = parseFloat(document.getElementById("prDiscount").value) || 0;
+    const qty = parseFloat(document.getElementById("prQty").value) || 0;
+    const unit = document.getElementById("prUnit").value || "";
+    const twPrice = parseFloat(document.getElementById("prTwPrice").value) || 0;
+    const calc = calcEntryPrices({ price: priceVal, currency, taxType, discountPct }, priceFxRate);
+    const eff = calc.effective(priceBasisMode);
+    const effTwd = calc.effectiveTwd(priceBasisMode);
+    const unitStr = formatUnitPrice(eff, qty, unit, calc.symbol);
+    let twStr = "";
+    if (twPrice > 0) {
+      const diff = Math.round(twPrice - effTwd);
+      twStr = diff >= 0 ? ` ・ 省 NT$ ${fmtNum(diff)}` : ` ・ 比台灣貴 NT$ ${fmtNum(-diff)}`;
+    }
+    box.style.display = "block";
+    box.innerHTML = `
+      <div>🏷️ 免稅實付 <b>${calc.symbol}${fmtNum(calc.taxFree)}</b>（≈ NT$ ${fmtNum(calc.taxFreeTwd)}）｜🧾 含稅實付 <b>${calc.symbol}${fmtNum(calc.taxIncl)}</b>（≈ NT$ ${fmtNum(calc.taxInclTwd)}）</div>
+      ${unitStr || twStr ? `<div style="margin-top:2px;font-size:11.5px;opacity:0.9;">${unitStr ? `📐 單價：<b>${escapeHtml(unitStr)}</b>` : ""}${twStr}</div>` : ""}
+    `;
+  }
+
+  ["prPrice", "prCurrency", "prTaxType", "prDiscount", "prQty", "prUnit", "prTwPrice"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("input", updatePriceFormLivePreview);
+      el.addEventListener("change", updatePriceFormLivePreview);
+    }
+  });
+
+  document.querySelectorAll("[data-pr-disc]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById("prDiscount").value = btn.dataset.prDisc;
+      updatePriceFormLivePreview();
+    });
+  });
+
+  document.querySelectorAll("[data-pr-basis]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      priceBasisMode = btn.dataset.prBasis === "taxincl" ? "taxincl" : "taxfree";
+      pref.priceBasisMode = priceBasisMode;
+      savePref();
+      updatePriceFormLivePreview();
+      renderHubPrices();
+      showToast(priceBasisMode === "taxfree" ? "已切換為「🏷️ 免稅入手價」比價基準" : "已切換為「🧾 含稅實付價」比價基準");
+    });
+  });
+
+  document.getElementById("prRateBtn").addEventListener("click", () => {
+    const val = prompt("請輸入日幣換算台幣的匯率（例：0.215 代表 ¥1 ≈ NT$ 0.215）：", String(priceFxRate));
+    if (val === null) return;
+    const num = parseFloat(val);
+    if (!num || num <= 0 || num > 10) { showToast("請輸入有效匯率數字"); return; }
+    priceFxRate = Math.round(num * 10000) / 10000;
+    pref.priceFxRate = priceFxRate;
+    savePref();
+    updatePriceFormLivePreview();
+    renderHubPrices();
+    showToast(`已更新比價匯率為 ${priceFxRate} ✓`);
+  });
+
+  document.getElementById("prShareMenuBtn").addEventListener("click", () => {
+    const panel = document.getElementById("prSharePanel");
+    if (!panel) return;
+    panel.style.display = panel.style.display === "none" ? "block" : "none";
+  });
+
+  document.getElementById("prCopySummaryBtn").addEventListener("click", () => {
+    const items = getAllPriceItems();
+    if (!items.length) { showToast("比價庫尚無資料可複製"); return; }
+    const basisLbl = priceBasisMode === "taxincl" ? "含稅實付價" : "免稅入手價";
+    const lines = [`💊 我的日本藥妝比價清單（基準：${basisLbl}｜匯率 ${priceFxRate}）`, ""];
+    items.forEach((p, idx) => {
+      const st = getPriceItemStats(p, priceBasisMode, priceFxRate);
+      const specTxt = p.visit_time ? ` (${p.visit_time})` : "";
+      if (st.best) {
+        const unitTxt = formatUnitPrice(st.best._eff, st.meta.qty, st.meta.unit, st.best._calc.symbol);
+        lines.push(`${idx + 1}. ${p.name}${specTxt}｜🏆 最低 ${st.best._calc.symbol}${fmtNum(st.best._eff)} (≈NT$${fmtNum(st.best._effTwd)})${unitTxt ? ` [${unitTxt}]` : ""} @ ${st.best.store}${st.best.branch ? " " + st.best.branch : ""}${st.entries.length > 1 ? `（共${st.entries.length}筆）` : ""}`);
+      } else {
+        lines.push(`${idx + 1}. ${p.name}${specTxt}｜尚無報價`);
+      }
+    });
+    const text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast("已複製比價清單摘要，可直接貼給旅伴 ✓"));
+    } else {
+      prompt("複製以下比價清單：", text);
+    }
+  });
+
+  document.getElementById("prExportJsonBtn").addEventListener("click", () => {
+    const items = getAllPriceItems();
+    if (!items.length) { showToast("比價庫尚無商品可匯出"); return; }
+    const payload = {
+      type: "travel-hub-prices-v1",
+      exportedAt: new Date().toISOString(),
+      fxRate: priceFxRate,
+      items: items.map(p => ({
+        name: p.name,
+        spec: p.visit_time || "",
+        category: p.meal || "💊 醫藥保健",
+        status: p.visit_status || "🛒 必買比價",
+        rating: p.rating || 0,
+        city: p.city || "日本 / JPY",
+        day_date: p.day_date || null,
+        url: p.url || "",
+        photo_url: p.photo_url || "",
+        meta: parsePriceItem(p)
+      }))
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `drugstore_prices_${getJstParts().iso}.json`;
+    a.click();
+    showToast(`已匯出 ${items.length} 項商品比價檔，可傳給旅伴匯入 ✓`);
+  });
+
+  document.getElementById("prImportJsonBtn").addEventListener("click", () => {
+    document.getElementById("prImportJsonFile").click();
+  });
+
+  document.getElementById("prImportJsonFile").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const incoming = Array.isArray(parsed && parsed.items) ? parsed.items : [];
+      if (!incoming.length) throw new Error("檔案內沒有比價商品資料");
+      const existing = getAllPriceItems();
+      let addedCount = 0;
+      let mergedCount = 0;
+      for (const it of incoming) {
+        const name = String(it.name || "").trim();
+        if (!name) continue;
+        const spec = String(it.spec || "").trim();
+        const incMeta = it.meta || { jpName: "", twPrice: 0, qty: 0, unit: "", memo: "", entries: [] };
+        const incEntries = Array.isArray(incMeta.entries) ? incMeta.entries : [];
+        const match = existing.find(x =>
+          String(x.name || "").trim().toLowerCase() === name.toLowerCase() &&
+          String(x.visit_time || "").trim().toLowerCase() === spec.toLowerCase()
+        );
+        if (match) {
+          const curMeta = parsePriceItem(match);
+          const seenIds = new Set(curMeta.entries.map(x => x.id));
+          const newEntries = incEntries.filter(en => en && !seenIds.has(en.id));
+          if (newEntries.length) {
+            curMeta.entries = curMeta.entries.concat(newEntries);
+            if (!curMeta.jpName && incMeta.jpName) curMeta.jpName = incMeta.jpName;
+            if (!curMeta.twPrice && incMeta.twPrice) curMeta.twPrice = incMeta.twPrice;
+            const latestDate = curMeta.entries.map(x => x.date || "").sort().pop() || match.day_date;
+            await DB.upsertPlace(Object.assign({}, match, {
+              day_date: latestDate || null,
+              note: encodePriceNote(curMeta)
+            }));
+            mergedCount++;
+          }
+        } else {
+          const latestDate = incEntries.map(x => x.date || "").sort().pop() || getJstParts().iso;
+          await DB.upsertPlace({
+            id: DB.makeUuid(),
+            owner_id: DB.user ? DB.user.id : "local",
+            trip_id: null,
+            day_date: latestDate,
+            city: it.city || "日本 / JPY",
+            category: PRICE_PLACE_CAT,
+            meal: it.category || "💊 醫藥保健",
+            name,
+            visit_status: it.status || "🛒 必買比價",
+            rating: Number(it.rating) || 0,
+            visit_time: spec,
+            url: it.url || "",
+            photo_url: it.photo_url || "",
+            note: encodePriceNote(incMeta)
+          });
+          addedCount++;
+        }
+      }
+      renderHubPrices();
+      renderHubTrips();
+      showToast(`匯入完成：新增 ${addedCount} 項、合併 ${mergedCount} 項比價紀錄 ✓`);
+    } catch (err) {
+      showToast("匯入失敗：" + (err.message || err));
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  document.querySelectorAll("[data-pr-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = PRICE_PRESETS[btn.dataset.prPreset];
+      if (!p) return;
+      document.getElementById("prName").value = p.name;
+      document.getElementById("prSpec").value = p.spec;
+      document.getElementById("prCat").value = p.cat;
+      document.getElementById("prJpName").value = p.jpName;
+      document.getElementById("prTwPrice").value = p.twPrice || "";
+      document.getElementById("prQty").value = p.qty || "";
+      document.getElementById("prUnit").value = p.unit || "";
+      document.getElementById("prTaxType").value = p.taxType || "tax_excl";
+      document.getElementById("prNote").value = p.memo || "";
+      const dateEl = document.getElementById("prDate");
+      if (dateEl && !dateEl.value) dateEl.value = getJstParts().iso;
+      document.getElementById("hubPrAddDetails").open = true;
+      document.getElementById("prPrice").focus();
+      updatePriceFormLivePreview();
+      showToast(`已帶入「${p.name}」範本，輸入價格與店家即可儲存！`);
+    });
+  });
+
+  document.getElementById("hubPrSearch").addEventListener("input", (e) => {
+    hubPrQuery = e.target.value.trim().toLowerCase();
+    renderHubPrices();
+  });
+  document.getElementById("hubPrSort").addEventListener("change", (e) => {
+    hubPrSort = e.target.value || "recent";
+    pref.hubPrSort = hubPrSort;
+    savePref();
+    renderHubPrices();
+  });
+
+  function renderPriceCardHtml(p, isEditing) {
+    const st = getPriceItemStats(p, priceBasisMode, priceFxRate);
+    const meta = st.meta;
+    const cat = p.meal || "💊 醫藥保健";
+    const status = p.visit_status || "🛒 必買比價";
+
+    if (isEditing) {
+      return `
+        <div class="price-card">
+          <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯比價商品資訊</div>
+          <div class="form-row-2">
+            <div><label class="jr-field-lbl">商品名稱 *</label><input id="eprName" class="jr-input" type="text" value="${escapeHtml(p.name)}" /></div>
+            <div><label class="jr-field-lbl">規格／容量</label><input id="eprSpec" class="jr-input" type="text" value="${escapeHtml(p.visit_time || "")}" /></div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label class="jr-field-lbl">分類</label>
+              <select id="eprCat" class="jr-select">${PRICE_CATS.map(c => `<option value="${c}" ${cat === c ? "selected" : ""}>${c}</option>`).join("")}</select>
+            </div>
+            <div>
+              <label class="jr-field-lbl">狀態</label>
+              <select id="eprStatus" class="jr-select">${PRICE_STATUSES.map(s => `<option value="${s}" ${status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="jr-field-lbl">日文名／品牌</label><input id="eprJpName" class="jr-input" type="text" value="${escapeHtml(meta.jpName)}" /></div>
+            <div><label class="jr-field-lbl">台灣參考價 (NT$)</label><input id="eprTwPrice" class="jr-input" type="number" inputmode="decimal" value="${meta.twPrice || ""}" /></div>
+          </div>
+          <div class="form-row-2">
+            <div><label class="jr-field-lbl">單價換算數量</label><input id="eprQty" class="jr-input" type="number" inputmode="decimal" value="${meta.qty || ""}" /></div>
+            <div>
+              <label class="jr-field-lbl">換算單位</label>
+              <select id="eprUnit" class="jr-select">
+                ${["", "錠", "顆", "包", "片", "入", "ml", "g"].map(u => `<option value="${u}" ${meta.unit === u ? "selected" : ""}>${u || "不換算"}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label class="jr-field-lbl">回購評分</label>
+              <select id="eprRating" class="jr-select">
+                <option value="0" ${!p.rating ? "selected" : ""}>尚無評分</option>
+                ${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${Number(p.rating) === n ? "selected" : ""}>${"★".repeat(n)} (${n})</option>`).join("")}
+              </select>
+            </div>
+            <div><label class="jr-field-lbl">商品備註</label><input id="eprMemo" class="jr-input" type="text" value="${escapeHtml(meta.memo)}" /></div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label class="jr-field-lbl">📷 更換／上傳商品照片</label>
+            <input id="eprFile" class="jr-input" type="file" accept="image/*" />
+          </div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn-save-sm" data-pr-save="${p.id}">💾 儲存商品</button>
+            <button type="button" class="btn-cancel-sm" data-pr-cancel>取消</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const collapsed = isCollapsed(`pr::${p.id}`, true) && addingEntryForPriceId !== p.id;
+    const statusCls = status === "✅ 已購入" ? "badge-teal" : status === "🎁 幫買代購" ? "badge-purple" : "badge-amber";
+    const best = st.best;
+    const bestUnit = best ? formatUnitPrice(best._eff, meta.qty, meta.unit, best._calc.symbol) : "";
+    const isAddingHere = addingEntryForPriceId === p.id;
+    const defaultTripTitle = (DB.store.trips && DB.store.trips[0]) ? DB.store.trips[0].title : "";
+
+    return `
+      <div class="price-card ${collapsed ? "is-collapsed" : ""}" data-price-card="${p.id}">
+        <div class="cc-head" data-pr-toggle="${p.id}">
+          ${p.photo_url ? `<img class="price-thumb" src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.name)}" data-zoom-img="${escapeHtml(p.photo_url)}" data-zoom-cap="${escapeHtml(p.name + (meta.jpName ? "｜" + meta.jpName : ""))}" data-stop-toggle />` : ""}
+          <div class="cc-main">
+            <div class="cc-title-row">
+              <span class="badge badge-navy" style="font-size:10px;padding:1px 6px;">${escapeHtml(cat)}</span>
+              <span class="badge ${statusCls}" style="font-size:10px;padding:1px 6px;">${escapeHtml(status)}</span>
+              ${st.twSave !== null && st.twSave > 0 ? `<span class="badge badge-teal" style="font-size:10px;padding:1px 6px;">省 NT$${fmtNum(st.twSave)}</span>` : ""}
+              ${p.rating ? starsHtml(p.rating) : ""}
+            </div>
+            <div class="cc-title" style="margin-top:3px;">
+              ${escapeHtml(p.name)}${p.visit_time ? ` <span class="price-spec-pill">${escapeHtml(p.visit_time)}</span>` : ""}
+            </div>
+            <div class="cc-sub">
+              ${meta.jpName ? `🇯🇵 ${escapeHtml(meta.jpName)}` : ""}
+              ${meta.jpName && st.entries.length > 1 ? " · " : ""}
+              ${st.entries.length > 1 ? `${st.entries.length} 筆比價${st.spread > 0 ? `・價差 ${best._calc.symbol}${fmtNum(st.spread)}` : ""}` : (best ? `${escapeHtml(best.store)}${best.branch ? " " + escapeHtml(best.branch) : ""}` : "尚無報價")}
+            </div>
+          </div>
+          <div class="cc-actions" style="flex-direction:column;align-items:flex-end;gap:2px;">
+            ${best ? `
+              <div class="price-best-pill">
+                <span class="pbp-amt">🏆 ${best._calc.symbol}${fmtNum(best._eff)}</span>
+                <span class="pbp-twd">≈NT$${fmtNum(best._effTwd)}${bestUnit ? ` · ${escapeHtml(bestUnit)}` : ""}</span>
+              </div>
+              <div class="price-best-store">${escapeHtml(best.store)} <span class="cc-chevron" style="display:inline-grid;width:16px;height:16px;font-size:11px;">▾</span></div>
+            ` : `<span class="cc-chevron" aria-hidden="true">▾</span>`}
+          </div>
+        </div>
+
+        <div class="cc-body">
+          ${meta.memo ? `<div class="small-muted" style="margin-bottom:8px;">📝 ${escapeHtml(meta.memo)}</div>` : ""}
+          ${st.twSave !== null ? `
+            <div class="price-tw-bar ${st.twSave >= 0 ? "is-save" : "is-more"}">
+              🇹🇼 台灣參考價 NT$ ${fmtNum(meta.twPrice)} → 日本最低約 <b>NT$ ${fmtNum(best._effTwd)}</b>
+              （${st.twSave >= 0 ? `省 <b>NT$ ${fmtNum(st.twSave)}</b>・約 <b>${st.twRatioPct}%</b>` : `比台灣貴 NT$ ${fmtNum(-st.twSave)}`}）
+            </div>
+          ` : ""}
+
+          <!-- Instant Shelf Comparison Tool (現場即時比價小幫手) -->
+          ${best ? `
+            <div class="shelf-check-box">
+              <div class="shelf-check-head">⚡ 現場即時比價（輸入眼前架上標價，秒看值不值得買）</div>
+              <div class="shelf-check-row">
+                <input type="number" inputmode="decimal" class="jr-input shelf-price-in" data-shelf-in="${p.id}" placeholder="架上價 (${best._calc.symbol})" />
+                <select class="jr-select shelf-tax-in" data-shelf-tax="${p.id}">
+                  <option value="tax_excl">未稅</option>
+                  <option value="tax_incl_10">含稅10%</option>
+                  <option value="tax_incl_8">含稅8%</option>
+                  <option value="no_tax_free">不退稅</option>
+                </select>
+                <input type="number" inputmode="decimal" class="jr-input shelf-disc-in" data-shelf-disc="${p.id}" value="0" min="0" max="50" title="優惠券折扣%" placeholder="折%" />
+              </div>
+              <div class="shelf-verdict" id="shelfVerdict_${p.id}" style="display:none;"></div>
+            </div>
+          ` : ""}
+
+          <!-- Price History Sightings List (Sorted Cheapest -> Highest) -->
+          <div class="price-entries-head">
+            <span>📊 各店歷史報價（依${priceBasisMode === "taxincl" ? "含稅" : "免稅"}價 低→高）</span>
+            <button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-pr-open-entry="${p.id}">${isAddingHere ? "收起" : "➕ 記新報價"}</button>
+          </div>
+          <div class="price-entries-list">
+            ${st.entries.length ? st.entries.map((en, idx) => {
+              const isBestRow = idx === 0 && st.entries.length >= 1;
+              const delta = (best && en.currency === best.currency) ? (en._eff - best._eff) : 0;
+              const rowUnit = formatUnitPrice(en._eff, meta.qty, meta.unit, en._calc.symbol);
+              return `
+                <div class="price-entry-row ${isBestRow ? "is-best" : ""}">
+                  <div style="min-width:0;flex:1;">
+                    <div class="pe-store-line">
+                      ${isBestRow ? `<span class="pe-crown">🏆 最低</span>` : ""}
+                      <strong>${escapeHtml(en.store || "未填店家")}</strong>
+                      ${en.branch ? `<span class="small-muted">${escapeHtml(en.branch)}</span>` : ""}
+                      ${en.bought ? `<span class="badge badge-teal" style="font-size:9.5px;padding:0 5px;">已購</span>` : ""}
+                    </div>
+                    <div class="pe-meta-line">
+                      ${en.date ? `📅 ${escapeHtml(en.date)}` : ""}
+                      ${en.tripName ? ` · ✈️ ${escapeHtml(en.tripName)}` : ""}
+                      · 標價 ${en._calc.symbol}${fmtNum(en._calc.rawPrice)} (${en._calc.taxLabel}${en._calc.discPct ? ` -${en._calc.discPct}%` : ""})
+                    </div>
+                    ${en.note ? `<div class="pe-note-line">💬 ${escapeHtml(en.note)}</div>` : ""}
+                  </div>
+                  <div class="pe-right">
+                    <div class="pe-eff-amt">${en._calc.symbol}${fmtNum(en._eff)}</div>
+                    <div class="pe-eff-sub">≈NT$${fmtNum(en._effTwd)}${rowUnit ? ` · ${escapeHtml(rowUnit)}` : ""}</div>
+                    ${delta > 0 ? `<div class="pe-delta">+${en._calc.symbol}${fmtNum(delta)}</div>` : ""}
+                  </div>
+                  <button type="button" class="del-btn" style="padding:2px 4px;font-size:12px;" data-pr-del-entry="${p.id}::${en.id}" title="刪除此筆報價">✕</button>
+                </div>
+              `;
+            }).join("") : `<div class="small-muted" style="padding:8px 0;">尚無價格紀錄，點上方「➕ 記新報價」新增第一筆！</div>`}
+          </div>
+
+          <!-- Inline Quick-Add New Price Sighting Form -->
+          ${isAddingHere ? `
+            <div class="inline-edit-box" style="margin-top:8px;">
+              <div style="font-size:12.5px;font-weight:800;color:var(--teal);margin-bottom:6px;">➕ 新增一筆「${escapeHtml(p.name)}」報價</div>
+              <div class="form-row-amt">
+                <input id="aePrice_${p.id}" class="jr-input" type="number" inputmode="decimal" placeholder="標價金額 *" />
+                <select id="aeCur_${p.id}" class="jr-select">
+                  <option value="JPY" ${(!best || best.currency === "JPY") ? "selected" : ""}>JPY ¥</option>
+                  <option value="KRW" ${best && best.currency === "KRW" ? "selected" : ""}>KRW ₩</option>
+                  <option value="TWD" ${best && best.currency === "TWD" ? "selected" : ""}>TWD NT$</option>
+                  <option value="USD" ${best && best.currency === "USD" ? "selected" : ""}>USD $</option>
+                  <option value="EUR" ${best && best.currency === "EUR" ? "selected" : ""}>EUR €</option>
+                </select>
+              </div>
+              <div class="form-row-2">
+                <select id="aeTax_${p.id}" class="jr-select">
+                  <option value="tax_excl">未稅價（免稅標價）</option>
+                  <option value="tax_incl_10">含稅 10%（可退稅）</option>
+                  <option value="tax_incl_8">含稅 8%（可退稅）</option>
+                  <option value="no_tax_free">含稅不可退稅（OS Drug）</option>
+                </select>
+                <div style="display:flex;gap:4px;align-items:center;">
+                  <input id="aeDisc_${p.id}" class="jr-input" type="number" inputmode="decimal" value="0" min="0" max="50" placeholder="券折%" style="flex:1;" />
+                  <span class="small-muted" style="white-space:nowrap;">%折</span>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <input id="aeStore_${p.id}" class="jr-input" type="text" list="jpStoreDatalist" placeholder="店家名稱 *（例：大國藥妝）" />
+                <input id="aeBranch_${p.id}" class="jr-input" type="text" placeholder="分店／地區（選填）" />
+              </div>
+              <div class="form-row-2">
+                <input id="aeDate_${p.id}" class="jr-input" type="date" value="${getJstParts().iso}" />
+                <input id="aeTrip_${p.id}" class="jr-input" type="text" list="prTripDatalist" value="${escapeHtml(defaultTripTitle)}" placeholder="旅程（選填）" />
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+                <input id="aeNote_${p.id}" class="jr-input" type="text" placeholder="備註（選填 例：限購 1 盒）" style="flex:1;" />
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;">
+                  <input id="aeBought_${p.id}" type="checkbox" style="width:16px;height:16px;accent-color:var(--teal);" /> 已購
+                </label>
+              </div>
+              <div class="inline-edit-actions">
+                <button type="button" class="btn-save-sm" data-pr-save-entry="${p.id}">💾 存入這筆報價</button>
+                <button type="button" class="btn-cancel-sm" data-pr-cancel-entry>取消</button>
+              </div>
+            </div>
+          ` : ""}
+
+          <!-- Footer Actions -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);flex-wrap:wrap;">
+            <select class="jr-select ${status === "✅ 已購入" ? "status-done" : ""}" style="width:auto;min-width:118px;padding:4px 8px;font-size:12px;" data-pr-status="${p.id}">
+              ${PRICE_STATUSES.map(s => `<option value="${s}" ${status === s ? "selected" : ""}>${s}</option>`).join("")}
+            </select>
+            <div style="display:flex;align-items:center;gap:4px;">
+              ${p.photo_url ? `<button type="button" class="jr-edit-toggle" data-zoom-img="${escapeHtml(p.photo_url)}" data-zoom-cap="${escapeHtml(p.name + (meta.jpName ? "｜" + meta.jpName : ""))}">🖼️ 看大圖</button>` : ""}
+              <button type="button" class="jr-edit-toggle" data-pr-edit="${p.id}">✏️ 編輯</button>
+              <button type="button" class="del-btn" data-pr-del="${p.id}" title="刪除商品">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHubPrices() {
+    const all = getAllPriceItems();
+    const segPrEl = document.getElementById("hcSegPrCnt");
+    if (segPrEl) segPrEl.textContent = all.length;
+
+    // Keep segmented bar & panes in sync
+    document.querySelectorAll("[data-hc-mode]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.hcMode === hubCouponMode);
+    });
+    const cpPane = document.getElementById("hubCouponsPane");
+    const prPane = document.getElementById("hubPricesPane");
+    if (cpPane) cpPane.classList.toggle("active", hubCouponMode === "coupons");
+    if (prPane) prPane.classList.toggle("active", hubCouponMode === "prices");
+
+    // Sync basis buttons & rate label
+    document.querySelectorAll("[data-pr-basis]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.prBasis === priceBasisMode);
+    });
+    const rateBtn = document.getElementById("prRateBtn");
+    if (rateBtn) rateBtn.textContent = `💱 匯率 ${priceFxRate}`;
+
+    // Populate trip name datalist & default date
+    const tripDl = document.getElementById("prTripDatalist");
+    if (tripDl) {
+      tripDl.innerHTML = (DB.store.trips || []).map(t => `<option value="${escapeHtml(t.title)}"></option>`).join("");
+    }
+    const prDateEl = document.getElementById("prDate");
+    if (prDateEl && !prDateEl.value) prDateEl.value = getJstParts().iso;
+
+    const totalEntries = all.reduce((s, p) => s + parsePriceItem(p).entries.length, 0);
+    const mustBuyCnt = all.filter(p => (p.visit_status || "") === "🛒 必買比價" || (p.visit_status || "") === "🎁 幫買代購").length;
+    document.getElementById("hubPrTotalBadge").textContent = `${all.length} 項商品`;
+    document.getElementById("hubPrHeroSub").textContent = all.length
+      ? `累計 ${totalEntries} 筆各店報價｜🛒 待買／代購 ${mustBuyCnt} 項｜目前依「${priceBasisMode === "taxincl" ? "含稅實付價" : "免稅入手價"}」排序比價`
+      : "記錄各店未稅／含稅價與優惠券折扣，下次逛藥妝馬上判斷划不划算！";
+
+    // Filter bars: Category, Status, Store
+    const catBar = document.getElementById("hubPrCatBar");
+    catBar.innerHTML = ["全部", ...PRICE_CATS].map(c => `<button type="button" class="filter-pill ${hubPrCat === c ? "active" : ""}" data-hprc="${escapeHtml(c)}">${c === "全部" ? "全部分類" : escapeHtml(c)}</button>`).join("");
+    catBar.querySelectorAll("[data-hprc]").forEach(b => b.addEventListener("click", () => { hubPrCat = b.dataset.hprc; renderHubPrices(); }));
+
+    const stBar = document.getElementById("hubPrStatusBar");
+    stBar.innerHTML = ["全部", ...PRICE_STATUSES].map(s => `<button type="button" class="filter-pill ${hubPrStatus === s ? "active" : ""}" data-hprs="${escapeHtml(s)}">${s === "全部" ? "全部狀態" : escapeHtml(s)}</button>`).join("");
+    stBar.querySelectorAll("[data-hprs]").forEach(b => b.addEventListener("click", () => { hubPrStatus = b.dataset.hprs; renderHubPrices(); }));
+
+    const allStores = Array.from(new Set(all.flatMap(p => parsePriceItem(p).entries.map(e => (e.store || "").trim()).filter(Boolean))));
+    const storeWrap = document.getElementById("hubPrStoreWrap");
+    if (allStores.length) {
+      if (!allStores.includes(hubPrStore)) hubPrStore = "全部";
+      storeWrap.style.display = "block";
+      const storeBar = document.getElementById("hubPrStoreBar");
+      storeBar.innerHTML = ["全部", ...allStores].map(st => `<button type="button" class="filter-pill ${hubPrStore === st ? "active" : ""}" data-hprst="${escapeHtml(st)}">${st === "全部" ? "全部店家" : escapeHtml(st)}</button>`).join("");
+      storeBar.querySelectorAll("[data-hprst]").forEach(b => b.addEventListener("click", () => { hubPrStore = b.dataset.hprst; renderHubPrices(); }));
+    } else {
+      hubPrStore = "全部";
+      storeWrap.style.display = "none";
+    }
+
+    const prSortEl = document.getElementById("hubPrSort");
+    if (prSortEl && prSortEl.value !== hubPrSort) prSortEl.value = hubPrSort;
+
+    let filtered = all.filter(p => {
+      const meta = parsePriceItem(p);
+      if (hubPrCat !== "全部" && (p.meal || "💊 醫藥保健") !== hubPrCat) return false;
+      if (hubPrStatus !== "全部" && (p.visit_status || "🛒 必買比價") !== hubPrStatus) return false;
+      if (hubPrStore !== "全部" && !meta.entries.some(e => (e.store || "").trim() === hubPrStore)) return false;
+      if (hubPrQuery) {
+        const storesText = meta.entries.map(e => `${e.store || ""} ${e.branch || ""} ${e.tripName || ""} ${e.note || ""}`).join(" ");
+        const hay = `${p.name} ${p.visit_time || ""} ${p.meal || ""} ${meta.jpName} ${meta.memo} ${storesText}`.toLowerCase();
+        if (!hay.includes(hubPrQuery)) return false;
+      }
+      return true;
+    });
+
+    const statsById = new Map();
+    filtered.forEach(p => statsById.set(p.id, getPriceItemStats(p, priceBasisMode, priceFxRate)));
+    filtered.sort((a, b) => {
+      const sa = statsById.get(a.id);
+      const sb = statsById.get(b.id);
+      if (hubPrSort === "lowest") {
+        const pa = sa.best ? sa.best._effTwd : Number.MAX_SAFE_INTEGER;
+        const pb = sb.best ? sb.best._effTwd : Number.MAX_SAFE_INTEGER;
+        return pa - pb;
+      }
+      if (hubPrSort === "spread") {
+        return (sb.spreadTwd - sa.spreadTwd) || (sb.entries.length - sa.entries.length);
+      }
+      if (hubPrSort === "rating") {
+        return ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || String(b.day_date || "").localeCompare(String(a.day_date || ""));
+      }
+      if (hubPrSort === "name") {
+        return String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant");
+      }
+      const da = (sa.latest && sa.latest.date) || a.day_date || "";
+      const db = (sb.latest && sb.latest.date) || b.day_date || "";
+      return db.localeCompare(da) || String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant");
+    });
+
+    syncToggleAllBtn("hubPrToggleAllBtn", filtered.map(p => `pr::${p.id}`), true, renderHubPrices);
+
+    const box = document.getElementById("hubPricesList");
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card small-muted" style="text-align:center;padding:24px;">
+        <div style="font-size:28px;margin-bottom:6px;">💊</div>
+        尚無符合條件的比價商品！<br/>點上方「➕ 合利他命 EX／EVE 止痛藥」或展開「➕ 新增比價商品」開始記錄你的藥妝底價吧！
+      </div>`;
+      return;
+    }
+
+    box.innerHTML = filtered.map(p => renderPriceCardHtml(p, editingPriceId === p.id)).join("");
+
+    // Event bindings inside price cards
+    box.querySelectorAll("[data-stop-toggle]").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+    box.querySelectorAll("[data-zoom-img]").forEach(el => el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLightbox(el.dataset.zoomImg, el.dataset.zoomCap || "");
+    }));
+    box.querySelectorAll("[data-pr-toggle]").forEach(head => {
+      head.addEventListener("click", () => {
+        toggleCollapsed(`pr::${head.dataset.prToggle}`, true);
+        renderHubPrices();
+      });
+    });
+
+    // Live Shelf Quick-Comparator inside each card
+    const runShelfCalc = (pid) => {
+      const item = all.find(x => x.id === pid);
+      if (!item) return;
+      const st = getPriceItemStats(item, priceBasisMode, priceFxRate);
+      const best = st.best;
+      const vBox = document.getElementById(`shelfVerdict_${pid}`);
+      const pIn = box.querySelector(`[data-shelf-in="${pid}"]`);
+      const tIn = box.querySelector(`[data-shelf-tax="${pid}"]`);
+      const dIn = box.querySelector(`[data-shelf-disc="${pid}"]`);
+      if (!vBox || !pIn || !best) return;
+      const rawVal = parseFloat(pIn.value);
+      if (!rawVal || rawVal <= 0) {
+        vBox.style.display = "none";
+        return;
+      }
+      const taxType = tIn ? tIn.value : "tax_excl";
+      const discPct = dIn ? (parseFloat(dIn.value) || 0) : 0;
+      const curCalc = calcEntryPrices({ price: rawVal, currency: best.currency, taxType, discountPct: discPct }, priceFxRate);
+      const curEff = curCalc.effective(priceBasisMode);
+      const curTwd = curCalc.effectiveTwd(priceBasisMode);
+      const diff = curEff - best._eff;
+      const pct = best._eff > 0 ? ((diff / best._eff) * 100) : 0;
+      let cls = "is-fair";
+      let msg = "";
+      if (diff < 0) {
+        cls = "is-cheaper";
+        msg = `🎉 破盤新低！實付 <b>${curCalc.symbol}${fmtNum(curEff)}</b> (NT$${fmtNum(curTwd)})，比歷史最低便宜 <b>${curCalc.symbol}${fmtNum(-diff)} (${Math.abs(pct).toFixed(1)}%)</b>！`;
+      } else if (diff === 0) {
+        cls = "is-cheaper";
+        msg = `✨ 平歷史最低價！實付 <b>${curCalc.symbol}${fmtNum(curEff)}</b> (NT$${fmtNum(curTwd)})，直接可買！`;
+      } else if (pct <= 5) {
+        cls = "is-fair";
+        msg = `👍 接近低價！實付 <b>${curCalc.symbol}${fmtNum(curEff)}</b> (NT$${fmtNum(curTwd)})，僅比最低貴 ${curCalc.symbol}${fmtNum(diff)} (+${pct.toFixed(1)}%)`;
+      } else {
+        cls = "is-pricey";
+        msg = `⚠️ 偏貴喔！實付 <b>${curCalc.symbol}${fmtNum(curEff)}</b> (NT$${fmtNum(curTwd)})，比歷史最低 (${best.store}) 貴 <b>${curCalc.symbol}${fmtNum(diff)} (+${pct.toFixed(1)}%)</b>`;
+      }
+      vBox.className = `shelf-verdict ${cls}`;
+      vBox.style.display = "flex";
+      vBox.innerHTML = `<div style="flex:1;min-width:0;">${msg}</div><button type="button" class="jr-edit-toggle" style="flex-shrink:0;background:#fff;color:#111827;" data-shelf-save="${pid}">💾 記下</button>`;
+      const saveQuickBtn = vBox.querySelector("[data-shelf-save]");
+      if (saveQuickBtn) {
+        saveQuickBtn.addEventListener("click", () => {
+          addingEntryForPriceId = pid;
+          if (isCollapsed(`pr::${pid}`, true)) toggleCollapsed(`pr::${pid}`, true);
+          renderHubPrices();
+          const aeP = document.getElementById(`aePrice_${pid}`);
+          const aeT = document.getElementById(`aeTax_${pid}`);
+          const aeD = document.getElementById(`aeDisc_${pid}`);
+          const aeS = document.getElementById(`aeStore_${pid}`);
+          if (aeP) aeP.value = rawVal;
+          if (aeT) aeT.value = taxType;
+          if (aeD) aeD.value = discPct;
+          if (aeS) aeS.focus();
+          showToast("已帶入架上價格，填寫店家後按「💾 存入這筆報價」");
+        });
+      }
+    };
+    box.querySelectorAll("[data-shelf-in]").forEach(el => el.addEventListener("input", () => runShelfCalc(el.dataset.shelfIn)));
+    box.querySelectorAll("[data-shelf-tax]").forEach(el => el.addEventListener("change", () => runShelfCalc(el.dataset.shelfTax)));
+    box.querySelectorAll("[data-shelf-disc]").forEach(el => el.addEventListener("input", () => runShelfCalc(el.dataset.shelfDisc)));
+
+    // Open/Cancel/Save Inline New Price Sighting
+    box.querySelectorAll("[data-pr-open-entry]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const pid = btn.dataset.prOpenEntry;
+        addingEntryForPriceId = (addingEntryForPriceId === pid) ? null : pid;
+        renderHubPrices();
+        if (addingEntryForPriceId) {
+          const inp = document.getElementById(`aePrice_${pid}`);
+          if (inp) inp.focus();
+        }
+      });
+    });
+    box.querySelectorAll("[data-pr-cancel-entry]").forEach(btn => {
+      btn.addEventListener("click", () => { addingEntryForPriceId = null; renderHubPrices(); });
+    });
+    box.querySelectorAll("[data-pr-save-entry]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const pid = btn.dataset.prSaveEntry;
+        const item = all.find(x => x.id === pid);
+        if (!item) return;
+        const price = parseFloat(document.getElementById(`aePrice_${pid}`).value);
+        const store = document.getElementById(`aeStore_${pid}`).value.trim();
+        if (!price || price <= 0) { showToast("請輸入正確的標價金額"); return; }
+        if (!store) { showToast("請輸入店家名稱（例：松本清、大國藥妝）"); return; }
+        const entry = {
+          id: "pe_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          price,
+          currency: document.getElementById(`aeCur_${pid}`).value || "JPY",
+          taxType: document.getElementById(`aeTax_${pid}`).value || "tax_excl",
+          discountPct: parseFloat(document.getElementById(`aeDisc_${pid}`).value) || 0,
+          store,
+          branch: document.getElementById(`aeBranch_${pid}`).value.trim(),
+          date: document.getElementById(`aeDate_${pid}`).value || getJstParts().iso,
+          tripName: document.getElementById(`aeTrip_${pid}`).value.trim(),
+          bought: !!document.getElementById(`aeBought_${pid}`).checked,
+          note: document.getElementById(`aeNote_${pid}`).value.trim()
+        };
+        const meta = parsePriceItem(item);
+        meta.entries.push(entry);
+        const latestDate = meta.entries.map(x => x.date || "").sort().pop() || entry.date;
+        const nextStatus = entry.bought ? "✅ 已購入" : item.visit_status;
+        try {
+          await DB.upsertPlace(Object.assign({}, item, {
+            day_date: latestDate,
+            visit_status: nextStatus,
+            note: encodePriceNote(meta)
+          }));
+          addingEntryForPriceId = null;
+          renderHubPrices();
+          showToast(`已新增 ${store} 報價紀錄 ✓`);
+        } catch (err) { showToast("儲存失敗：" + err.message); }
+      });
+    });
+
+    // Delete Single Entry
+    box.querySelectorAll("[data-pr-del-entry]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const [pid, eid] = String(btn.dataset.prDelEntry).split("::");
+        const item = all.find(x => x.id === pid);
+        if (!item || !confirm("確定刪除這筆報價紀錄？")) return;
+        const meta = parsePriceItem(item);
+        meta.entries = meta.entries.filter(x => x.id !== eid);
+        const latestDate = meta.entries.map(x => x.date || "").sort().pop() || item.day_date;
+        try {
+          await DB.upsertPlace(Object.assign({}, item, { day_date: latestDate || null, note: encodePriceNote(meta) }));
+          renderHubPrices();
+          showToast("已刪除該筆報價");
+        } catch (err) { showToast("刪除失敗：" + err.message); }
+      });
+    });
+
+    // Quick Status Change
+    box.querySelectorAll("[data-pr-status]").forEach(sel => {
+      sel.addEventListener("change", async () => {
+        const item = all.find(x => x.id === sel.dataset.prStatus);
+        if (!item) return;
+        try {
+          await DB.upsertPlace(Object.assign({}, item, { visit_status: sel.value }));
+          renderHubPrices();
+        } catch (err) { showToast("更新失敗：" + err.message); }
+      });
+    });
+
+    // Edit / Save / Delete Product
+    box.querySelectorAll("[data-pr-edit]").forEach(btn => btn.addEventListener("click", () => {
+      editingPriceId = btn.dataset.prEdit;
+      renderHubPrices();
+    }));
+    box.querySelectorAll("[data-pr-cancel]").forEach(btn => btn.addEventListener("click", () => {
+      editingPriceId = null;
+      renderHubPrices();
+    }));
+    box.querySelectorAll("[data-pr-save]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const item = all.find(x => x.id === btn.dataset.prSave);
+        const name = document.getElementById("eprName").value.trim();
+        if (!item || !name) { showToast("商品名稱不能為空"); return; }
+        let photoUrl = item.photo_url || "";
+        const fEl = document.getElementById("eprFile");
+        if (fEl && fEl.files && fEl.files[0]) {
+          try { showToast("正在壓縮上傳商品照..."); photoUrl = await DB.uploadPhoto(fEl.files[0], "prices"); }
+          catch (err) { showToast("照片上傳失敗：" + err.message); }
+        }
+        const meta = parsePriceItem(item);
+        meta.jpName = document.getElementById("eprJpName").value.trim();
+        meta.twPrice = parseFloat(document.getElementById("eprTwPrice").value) || 0;
+        meta.qty = parseFloat(document.getElementById("eprQty").value) || 0;
+        meta.unit = document.getElementById("eprUnit").value || "";
+        meta.memo = document.getElementById("eprMemo").value.trim();
+        try {
+          await DB.upsertPlace(Object.assign({}, item, {
+            name,
+            visit_time: document.getElementById("eprSpec").value.trim(),
+            meal: document.getElementById("eprCat").value,
+            visit_status: document.getElementById("eprStatus").value,
+            rating: Number(document.getElementById("eprRating").value) || 0,
+            photo_url: photoUrl,
+            note: encodePriceNote(meta)
+          }));
+          editingPriceId = null;
+          renderHubPrices();
+          showToast("已更新商品資料 ✓");
+        } catch (err) { showToast("儲存失敗：" + err.message); }
+      });
+    });
+    box.querySelectorAll("[data-pr-del]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("確定刪除這項商品與它的全部歷史比價紀錄嗎？")) return;
+        try {
+          await DB.deletePlace(btn.dataset.prDel);
+          renderHubPrices();
+          renderHubTrips();
+          showToast("已刪除商品");
+        } catch (err) { showToast("刪除失敗：" + err.message); }
+      });
+    });
+  }
+
+  document.getElementById("prAddBtn").addEventListener("click", async () => {
+    const name = document.getElementById("prName").value.trim();
+    const spec = document.getElementById("prSpec").value.trim();
+    const priceVal = parseFloat(document.getElementById("prPrice").value);
+    const store = document.getElementById("prStore").value.trim();
+    if (!name) { showToast("請輸入商品名稱"); return; }
+    if (!priceVal || priceVal <= 0) { showToast("請輸入標價金額"); return; }
+    if (!store) { showToast("請輸入店家名稱（例：松本清、大國藥妝）"); return; }
+
+    let photoUrl = "";
+    const fEl = document.getElementById("prFile");
+    if (fEl && fEl.files && fEl.files[0]) {
+      try { showToast("正在壓縮上傳商品照..."); photoUrl = await DB.uploadPhoto(fEl.files[0], "prices"); }
+      catch (err) { showToast("照片上傳失敗：" + err.message); }
+    }
+
+    const entry = {
+      id: "pe_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      price: priceVal,
+      currency: document.getElementById("prCurrency").value || "JPY",
+      taxType: document.getElementById("prTaxType").value || "tax_excl",
+      discountPct: parseFloat(document.getElementById("prDiscount").value) || 0,
+      store,
+      branch: document.getElementById("prBranch").value.trim(),
+      date: document.getElementById("prDate").value || getJstParts().iso,
+      tripName: document.getElementById("prTripName").value.trim(),
+      bought: !!document.getElementById("prBought").checked,
+      note: document.getElementById("prNote").value.trim()
+    };
+
+    const jpName = document.getElementById("prJpName").value.trim();
+    const twPrice = parseFloat(document.getElementById("prTwPrice").value) || 0;
+    const qty = parseFloat(document.getElementById("prQty").value) || 0;
+    const unit = document.getElementById("prUnit").value || "";
+    const cat = document.getElementById("prCat").value || "💊 醫藥保健";
+    const status = entry.bought ? "✅ 已購入" : (document.getElementById("prStatus").value || "🛒 必買比價");
+    const rating = Number(document.getElementById("prRating").value) || 0;
+
+    // Smart merge if an item with the same name & spec already exists!
+    const existing = getAllPriceItems().find(x =>
+      String(x.name || "").trim().toLowerCase() === name.toLowerCase() &&
+      String(x.visit_time || "").trim().toLowerCase() === spec.toLowerCase()
+    );
+
+    try {
+      if (existing) {
+        const meta = parsePriceItem(existing);
+        meta.entries.push(entry);
+        if (jpName && !meta.jpName) meta.jpName = jpName;
+        if (twPrice > 0 && !meta.twPrice) meta.twPrice = twPrice;
+        if (qty > 0 && !meta.qty) { meta.qty = qty; meta.unit = unit; }
+        const latestDate = meta.entries.map(x => x.date || "").sort().pop() || entry.date;
+        await DB.upsertPlace(Object.assign({}, existing, {
+          day_date: latestDate,
+          visit_status: entry.bought ? "✅ 已購入" : existing.visit_status,
+          rating: rating || existing.rating || 0,
+          photo_url: photoUrl || existing.photo_url || "",
+          note: encodePriceNote(meta)
+        }));
+        if (isCollapsed(`pr::${existing.id}`, true)) toggleCollapsed(`pr::${existing.id}`, true);
+        showToast(`已將 ${store} 報價併入「${name}」比價紀錄 ✓`);
+      } else {
+        const newId = DB.makeUuid();
+        const meta = { jpName, twPrice, qty, unit, memo: "", entries: [entry] };
+        await DB.upsertPlace({
+          id: newId,
+          owner_id: DB.user ? DB.user.id : "local",
+          trip_id: null,
+          day_date: entry.date,
+          city: `日本 / ${entry.currency}`,
+          category: PRICE_PLACE_CAT,
+          meal: cat,
+          name,
+          visit_status: status,
+          rating,
+          visit_time: spec,
+          url: "",
+          photo_url: photoUrl,
+          note: encodePriceNote(meta)
+        });
+        if (isCollapsed(`pr::${newId}`, true)) toggleCollapsed(`pr::${newId}`, true);
+        showToast(`已新增「${name}」到藥妝比價庫 ✓`);
+      }
+
+      ["prName", "prSpec", "prJpName", "prTwPrice", "prQty", "prPrice", "prStore", "prBranch", "prNote"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      document.getElementById("prDiscount").value = "0";
+      document.getElementById("prUnit").value = "";
+      document.getElementById("prBought").checked = false;
+      document.getElementById("prRating").value = "0";
+      if (fEl) fEl.value = "";
+      document.getElementById("prLiveCalcPreview").style.display = "none";
+      document.getElementById("hubPrAddDetails").open = false;
+      renderHubPrices();
+      renderHubTrips();
+    } catch (err) {
+      showToast("新增失敗：" + err.message);
+    }
+  });
+
   // --- Inside-Trip Coupons Sub-tab (Auto-shows matching Country + Trip Coupons!) ---
   document.getElementById("goHubCouponsBtn").addEventListener("click", () => {
     if (DB.isGuestMode()) { showToast("旅伴模式僅能檢視本趟優惠券"); return; }
     activeTripId = null;
+    hubCouponMode = "coupons";
     pref.hubTab = "coupons";
+    pref.hubCouponMode = "coupons";
     savePref();
     renderScreen();
     switchHubTab("coupons");
   });
+
+  const goHubPricesBtn = document.getElementById("goHubPricesBtn");
+  if (goHubPricesBtn) {
+    goHubPricesBtn.addEventListener("click", () => {
+      if (DB.isGuestMode()) { showToast("旅伴模式無法檢視個人全站比價庫"); return; }
+      activeTripId = null;
+      hubCouponMode = "prices";
+      pref.hubTab = "coupons";
+      pref.hubCouponMode = "prices";
+      savePref();
+      renderScreen();
+      switchHubTab("coupons");
+    });
+  }
 
   document.querySelectorAll("[data-quick-coupon]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -6130,6 +7195,8 @@
     const tripCountry = (trip.country || "日本").trim();
     document.getElementById("tripCpScopeTitle").textContent = `🏷️ ${countryFlag(tripCountry)} 適用好康券（連動好康庫）`;
     document.getElementById("goHubCouponsBtn").style.display = DB.isGuestMode() ? "none" : "inline-flex";
+    const gpBtn = document.getElementById("goHubPricesBtn");
+    if (gpBtn) gpBtn.style.display = DB.isGuestMode() ? "none" : "inline-flex";
     const cpCountryEl = document.getElementById("cpCountry");
     if (cpCountryEl && !cpCountryEl.value) cpCountryEl.value = tripCountry;
 

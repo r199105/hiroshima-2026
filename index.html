@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=16" />
+  <link rel="stylesheet" href="./style.css?v=17" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -179,8 +179,16 @@
         <div id="hubPlacesList"></div>
       </main>
 
-      <!-- Hub View 3: Cross-Trip Coupons & Perks Hub (好康庫) -->
+      <!-- Hub View 3: Cross-Trip Coupons & Drugstore Price Compare Hub (好康庫) -->
       <main id="hub-coupons" class="view">
+        <!-- Mode Switcher: Coupons Wallet vs Drugstore Price Tracker -->
+        <div class="hub-seg-bar" role="tablist" aria-label="好康庫功能切換">
+          <button type="button" class="hub-seg-btn active" data-hc-mode="coupons">🏷️ 優惠券條碼 <span id="hcSegCpCnt" class="hub-seg-cnt">0</span></button>
+          <button type="button" class="hub-seg-btn" data-hc-mode="prices">💊 藥妝比價庫 <span id="hcSegPrCnt" class="hub-seg-cnt">0</span></button>
+        </div>
+
+        <!-- PANE A: Coupons & Barcodes -->
+        <div id="hubCouponsPane" class="hc-pane active">
         <div class="card coupon-hero">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <span style="font-size:12.5px;opacity:0.92;font-weight:700;">🏷️ 全站跨旅程好康庫</span>
@@ -288,6 +296,248 @@
         </div>
 
         <div id="hubCouponsList"></div>
+        </div>
+
+        <!-- PANE B: Japan Drugstore & Travel Price Compare Hub (藥妝比價庫) -->
+        <div id="hubPricesPane" class="hc-pane">
+          <div class="card price-hero">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;opacity:0.92;font-weight:700;">💊 日本藥妝＆購物比價庫</span>
+              <span id="hubPrTotalBadge" class="badge badge-glass">0 項商品</span>
+            </div>
+            <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">跨旅程歷史比價・免稅含稅一秒算</div>
+            <div id="hubPrHeroSub" style="font-size:12px;opacity:0.92;">記錄各店未稅／含稅價與優惠券折扣，下次逛藥妝馬上判斷划不划算！</div>
+
+            <!-- Basis Toggle (Tax-Free vs Tax-Included) + Exchange Rate + Share -->
+            <div class="price-hero-controls">
+              <div class="price-basis-switch" role="group" aria-label="比價基準">
+                <button type="button" class="price-basis-btn active" data-pr-basis="taxfree">🏷️ 免稅入手價</button>
+                <button type="button" class="price-basis-btn" data-pr-basis="taxincl">🧾 含稅實付價</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <button type="button" id="prRateBtn" class="badge badge-glass-link" title="點擊調整換算台幣的匯率">💱 匯率 0.215</button>
+                <button type="button" id="prShareMenuBtn" class="badge badge-glass-link" title="複製或匯出／匯入比價清單給旅伴">📤 分享／匯入</button>
+              </div>
+            </div>
+
+            <!-- Collapsible Share / Export / Import Panel -->
+            <div id="prSharePanel" class="price-share-panel" style="display:none;">
+              <div style="font-size:11.5px;opacity:0.94;margin-bottom:6px;">
+                📤 可一鍵複製比價文字給旅伴，或匯出 JSON 檔案傳給親友匯入到他的好康比價庫！
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="prCopySummaryBtn" class="badge badge-glass-link">📋 複製比價摘要</button>
+                <button type="button" id="prExportJsonBtn" class="badge badge-glass-link">💾 匯出比價檔</button>
+                <button type="button" id="prImportJsonBtn" class="badge badge-glass-link">📥 匯入他人清單</button>
+                <input id="prImportJsonFile" type="file" accept="application/json,.json" style="display:none;" />
+              </div>
+            </div>
+
+            <!-- Popular Japan Drugstore Quick Presets -->
+            <div class="conv-presets" style="margin-top:9px;">
+              <button type="button" class="badge badge-glass-link" data-pr-preset="alinamin">➕ 合利他命 EX</button>
+              <button type="button" class="badge badge-glass-link" data-pr-preset="eve">➕ EVE 止痛藥</button>
+              <button type="button" class="badge badge-glass-link" data-pr-preset="ryukakusan">➕ 龍角散</button>
+              <button type="button" class="badge badge-glass-link" data-pr-preset="dhc">➕ DHC 護唇膏</button>
+              <button type="button" class="badge badge-glass-link" data-pr-preset="eyedrop">➕ 眼藥水</button>
+            </div>
+          </div>
+
+          <!-- Search, Sort & Filters -->
+          <div class="card">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input id="hubPrSearch" class="jr-input" type="search" placeholder="🔍 搜尋商品中文／日文名、品牌、店家、規格..." style="flex:1;" />
+              <button type="button" id="hubPrToggleAllBtn" class="jr-edit-toggle" style="padding:7px 10px;">全部展開</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+              <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
+              <select id="hubPrSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
+                <option value="recent">🕒 最新紀錄優先</option>
+                <option value="lowest">💰 最低價（低→高）</option>
+                <option value="spread">🔥 價差最大（最值得比價）</option>
+                <option value="rating">⭐ 回購評分（高→低）</option>
+                <option value="name">🔤 商品名稱</option>
+              </select>
+            </div>
+            <div class="filter-group-lbl" style="margin-top:6px;">📦 商品分類</div>
+            <div id="hubPrCatBar" class="exp-filter-bar"></div>
+            <div class="filter-group-lbl" style="margin-top:2px;">🛒 購物狀態</div>
+            <div id="hubPrStatusBar" class="exp-filter-bar"></div>
+            <div id="hubPrStoreWrap" style="display:none;">
+              <div class="filter-group-lbl" style="margin-top:2px;">🏪 曾記錄店家</div>
+              <div id="hubPrStoreBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+            </div>
+          </div>
+
+          <!-- Add New Product & Price Record Drawer -->
+          <div class="card">
+            <details id="hubPrAddDetails">
+              <summary>➕ 新增比價商品／記錄一筆藥妝價格</summary>
+              <div style="margin-top:10px;">
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">商品名稱 *</label>
+                    <input id="prName" class="jr-input" type="text" placeholder="例：合利他命 EX Plus" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">規格／容量（例：270錠）</label>
+                    <input id="prSpec" class="jr-input" type="text" placeholder="例：270錠、60錠、120ml" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">商品分類</label>
+                    <select id="prCat" class="jr-select">
+                      <option value="💊 醫藥保健">💊 醫藥保健</option>
+                      <option value="🧴 美妝保養">🧴 美妝保養</option>
+                      <option value="🧼 日用洗護">🧼 日用洗護</option>
+                      <option value="🍬 零食伴手禮">🍬 零食伴手禮</option>
+                      <option value="⚡ 電器雜貨">⚡ 電器雜貨</option>
+                      <option value="🛍️ 服飾其他">🛍️ 服飾其他</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">購物狀態</label>
+                    <select id="prStatus" class="jr-select">
+                      <option value="🛒 必買比價">🛒 必買比價</option>
+                      <option value="🎁 幫買代購">🎁 幫買代購</option>
+                      <option value="👀 觀察中">👀 觀察中</option>
+                      <option value="✅ 已購入">✅ 已購入</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">日文名／品牌（給店員看）</label>
+                    <input id="prJpName" class="jr-input" type="text" placeholder="選填 例：アリナミンEXプラス" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">台灣參考價 NT$（算省多少）</label>
+                    <input id="prTwPrice" class="jr-input" type="number" inputmode="decimal" placeholder="選填 例：1890" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">單價換算數量（選填）</label>
+                    <input id="prQty" class="jr-input" type="number" inputmode="decimal" placeholder="例：270（算每錠價格）" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">換算單位</label>
+                    <select id="prUnit" class="jr-select">
+                      <option value="">不換算單價</option>
+                      <option value="錠">錠</option>
+                      <option value="顆">顆</option>
+                      <option value="包">包</option>
+                      <option value="片">片</option>
+                      <option value="入">入</option>
+                      <option value="ml">ml</option>
+                      <option value="g">g</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="price-form-divider">💴 第一筆價格紀錄</div>
+
+                <div class="form-row-amt">
+                  <div>
+                    <label class="jr-field-lbl">標價金額 *</label>
+                    <input id="prPrice" class="jr-input" type="number" inputmode="decimal" placeholder="例：4980" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">幣別</label>
+                    <select id="prCurrency" class="jr-select">
+                      <option value="JPY">JPY ¥</option>
+                      <option value="KRW">KRW ₩</option>
+                      <option value="TWD">TWD NT$</option>
+                      <option value="USD">USD $</option>
+                      <option value="EUR">EUR €</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">稅制／退稅條件</label>
+                    <select id="prTaxType" class="jr-select">
+                      <option value="tax_excl">未稅價（免稅店標價）</option>
+                      <option value="tax_incl_10">含稅 10%（藥妝可退稅）</option>
+                      <option value="tax_incl_8">含稅 8%（食品保健可退稅）</option>
+                      <option value="no_tax_free">含稅不可退稅（如 OS Drug）</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">額外優惠券折扣 %</label>
+                    <div style="display:flex;gap:4px;align-items:center;">
+                      <input id="prDiscount" class="jr-input" type="number" inputmode="decimal" min="0" max="50" value="0" style="width:62px;" />
+                      <button type="button" class="preset-btn" data-pr-disc="0">0%</button>
+                      <button type="button" class="preset-btn" data-pr-disc="5">5%</button>
+                      <button type="button" class="preset-btn" data-pr-disc="7">7%</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">店家名稱 *</label>
+                    <input id="prStore" class="jr-input" type="text" list="jpStoreDatalist" placeholder="例：松本清、大國藥妝" />
+                    <datalist id="jpStoreDatalist">
+                      <option value="松本清"></option>
+                      <option value="大國藥妝"></option>
+                      <option value="SunDrug"></option>
+                      <option value="OS Drug"></option>
+                      <option value="唐吉訶德"></option>
+                      <option value="鶴羽藥妝"></option>
+                      <option value="札幌藥妝"></option>
+                      <option value="SUGI 藥局"></option>
+                      <option value="Cocokara Fine"></option>
+                      <option value="Bic Camera"></option>
+                      <option value="AEON 超市"></option>
+                      <option value="機場免稅店"></option>
+                    </datalist>
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">分店／地區（選填）</label>
+                    <input id="prBranch" class="jr-input" type="text" placeholder="例：廣島本通、大阪心齋橋" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div>
+                    <label class="jr-field-lbl">紀錄日期</label>
+                    <input id="prDate" class="jr-input" type="date" />
+                  </div>
+                  <div>
+                    <label class="jr-field-lbl">所屬旅程（選填）</label>
+                    <input id="prTripName" class="jr-input" type="text" list="prTripDatalist" placeholder="例：2026 廣島冬旅" />
+                    <datalist id="prTripDatalist"></datalist>
+                  </div>
+                </div>
+                <div class="form-row-2" style="align-items:center;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 2px;">
+                    <input id="prBought" type="checkbox" style="width:17px;height:17px;accent-color:var(--teal);" />
+                    ✅ 這筆是實際購入價
+                  </label>
+                  <select id="prRating" class="jr-select">
+                    <option value="0">回購評分（選填）</option>
+                    <option value="5">★★★★★ (必回購)</option>
+                    <option value="4">★★★★☆ (推薦)</option>
+                    <option value="3">★★★☆☆ (普通)</option>
+                    <option value="2">★★☆☆☆ (普普)</option>
+                    <option value="1">★☆☆☆☆ (雷品)</option>
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input id="prNote" class="jr-input" type="text" placeholder="備註（例：每人限購 2 盒、只收現金、在 2F 結帳、幫媽媽買）" />
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label class="jr-field-lbl">📷 上傳商品照片（選填，逛藥妝可直接放大給店員找貨）</label>
+                  <input id="prFile" class="jr-input" type="file" accept="image/*" />
+                </div>
+                <div id="prLiveCalcPreview" class="price-live-preview" style="display:none;"></div>
+                <button id="prAddBtn" type="button" class="primary-btn" style="margin-top:0;">💾 存入藥妝比價庫</button>
+              </div>
+            </details>
+          </div>
+
+          <div id="hubPricesList"></div>
+        </div>
       </main>
 
       <!-- Hub View 4: Lifetime Analytics & Backup -->
@@ -814,9 +1064,12 @@
         <!-- Sub 2: Shopping Coupons & Barcodes (Auto-synced with Hub 好康庫!) -->
         <section id="sub-coupons" class="sub-view">
           <div class="card coupon-hero">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <span id="tripCpScopeTitle" style="font-size:13px;font-weight:800;">🏷️ 本趟適用好康券（自動連動好康庫）</span>
-              <button id="goHubCouponsBtn" type="button" class="badge badge-glass-link">管理全部 ↗</button>
+              <div style="display:flex;gap:5px;">
+                <button id="goHubPricesBtn" type="button" class="badge badge-glass-link">💊 比價庫 ↗</button>
+                <button id="goHubCouponsBtn" type="button" class="badge badge-glass-link">管理全部 ↗</button>
+              </div>
             </div>
             <div class="small-muted" style="color:rgba(255,255,255,0.9);margin-top:4px;">
               已自動篩選此趟國家通用＋本趟專屬優惠券！結帳點「🔍 結帳出示條碼」即切換純白高對比全螢幕掃碼。
@@ -1220,7 +1473,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v16)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v17)</button>
       </div>
     </div>
   </div>
@@ -1369,9 +1622,9 @@
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=16"></script>
-  <script src="./hiroshima-seed.js?v=16"></script>
-  <script src="./db.js?v=16"></script>
-  <script src="./app.js?v=16"></script>
+  <script src="./supabase-config.js?v=17"></script>
+  <script src="./hiroshima-seed.js?v=17"></script>
+  <script src="./db.js?v=17"></script>
+  <script src="./app.js?v=17"></script>
 </body>
 </html>
