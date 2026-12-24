@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v18";
+  const APP_VERSION = "v19";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -218,6 +218,288 @@
 
   function getTripDays(tripId) {
     return (DB.store.days || []).filter(d => d.trip_id === tripId).sort((a, b) => String(a.day_date).localeCompare(String(b.day_date)));
+  }
+
+  function addDaysToIso(iso, deltaDays) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return iso;
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + Number(deltaDays || 0)));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function diffIsoDays(fromIso, toIso) {
+    const a = String(fromIso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const b = String(toIso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!a || !b) return 0;
+    const ta = Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]));
+    const tb = Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3]));
+    return Math.round((tb - ta) / 86400000);
+  }
+
+  function formatDayOptionLabel(d, idx) {
+    if (!d || !d.day_date) return "";
+    const dayTag = (typeof idx === "number" && idx >= 0) ? `D${idx + 1} ` : "";
+    const base = `${dayTag}${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})`;
+    const loc = (d.loc_name || "").trim();
+    const theme = (d.theme || "").trim();
+    let summary = "";
+    if (theme && loc && !theme.includes(loc)) summary = `${loc}・${theme}`;
+    else summary = theme || loc;
+    if (summary.length > 20) summary = summary.slice(0, 19) + "…";
+    return summary ? `${base}｜${summary}` : base;
+  }
+
+  function buildDaySelectOptionsHtml(days, selectedVal, opts = {}) {
+    const mode = opts.mode || "iso";
+    const valOf = (d) => (mode === "short" ? fmtShortDate(d.day_date) : d.day_date);
+    const validSet = new Set();
+    let html = "";
+    if (opts.emptyOption && opts.emptyOption.position !== "end") {
+      validSet.add(opts.emptyOption.value);
+      html += `<option value="${escapeHtml(opts.emptyOption.value)}" ${selectedVal === opts.emptyOption.value ? "selected" : ""}>${escapeHtml(opts.emptyOption.label)}</option>`;
+    }
+    html += days.map((d, idx) => {
+      const v = valOf(d);
+      validSet.add(v);
+      return `<option value="${escapeHtml(v)}" ${selectedVal === v ? "selected" : ""}>${escapeHtml(formatDayOptionLabel(d, idx))}</option>`;
+    }).join("");
+    if (opts.emptyOption && opts.emptyOption.position === "end") {
+      validSet.add(opts.emptyOption.value);
+      html += `<option value="${escapeHtml(opts.emptyOption.value)}" ${selectedVal === opts.emptyOption.value ? "selected" : ""}>${escapeHtml(opts.emptyOption.label)}</option>`;
+    }
+    if (selectedVal && !validSet.has(selectedVal)) {
+      const legacyLabel = mode === "iso" && /^\d{4}-\d{2}-\d{2}$/.test(selectedVal)
+        ? `${fmtShortDate(selectedVal)} (原日期)`
+        : `${selectedVal} (原日期)`;
+      html += `<option value="${escapeHtml(selectedVal)}" selected>${escapeHtml(legacyLabel)}</option>`;
+    }
+    return html;
+  }
+
+  function getSelectedDayDate(tripId) {
+    const days = getTripDays(tripId || activeTripId);
+    if (!days.length) return "";
+    const idx = Math.max(0, Math.min(days.length - 1, selectedDayIdx));
+    return days[idx].day_date || "";
+  }
+
+  function validateTripDayFilters(tripId) {
+    const days = getTripDays(tripId || activeTripId);
+    const isoSet = new Set(days.map(d => d.day_date));
+    const shortSet = new Set(days.map(d => fmtShortDate(d.day_date)));
+    if (tpFilter !== "全部" && tpFilter !== "備用" && !isoSet.has(tpFilter)) {
+      tpFilter = "全部";
+    }
+    if (expFilter !== "全部" && expFilter !== "行前" && !shortSet.has(expFilter)) {
+      expFilter = "全部";
+    }
+  }
+
+  function populateDaySelect(sel, days, opts = {}) {
+    if (!sel) return;
+    const mode = opts.mode || "iso";
+    const valOf = (d) => (mode === "short" ? fmtShortDate(d.day_date) : d.day_date);
+    const sameTrip = sel.dataset.syncTripId === (activeTripId || "");
+    const hadOptions = sel.options && sel.options.length > 0;
+    const prev = sel.value;
+
+    const validValues = new Set(days.map(valOf));
+    if (opts.emptyOption) validValues.add(opts.emptyOption.value);
+
+    let nextVal = "";
+    if (opts.forceValue !== undefined && validValues.has(opts.forceValue)) {
+      nextVal = opts.forceValue;
+    } else if (sameTrip && hadOptions && validValues.has(prev)) {
+      nextVal = prev;
+    } else if (opts.preferredValue !== undefined && validValues.has(opts.preferredValue)) {
+      nextVal = opts.preferredValue;
+    } else if (opts.defaultValue !== undefined && validValues.has(opts.defaultValue)) {
+      nextVal = opts.defaultValue;
+    } else if (days.length) {
+      nextVal = valOf(days[0]);
+    } else if (opts.emptyOption) {
+      nextVal = opts.emptyOption.value;
+    }
+
+    sel.innerHTML = buildDaySelectOptionsHtml(days, nextVal, { mode, emptyOption: opts.emptyOption });
+    sel.value = nextVal;
+    sel.dataset.syncTripId = activeTripId || "";
+  }
+
+  function syncDayFormDefaults(opts = {}) {
+    const days = getTripDays(activeTripId);
+    const activeIso = opts.forceDate !== undefined ? opts.forceDate : getSelectedDayDate(activeTripId);
+    const activeShort = activeIso ? fmtShortDate(activeIso) : "行前";
+    const only = opts.only || null;
+
+    if (!only || only === "tp") {
+      const tpDay = document.getElementById("tpDay");
+      const tpForce = opts.forceDate !== undefined
+        ? opts.forceDate
+        : (opts.resetAll ? (tpFilter === "備用" ? "" : (tpFilter !== "全部" ? tpFilter : activeIso)) : undefined);
+      const tpPref = tpFilter === "備用" ? "" : (tpFilter !== "全部" ? tpFilter : activeIso);
+      populateDaySelect(tpDay, days, {
+        mode: "iso",
+        emptyOption: { value: "", label: "備用口袋名單", position: "end" },
+        forceValue: tpForce,
+        preferredValue: tpPref,
+        defaultValue: activeIso
+      });
+    }
+
+    if (!only || only === "nb") {
+      const nbDay = document.getElementById("nbDay");
+      const nbForce = opts.forceDate !== undefined ? opts.forceDate : (opts.resetAll ? activeIso : undefined);
+      populateDaySelect(nbDay, days, {
+        mode: "iso",
+        emptyOption: { value: "", label: "不限日期", position: "start" },
+        forceValue: nbForce,
+        preferredValue: activeIso,
+        defaultValue: activeIso
+      });
+    }
+
+    if (!only || only === "exp") {
+      const expDay = document.getElementById("expDay");
+      const expForce = opts.forceExpLabel !== undefined
+        ? opts.forceExpLabel
+        : (opts.forceDate ? fmtShortDate(opts.forceDate) : (opts.resetAll ? (expFilter !== "全部" ? expFilter : activeShort) : undefined));
+      const expPref = expFilter !== "全部" ? expFilter : activeShort;
+      populateDaySelect(expDay, days, {
+        mode: "short",
+        emptyOption: { value: "行前", label: "行前預付", position: "start" },
+        forceValue: expForce,
+        preferredValue: expPref,
+        defaultValue: activeShort
+      });
+    }
+
+    if (only === "doc" || opts.includeDoc || opts.resetAll) {
+      const docDay = document.getElementById("docDay");
+      const docForce = only === "doc" && opts.forceDate !== undefined
+        ? opts.forceDate
+        : (opts.resetAll ? "" : undefined);
+      populateDaySelect(docDay, days, {
+        mode: "iso",
+        emptyOption: { value: "", label: "📌 全程通用（不綁定單日）", position: "start" },
+        forceValue: docForce,
+        preferredValue: "",
+        defaultValue: ""
+      });
+    }
+  }
+
+  async function syncTripDateSpanAndIndices(tripId, opts = {}) {
+    const tid = tripId || activeTripId;
+    const trip = (DB.store.trips || []).find(t => t.id === tid);
+    const days = getTripDays(tid);
+    if (!trip || !days.length) return;
+
+    for (let i = 0; i < days.length; i++) {
+      if (days[i].day_index !== i + 1) {
+        await DB.updateDay(days[i].id, { day_index: i + 1 });
+      }
+    }
+
+    const minDate = opts.startDate || days[0].day_date;
+    const maxDate = opts.endDate || days[days.length - 1].day_date;
+    const nextSubtitle = `${fmtShortDate(minDate)}–${fmtShortDate(maxDate)} ・ ${days.length} 天`;
+    if (trip.start_date !== minDate || trip.end_date !== maxDate || trip.subtitle !== nextSubtitle) {
+      await DB.updateTrip(trip.id, {
+        start_date: minDate,
+        end_date: maxDate,
+        subtitle: nextSubtitle
+      });
+    }
+    if (activeTripId === trip.id) {
+      const brandSub = document.getElementById("brandSub");
+      if (brandSub) brandSub.textContent = nextSubtitle;
+    }
+  }
+
+  async function cascadeDateRename(tripId, dateMap, opts = {}) {
+    if (!tripId || !dateMap || !dateMap.size) return { places: 0, bookings: 0, docs: 0, expenses: 0 };
+    const counts = { places: 0, bookings: 0, docs: 0, expenses: 0 };
+    const includeExpenses = opts.includeExpenses !== false;
+    const shortMap = new Map();
+    dateMap.forEach((nextIso, oldIso) => {
+      if (nextIso) shortMap.set(fmtShortDate(oldIso), fmtShortDate(nextIso));
+    });
+
+    const tripPlaces = getTripPlaces(tripId);
+    for (const p of tripPlaces) {
+      if (p.day_date && dateMap.has(p.day_date)) {
+        await DB.upsertPlace(Object.assign({}, p, { day_date: dateMap.get(p.day_date) || null }));
+        counts.places++;
+      }
+    }
+
+    const tripDocs = getTripDocs(tripId);
+    for (const doc of tripDocs) {
+      if (doc.day_date && dateMap.has(doc.day_date)) {
+        await DB.upsertPlace(Object.assign({}, doc, { day_date: dateMap.get(doc.day_date) || null }));
+        counts.docs++;
+      }
+    }
+
+    const tripBookings = getTripBookings(tripId);
+    for (const b of tripBookings) {
+      if (b.day_date && dateMap.has(b.day_date)) {
+        await DB.upsertBooking(Object.assign({}, b, { day_date: dateMap.get(b.day_date) || null }));
+        counts.bookings++;
+      }
+    }
+
+    if (includeExpenses && shortMap.size) {
+      const tripExps = getTripExpenses(tripId);
+      for (const e of tripExps) {
+        if (e.day_label && shortMap.has(e.day_label)) {
+          await DB.upsertExpense(Object.assign({}, e, { day_label: shortMap.get(e.day_label) }));
+          counts.expenses++;
+        }
+      }
+    }
+
+    if (tpFilter && dateMap.has(tpFilter)) {
+      tpFilter = dateMap.get(tpFilter) || "全部";
+    }
+    if (expFilter && shortMap.has(expFilter)) {
+      expFilter = shortMap.get(expFilter) || "全部";
+    }
+    return counts;
+  }
+
+  function refreshAllAfterDayChange(focusDate, opts = {}) {
+    editingDayPanel = false;
+    editingSlotKey = null;
+    editingStopKey = null;
+    editingLinkKey = null;
+    editingPlaceId = null;
+    editingBookingId = null;
+    editingDocId = null;
+    editingExpId = null;
+
+    const days = getTripDays(activeTripId);
+    if (focusDate) {
+      const idx = days.findIndex(d => d.day_date === focusDate);
+      if (idx >= 0) selectedDayIdx = idx;
+    }
+    if (selectedDayIdx >= days.length) selectedDayIdx = Math.max(0, days.length - 1);
+    validateTripDayFilters(activeTripId);
+
+    weatherLoadedForTrip = null;
+    weatherCache = {};
+
+    const trip = getActiveTrip();
+    if (trip) {
+      const brandSub = document.getElementById("brandSub");
+      if (brandSub) brandSub.textContent = trip.subtitle || `${fmtShortDate(trip.start_date)}–${fmtShortDate(trip.end_date)}`;
+    }
+
+    renderActiveTripAll();
+    const targetDate = (focusDate && days.some(d => d.day_date === focusDate)) ? focusDate : getSelectedDayDate(activeTripId);
+    syncDayFormDefaults({ forceDate: targetDate, includeDoc: true });
+    if (opts.reloadWeather !== false) loadTripWeather(false);
   }
 
   function getTripBookings(tripId) {
@@ -1389,13 +1671,24 @@
     tpFilter = "全部";
     tpCatFilter = "全部";
     tpSubCatFilter = "全部";
+    expFilter = "全部";
+    bkFilter = "全部";
+    docCatFilter = "全部";
+    docSearchQuery = "";
+    const docSearchEl = document.getElementById("docSearch");
+    if (docSearchEl) docSearchEl.value = "";
     tripMapLayerFilter = "全部";
     stopMapPickMode();
     applyAutoDaySelection(tripId);
+    ["tpDay", "nbDay", "expDay", "docDay"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.dataset.syncTripId = "";
+    });
     const trip = getActiveTrip();
     formCustomSplit = (trip && Array.isArray(trip.travelers) && trip.travelers.length) ? trip.travelers.slice() : ["我", "旅伴"];
     savePref();
     renderScreen();
+    syncDayFormDefaults({ resetAll: true });
     switchTripTab(pref.tripTab || "itinerary");
     if (weatherLoadedForTrip !== tripId) loadTripWeather(false);
   }
@@ -1439,11 +1732,16 @@
     document.querySelectorAll("[data-trip-tab]").forEach(b => b.classList.toggle("active", b.dataset.tripTab === tab));
     document.querySelectorAll("#tripShell .view").forEach(v => v.classList.toggle("active", v.id === "trip-" + tab));
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (tab === "itinerary") renderDayContent();
+    if (tab === "itinerary") {
+      renderDayStrip();
+      renderDayContent();
+    }
+    if (tab === "bookings") renderBookings();
     if (tab === "places") {
       renderTripPlaces();
       setTimeout(() => { renderTripMap(); }, 60);
     }
+    if (tab === "expenses") renderTripExpenses();
     if (tab === "more") switchMoreSub(sub || pref.moreSubTab || "docs");
   }
   document.querySelectorAll("[data-trip-tab]").forEach(b => b.addEventListener("click", () => switchTripTab(b.dataset.tripTab)));
@@ -2052,8 +2350,7 @@
           ` : `
             <div class="form-row-2">
               <select id="epDayDate" class="jr-select">
-                <option value="">備用（未指定日期）</option>
-                ${curDays.map(d => `<option value="${d.day_date}" ${p.day_date === d.day_date ? "selected" : ""}>${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})</option>`).join("")}
+                ${buildDaySelectOptionsHtml(curDays, p.day_date || "", { mode: "iso", emptyOption: { value: "", label: "備用（未指定日期）", position: "start" } })}
               </select>
               <input id="epTime" class="jr-input" type="text" value="${escapeHtml(p.visit_time || "")}" placeholder="預定時間（例：18:30）" />
             </div>
@@ -2216,7 +2513,14 @@
           photo_url: photoUrl
         });
         if (isHub) {
-          updated.trip_id = document.getElementById("epTrip").value || null;
+          const nextTripId = document.getElementById("epTrip").value || null;
+          updated.trip_id = nextTripId;
+          if (nextTripId !== (p.trip_id || null)) {
+            const targetDays = nextTripId ? getTripDays(nextTripId) : [];
+            if (!nextTripId || !targetDays.some(d => d.day_date === p.day_date)) {
+              updated.day_date = null;
+            }
+          }
         } else {
           updated.day_date = document.getElementById("epDayDate").value || null;
           updated.visit_time = document.getElementById("epTime").value.trim();
@@ -2470,6 +2774,7 @@
         }
         renderDayStrip();
         renderDayContent();
+        if (days[selectedDayIdx]) syncDayFormDefaults({ forceDate: days[selectedDayIdx].day_date });
         showToast(isHidePastDaysEnabled() ? `已隱藏 ${pastCount} 天過去行程` : `已顯示 ${pastCount} 天過去行程`);
       });
     }
@@ -2488,6 +2793,9 @@
         editingLinkKey = null;
         renderDayStrip();
         renderDayContent();
+        if (days[selectedDayIdx]) {
+          syncDayFormDefaults({ forceDate: days[selectedDayIdx].day_date });
+        }
       });
     });
     const activePill = strip.querySelector(".day-pill.active");
@@ -2500,9 +2808,7 @@
         const curTrip = getActiveTrip();
         if (!curTrip) return;
         const last = days[days.length - 1];
-        const nextD = last ? new Date(`${last.day_date}T12:00:00`) : new Date(`${curTrip.start_date}T12:00:00`);
-        if (last) nextD.setDate(nextD.getDate() + 1);
-        const defIso = nextD.toISOString().slice(0, 10);
+        const defIso = last ? addDaysToIso(last.day_date, 1) : (curTrip.start_date || getJstParts().iso);
         const inputDate = prompt("請輸入新的一天日期（格式 YYYY-MM-DD）：", defIso);
         if (!inputDate || !/^\d{4}-\d{2}-\d{2}$/.test(inputDate.trim())) {
           if (inputDate !== null) showToast("日期格式請填 YYYY-MM-DD");
@@ -2534,15 +2840,13 @@
             custom_links: [],
             note: ""
           });
-          const updatedDays = getTripDays(curTrip.id);
-          selectedDayIdx = updatedDays.findIndex(x => x.day_date === iso);
+          await syncTripDateSpanAndIndices(curTrip.id);
           if (iso < todayIso && isHidePastDaysEnabled()) {
             pref.hidePastDays = false;
             savePref();
           }
-          renderDayStrip();
-          renderDayContent();
-          showToast(`已新增 ${iso} ✓`);
+          refreshAllAfterDayChange(iso);
+          showToast(`已新增 ${iso} 並同步至各分頁 ✓`);
         } catch (err) { showToast("新增失敗：" + err.message); }
       });
     }
@@ -2600,14 +2904,14 @@
       </div>
     `;
 
-    // Full Day Inline Editor (edit theme, transit, morning/lunch/afternoon/dinner/evening, tip, weather city!)
+    // Full Day Inline Editor (edit date, theme, transit, morning/lunch/afternoon/dinner/evening, tip, weather city!)
     if (editingDayPanel) {
       html += `
         <div class="card" style="border:2px solid var(--navy);">
           <div class="sec-title" style="margin:0 0 8px;">✏️ 編輯 ${fmtShortDate(d.day_date)} 行程內容</div>
-          <div style="margin-bottom:7px;">
-            <label class="jr-field-lbl">本日主題</label>
-            <input id="edTheme" class="jr-input" type="text" value="${escapeHtml(d.theme || "")}" />
+          <div class="form-row-2">
+            <div><label class="jr-field-lbl">📅 日期（變更將同步景點／交通／憑證／記帳）</label><input id="edDayDate" class="jr-input" type="date" value="${escapeHtml(d.day_date || "")}" /></div>
+            <div><label class="jr-field-lbl">本日主題</label><input id="edTheme" class="jr-input" type="text" value="${escapeHtml(d.theme || "")}" /></div>
           </div>
           <div class="form-row-2">
             <div><label class="jr-field-lbl">標籤（例：Pass D1）</label><input id="edPassTag" class="jr-input" type="text" value="${escapeHtml(d.pass_tag || "")}" /></div>
@@ -3074,9 +3378,16 @@
     document.getElementById("heroDocsBtn").addEventListener("click", () => switchTripTab("more", "docs"));
     document.getElementById("heroJpBtn").addEventListener("click", () => switchTripTab("more", "jpcards"));
     const goBk = document.getElementById("goBkTabBtn");
-    if (goBk) goBk.addEventListener("click", (e) => { e.stopPropagation(); switchTripTab("bookings"); });
+    if (goBk) goBk.addEventListener("click", (e) => {
+      e.stopPropagation();
+      syncDayFormDefaults({ forceDate: d.day_date, only: "nb" });
+      switchTripTab("bookings");
+    });
     const goDocsBtn = document.getElementById("goDocsTabBtn");
-    if (goDocsBtn) goDocsBtn.addEventListener("click", () => switchTripTab("more", "docs"));
+    if (goDocsBtn) goDocsBtn.addEventListener("click", () => {
+      syncDayFormDefaults({ forceDate: d.day_date, only: "doc" });
+      switchTripTab("more", "docs");
+    });
     const tbOpenMapBtn = document.getElementById("tbOpenTripMapBtn");
     if (tbOpenMapBtn) tbOpenMapBtn.addEventListener("click", () => {
       if (isCollapsed("tripMap::card", false)) toggleCollapsed("tripMap::card", false);
@@ -3119,6 +3430,7 @@
           editingLinkKey = null;
           renderDayStrip();
           renderDayContent();
+          syncDayFormDefaults({ forceDate: todayIso });
           showToast(`已跳至今日行程 (${fmtShortDate(todayIso)}) ✓`);
         }
       });
@@ -3139,6 +3451,7 @@
       goDayPlacesBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         tpFilter = d.day_date;
+        syncDayFormDefaults({ forceDate: d.day_date, only: "tp" });
         switchTripTab("places");
       });
     }
@@ -3150,6 +3463,17 @@
     const saveDayBtn = document.getElementById("saveEditDayBtn");
     if (saveDayBtn) {
       saveDayBtn.addEventListener("click", async () => {
+        const edDateEl = document.getElementById("edDayDate");
+        const nextDate = (edDateEl && edDateEl.value ? edDateEl.value.trim() : d.day_date);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+          showToast("請選擇有效的日期格式 (YYYY-MM-DD)");
+          return;
+        }
+        const dateChanged = nextDate !== d.day_date;
+        if (dateChanged && days.some(x => x.id !== d.id && x.day_date === nextDate)) {
+          showToast(`${fmtShortDate(nextDate)} 已有行程！若要對調兩天請點「⇄ 互換」`);
+          return;
+        }
         const latVal = parseFloat(document.getElementById("edLat").value);
         const lonVal = parseFloat(document.getElementById("edLon").value);
         const nextSlots = {
@@ -3175,12 +3499,27 @@
           maps: document.getElementById("edMaps").value.split(/[,，]/).map(s => s.trim()).filter(Boolean),
           slots: nextSlots
         };
+        if (dateChanged) patch.day_date = nextDate;
+        const oldDate = d.day_date;
+        const needWeatherReload = dateChanged
+          || patch.loc_name !== (d.loc_name || "")
+          || patch.loc_lat !== (d.loc_lat ?? null)
+          || patch.loc_lon !== (d.loc_lon ?? null);
         try {
           await DB.updateDay(d.id, patch);
-          editingDayPanel = false;
-          renderDayStrip();
-          renderDayContent();
-          showToast("已儲存本日行程 ✓");
+          let movedSummary = "";
+          if (dateChanged) {
+            const moved = await cascadeDateRename(activeTripId, new Map([[oldDate, nextDate]]));
+            await syncTripDateSpanAndIndices(activeTripId);
+            const totalMoved = moved.places + moved.bookings + moved.docs + moved.expenses;
+            if (totalMoved > 0) movedSummary = `，並同步更新 ${totalMoved} 筆綁定資料`;
+            if (nextDate < todayIso && isHidePastDaysEnabled()) {
+              pref.hidePastDays = false;
+              savePref();
+            }
+          }
+          refreshAllAfterDayChange(nextDate, { reloadWeather: needWeatherReload });
+          showToast(dateChanged ? `已改為 ${fmtShortDate(nextDate)}${movedSummary} ✓` : "已儲存本日行程並同步各分頁 ✓");
         } catch (err) { showToast("儲存失敗：" + err.message); }
       });
     }
@@ -3189,14 +3528,24 @@
     const delDayBtn = document.getElementById("deleteThisDayBtn");
     if (delDayBtn) {
       delDayBtn.addEventListener("click", async () => {
-        if (!confirm(`確定要刪除 ${d.day_date} 這一天的行程嗎？`)) return;
+        const boundPlaces = getTripPlaces(activeTripId).filter(p => p.day_date === d.day_date).length;
+        const boundBookings = getTripBookings(activeTripId).filter(b => b.day_date === d.day_date).length;
+        const boundDocs = getTripDocs(activeTripId).filter(doc => doc.day_date === d.day_date).length;
+        const totalBound = boundPlaces + boundBookings + boundDocs;
+        const extraMsg = totalBound
+          ? `\n\n此日已綁定 ${boundPlaces} 筆景點、${boundBookings} 筆交通、${boundDocs} 份憑證，刪除後將自動轉為備用／不限日期。`
+          : "";
+        if (!confirm(`確定要刪除 ${d.day_date} 這一天的行程嗎？${extraMsg}`)) return;
         try {
+          const oldDate = d.day_date;
           await DB.deleteDay(d.id);
-          editingDayPanel = false;
+          if (totalBound) {
+            await cascadeDateRename(activeTripId, new Map([[oldDate, null]]), { includeExpenses: false });
+          }
+          await syncTripDateSpanAndIndices(activeTripId);
           selectedDayIdx = Math.max(0, selectedDayIdx - 1);
-          renderDayStrip();
-          renderDayContent();
-          showToast("已刪除該日行程");
+          refreshAllAfterDayChange();
+          showToast(totalBound ? "已刪除該日行程，綁定項目已轉為備用 ✓" : "已刪除該日行程並同步各分頁 ✓");
         } catch (err) { showToast("刪除失敗：" + err.message); }
       });
     }
@@ -3626,6 +3975,17 @@
       patchA[f] = cloneVal(dayB[f]);
       patchB[f] = cloneVal(dayA[f]);
     });
+    if (!opts.syncPlaces) {
+      // Keep each day's bound place order on its original date when places are not swapped
+      if (patchA.slots) {
+        if (dayA.slots && Array.isArray(dayA.slots._placeOrder)) patchA.slots._placeOrder = dayA.slots._placeOrder.slice();
+        else delete patchA.slots._placeOrder;
+      }
+      if (patchB.slots) {
+        if (dayB.slots && Array.isArray(dayB.slots._placeOrder)) patchB.slots._placeOrder = dayB.slots._placeOrder.slice();
+        else delete patchB.slots._placeOrder;
+      }
+    }
 
     await DB.updateDay(dayA.id, patchA);
     await DB.updateDay(dayB.id, patchB);
@@ -3651,16 +4011,9 @@
       }
     }
 
-    // Reload weather so each date forecasts the newly assigned city
-    weatherLoadedForTrip = null;
-    weatherCache = {};
-    editingDayPanel = false;
-    editingSlotKey = null;
-    editingStopKey = null;
-    editingLinkKey = null;
-    renderActiveTripAll();
-    loadTripWeather(false);
-    showToast(`已互換 ${fmtShortDate(dateA)} 與 ${fmtShortDate(dateB)} 的行程 ✓`);
+    // Refresh all views, day dropdown labels, map pins, and weather forecasts
+    refreshAllAfterDayChange(getSelectedDayDate(activeTripId));
+    showToast(`已互換 ${fmtShortDate(dateA)} 與 ${fmtShortDate(dateB)} 的行程並同步各分頁 ✓`);
   }
 
   swapDayASel.addEventListener("change", updateSwapDaysPreview);
@@ -3695,8 +4048,7 @@
   // ---- Trip View 2: Bookings (Editable + Ticket Screenshot Upload) ----
   function renderBookings() {
     const days = getTripDays(activeTripId);
-    const nbDay = document.getElementById("nbDay");
-    nbDay.innerHTML = `<option value="">不限日期</option>` + days.map(d => `<option value="${d.day_date}">${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})</option>`).join("");
+    syncDayFormDefaults({ only: "nb" });
 
     const all = getTripBookings(activeTripId);
     const target = all.filter(b => b.priority !== "flex");
@@ -3726,7 +4078,7 @@
             <div style="font-size:13px;font-weight:800;color:var(--navy);margin-bottom:8px;">✏️ 編輯交通／票券</div>
             <div class="form-row-2">
               <select id="ebKind" class="jr-select">${Object.keys(BK_KIND_LABELS).map(k => `<option value="${k}" ${b.kind === k ? "selected" : ""}>${BK_KIND_LABELS[k]}</option>`).join("")}</select>
-              <select id="ebDay" class="jr-select"><option value="">不限日期</option>${days.map(d => `<option value="${d.day_date}" ${b.day_date === d.day_date ? "selected" : ""}>${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})</option>`).join("")}</select>
+              <select id="ebDay" class="jr-select">${buildDaySelectOptionsHtml(days, b.day_date || "", { mode: "iso", emptyOption: { value: "", label: "不限日期", position: "start" } })}</select>
             </div>
             <div class="form-row-2">
               <input id="ebRoute" class="jr-input" type="text" value="${escapeHtml(b.route)}" placeholder="區間／項目" />
@@ -4558,15 +4910,16 @@
     }
 
     const routePts = [];
-    dayCoords.forEach((d, idx) => {
+    dayCoords.forEach((d) => {
+      const dayNum = days.indexOf(d) + 1;
       const lat = Number(d.loc_lat), lng = Number(d.loc_lon);
       routePts.push({ lat, lng });
       if (tripMapLayerFilter === "全部" || tripMapLayerFilter === "days") {
         const href = mapUrl(d.loc_name || d.theme || trip.country || "");
         items.push({
-          key: `day::${d.id}`, lat, lng, emoji: `D${idx + 1}`, cls: "pin-day", hex: "#1B365D",
-          title: `Day ${idx + 1} ${d.loc_name || ""}`,
-          popup: `<div class="map-popup-title">📅 Day ${idx + 1} (${fmtShortDate(d.day_date)})｜${escapeHtml(d.loc_name || "")}</div><div class="map-popup-meta">${escapeHtml(d.theme || "")}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`
+          key: `day::${d.id}`, lat, lng, emoji: `D${dayNum}`, cls: "pin-day", hex: "#1B365D",
+          title: `Day ${dayNum} ${d.loc_name || ""}`,
+          popup: `<div class="map-popup-title">📅 Day ${dayNum} (${fmtShortDate(d.day_date)})｜${escapeHtml(d.loc_name || "")}</div><div class="map-popup-meta">${escapeHtml(d.theme || "")}</div><a class="map-popup-btn" target="_blank" rel="noopener" href="${escapeHtml(href)}">Google Maps 導航 ↗</a>`
         });
       }
     });
@@ -4761,19 +5114,27 @@
 
   function renderTripPlaces() {
     const days = getTripDays(activeTripId);
-    const tpDay = document.getElementById("tpDay");
-    const prev = tpDay.value;
-    tpDay.innerHTML = days.map(d => `<option value="${d.day_date}">${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)}) ${escapeHtml(d.loc_name || "")}</option>`).join("") + `<option value="">備用口袋名單</option>`;
-    if (prev) tpDay.value = prev;
+    validateTripDayFilters(activeTripId);
+    syncDayFormDefaults({ only: "tp" });
 
     const all = getTripPlaces(activeTripId);
     document.getElementById("tpCountBadge").textContent = `${all.length} 處`;
 
+    const dayByIso = new Map(days.map((d, idx) => [d.day_date, { d, idx }]));
     const filters = ["全部", ...days.map(d => d.day_date), "備用"];
     const fBar = document.getElementById("tpFilterBar");
-    fBar.innerHTML = filters.map(f => `<button type="button" class="filter-pill ${tpFilter === f ? "active" : ""}" data-tpf="${f}">${f === "全部" || f === "備用" ? f : fmtShortDate(f)}</button>`).join("");
+    fBar.innerHTML = filters.map(f => {
+      const info = dayByIso.get(f);
+      const tip = info ? ` title="${escapeHtml(formatDayOptionLabel(info.d, info.idx))}"` : "";
+      return `<button type="button" class="filter-pill ${tpFilter === f ? "active" : ""}" data-tpf="${f}"${tip}>${f === "全部" || f === "備用" ? f : fmtShortDate(f)}</button>`;
+    }).join("");
     fBar.querySelectorAll("[data-tpf]").forEach(b => b.addEventListener("click", () => {
       tpFilter = b.dataset.tpf;
+      if (tpFilter === "備用") {
+        syncDayFormDefaults({ forceDate: "", only: "tp" });
+      } else if (tpFilter !== "全部") {
+        syncDayFormDefaults({ forceDate: tpFilter, only: "tp" });
+      }
       renderTripPlaces();
       renderTripMap(true);
     }));
@@ -4999,6 +5360,7 @@
     const trip = getActiveTrip();
     if (!trip) return;
     const days = getTripDays(activeTripId);
+    validateTripDayFilters(activeTripId);
     const cur = trip.currency || "JPY";
     const rate = Number(trip.exchange_rate) || 0.215;
 
@@ -5007,10 +5369,7 @@
     document.getElementById("shopRateInput").value = rate;
     updateShopTaxCalc();
 
-    const expDaySel = document.getElementById("expDay");
-    const prevDay = expDaySel.value;
-    expDaySel.innerHTML = `<option value="行前">行前預付</option>` + days.map((d, i) => `<option value="${fmtShortDate(d.day_date)}">${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)}) D${i + 1}</option>`).join("");
-    if (prevDay) expDaySel.value = prevDay;
+    syncDayFormDefaults({ only: "exp" });
 
     const expCurSel = document.getElementById("expCurrency");
     expCurSel.options[0].value = cur;
@@ -5080,10 +5439,21 @@
     } else bdCard.style.display = "none";
 
     // Filter bar
+    const dayByShort = new Map(days.map((d, idx) => [fmtShortDate(d.day_date), { d, idx }]));
     const dayFilters = ["全部", "行前", ...days.map(d => fmtShortDate(d.day_date))];
     const fBar = document.getElementById("expFilterBar");
-    fBar.innerHTML = dayFilters.map(f => `<button type="button" class="filter-pill ${expFilter === f ? "active" : ""}" data-ef="${f}">${f}</button>`).join("");
-    fBar.querySelectorAll("[data-ef]").forEach(b => b.addEventListener("click", () => { expFilter = b.dataset.ef; renderTripExpenses(); }));
+    fBar.innerHTML = dayFilters.map(f => {
+      const info = dayByShort.get(f);
+      const tip = info ? ` title="${escapeHtml(formatDayOptionLabel(info.d, info.idx))}"` : "";
+      return `<button type="button" class="filter-pill ${expFilter === f ? "active" : ""}" data-ef="${f}"${tip}>${f}</button>`;
+    }).join("");
+    fBar.querySelectorAll("[data-ef]").forEach(b => b.addEventListener("click", () => {
+      expFilter = b.dataset.ef;
+      if (expFilter !== "全部") {
+        syncDayFormDefaults({ forceExpLabel: expFilter, only: "exp" });
+      }
+      renderTripExpenses();
+    }));
 
     const filtered = expFilter === "全部" ? all : all.filter(e => e.day_label === expFilter);
     const listEl = document.getElementById("tripExpList");
@@ -5107,7 +5477,7 @@
             <div class="inline-edit-box" style="margin-top:0;">
               <div style="font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:7px;">✏️ 編輯此筆花費</div>
               <div class="form-row-2">
-                <select id="eeDay" class="jr-select"><option value="行前" ${e.day_label === "行前" ? "selected" : ""}>行前預付</option>${days.map(d => `<option value="${fmtShortDate(d.day_date)}" ${e.day_label === fmtShortDate(d.day_date) ? "selected" : ""}>${fmtShortDate(d.day_date)}</option>`).join("")}</select>
+                <select id="eeDay" class="jr-select">${buildDaySelectOptionsHtml(days, e.day_label || "行前", { mode: "short", emptyOption: { value: "行前", label: "行前預付", position: "start" } })}</select>
                 <select id="eePay" class="jr-select">${EXP_PAYS.map(p => `<option value="${p}" ${e.pay_method === p ? "selected" : ""}>${p}</option>`).join("")}</select>
               </div>
               <input id="eeTitle" class="jr-input" type="text" value="${escapeHtml(e.title)}" style="margin-bottom:8px;" />
@@ -5423,16 +5793,10 @@
     const trip = getActiveTrip();
     const box = document.getElementById("docsList");
     const catBar = document.getElementById("docCatBar");
-    const daySel = document.getElementById("docDay");
     if (!trip || !box) return;
 
     const days = getTripDays(activeTripId);
-    const prevDay = daySel ? daySel.value : "";
-    if (daySel) {
-      daySel.innerHTML = `<option value="">📌 全程通用（不綁定單日）</option>` +
-        days.map(d => `<option value="${d.day_date}">${fmtShortDate(d.day_date)} (週${getDowZh(d.day_date)})｜${escapeHtml(d.theme || d.loc_name || "")}</option>`).join("");
-      if (prevDay && days.some(d => d.day_date === prevDay)) daySel.value = prevDay;
-    }
+    syncDayFormDefaults({ only: "doc" });
 
     const all = getTripDocs(trip.id);
     const imgCount = all.filter(d => parseDocMeta(d).fileKind === "image" && d.photo_url).length;
@@ -5485,8 +5849,7 @@
               <div>
                 <label class="jr-field-lbl">綁定行程日期</label>
                 <select id="edDocDay" class="jr-select">
-                  <option value="">📌 全程通用</option>
-                  ${days.map(day => `<option value="${day.day_date}" ${d.day_date === day.day_date ? "selected" : ""}>${fmtShortDate(day.day_date)} (週${getDowZh(day.day_date)})</option>`).join("")}
+                  ${buildDaySelectOptionsHtml(days, d.day_date || "", { mode: "iso", emptyOption: { value: "", label: "📌 全程通用", position: "start" } })}
                 </select>
               </div>
             </div>
@@ -8068,36 +8431,130 @@ do $$ begin alter publication supabase_realtime add table public.travel_hub_shar
   document.getElementById("saveTripSettingsBtn").addEventListener("click", async () => {
     const trip = getActiveTrip();
     if (!trip) return;
+    const startD = document.getElementById("stStartDate").value || trip.start_date;
+    const endD = document.getElementById("stEndDate").value || trip.end_date;
+    if (startD && endD && endD < startD) {
+      showToast("結束日期不能早於出發日期");
+      return;
+    }
+
     let coverUrl = document.getElementById("stCoverUrl").value.trim();
     const fEl = document.getElementById("stCoverFile");
     if (fEl.files && fEl.files[0]) {
       try { showToast("正在上傳封面照..."); coverUrl = await DB.uploadPhoto(fEl.files[0], "covers"); fEl.value = ""; }
       catch (err) { showToast("封面上傳失敗：" + err.message); }
     }
-    const startD = document.getElementById("stStartDate").value || trip.start_date;
-    const endD = document.getElementById("stEndDate").value || trip.end_date;
-    const patch = {
-      title: document.getElementById("stTitle").value.trim() || trip.title,
-      icon: document.getElementById("stIcon").value.trim() || "✈️",
-      start_date: startD,
-      end_date: endD,
-      subtitle: `${fmtShortDate(startD)}–${fmtShortDate(endD)} ・ ${getTripDays(trip.id).length} 天`,
-      country: document.getElementById("stCountry").value.trim(),
-      status: document.getElementById("stStatus").value,
-      currency: (document.getElementById("stCurrency").value.trim() || "JPY").toUpperCase(),
-      exchange_rate: parseFloat(document.getElementById("stRate").value) || 0.215,
-      hotel_name: document.getElementById("stHotelName").value.trim(),
-      hotel_url: document.getElementById("stHotelUrl").value.trim(),
-      cover_url: coverUrl
-    };
-    if (!DB.isGuestMode()) {
-      patch.share_pin = document.getElementById("stSharePin").value.trim();
-      patch.shared_emails = document.getElementById("stSharedEmails").value.split(/[,，]/).map(s => s.trim().toLowerCase()).filter(Boolean);
-    }
+
+    let datesMutated = false;
+    const dateRangeChanged = (startD !== trip.start_date) || (endD !== trip.end_date);
     try {
+      if (dateRangeChanged) {
+        const existingDays = getTripDays(trip.id);
+        const baseStart = trip.start_date || (existingDays[0] && existingDays[0].day_date) || "";
+        const deltaDays = (baseStart && startD) ? diffIsoDays(baseStart, startD) : 0;
+
+        if (deltaDays !== 0 && existingDays.length > 0) {
+          const dirLbl = deltaDays > 0 ? `延後 ${deltaDays} 天` : `提前 ${Math.abs(deltaDays)} 天`;
+          if (confirm(`旅程出發日變更了（${fmtShortDate(baseStart)} → ${fmtShortDate(startD)}，${dirLbl}）。\n是否將現有 ${existingDays.length} 天每日行程，以及已綁定的景點、交通、憑證與記帳日期一併平移？`)) {
+            const dateMap = new Map();
+            existingDays.forEach(day => {
+              dateMap.set(day.day_date, addDaysToIso(day.day_date, deltaDays));
+            });
+            // Collision-safe order: reverse when shifting forward, forward when shifting backward
+            const ordered = deltaDays > 0 ? existingDays.slice().reverse() : existingDays.slice();
+            for (const day of ordered) {
+              await DB.updateDay(day.id, { day_date: dateMap.get(day.day_date) });
+            }
+            await cascadeDateRename(trip.id, dateMap);
+            datesMutated = true;
+          }
+        }
+
+        if (startD && endD) {
+          const spanLen = diffIsoDays(startD, endD) + 1;
+          if (spanLen >= 1 && spanLen <= 31) {
+            const curDays = getTripDays(trip.id);
+            const curSet = new Set(curDays.map(d => d.day_date));
+            const missingDates = [];
+            for (let i = 0; i < spanLen; i++) {
+              const iso = addDaysToIso(startD, i);
+              if (!curSet.has(iso)) missingDates.push(iso);
+            }
+            if (missingDates.length > 0) {
+              const preview = missingDates.slice(0, 3).map(fmtShortDate).join("、") + (missingDates.length > 3 ? "…" : "");
+              if (confirm(`新日期區間（${fmtShortDate(startD)}–${fmtShortDate(endD)}）尚缺 ${missingDates.length} 天行程（${preview}）。\n是否自動建立這些日期的空白行程？`)) {
+                const countryVal = document.getElementById("stCountry").value.trim() || trip.country || "";
+                for (const iso of missingDates) {
+                  await DB.addDay({
+                    id: DB.makeUuid(),
+                    trip_id: trip.id,
+                    day_date: iso,
+                    day_index: getTripDays(trip.id).length + 1,
+                    pass_tag: "",
+                    is_pass: false,
+                    stay: countryVal,
+                    loc_name: countryVal,
+                    loc_lat: null,
+                    loc_lon: null,
+                    theme: "自由行程",
+                    tip: "",
+                    flight: null,
+                    photos: [],
+                    slots: { morningTransit: "", morningPlan: "點右上角「✏️ 編輯」填寫行程", lunch: "", afternoonTransit: "", afternoonPlan: "", dinner: "", eveningTransit: "", eveningPlan: "" },
+                    done_slots: {},
+                    custom_stops: [],
+                    maps: [],
+                    links: [],
+                    custom_links: [],
+                    note: ""
+                  });
+                }
+                datesMutated = true;
+              }
+            }
+          }
+        }
+      }
+
+      const finalDays = getTripDays(trip.id);
+      if (datesMutated && finalDays.length) {
+        for (let i = 0; i < finalDays.length; i++) {
+          if (finalDays[i].day_index !== i + 1) {
+            await DB.updateDay(finalDays[i].id, { day_index: i + 1 });
+          }
+        }
+      }
+      const effectiveStart = (datesMutated && finalDays.length) ? finalDays[0].day_date : startD;
+      const effectiveEnd = (datesMutated && finalDays.length) ? finalDays[finalDays.length - 1].day_date : endD;
+
+      const patch = {
+        title: document.getElementById("stTitle").value.trim() || trip.title,
+        icon: document.getElementById("stIcon").value.trim() || "✈️",
+        start_date: effectiveStart,
+        end_date: effectiveEnd,
+        subtitle: `${fmtShortDate(effectiveStart)}–${fmtShortDate(effectiveEnd)} ・ ${finalDays.length} 天`,
+        country: document.getElementById("stCountry").value.trim(),
+        status: document.getElementById("stStatus").value,
+        currency: (document.getElementById("stCurrency").value.trim() || "JPY").toUpperCase(),
+        exchange_rate: parseFloat(document.getElementById("stRate").value) || 0.215,
+        hotel_name: document.getElementById("stHotelName").value.trim(),
+        hotel_url: document.getElementById("stHotelUrl").value.trim(),
+        cover_url: coverUrl
+      };
+      if (!DB.isGuestMode()) {
+        patch.share_pin = document.getElementById("stSharePin").value.trim();
+        patch.shared_emails = document.getElementById("stSharedEmails").value.split(/[,，]/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      }
       await DB.updateTrip(trip.id, patch);
-      renderScreen();
-      showToast("已儲存旅程設定 ✓");
+      if (datesMutated) {
+        applyAutoDaySelection(trip.id);
+        renderScreen();
+        refreshAllAfterDayChange(getSelectedDayDate(trip.id));
+        showToast("已儲存旅程設定並同步所有行程與日期 ✓");
+      } else {
+        renderScreen();
+        showToast("已儲存旅程設定 ✓");
+      }
     } catch (err) { showToast("儲存失敗：" + err.message); }
   });
 

@@ -679,7 +679,12 @@
     // ---- Trip Days ----
     async updateDay(dayId, patch) {
       const d = this.store.days.find(x => x.id === dayId);
-      if (d) Object.assign(d, patch);
+      if (d) {
+        Object.assign(d, patch);
+        if (patch && patch.day_date) {
+          this.store.days.sort((a, b) => String(a.day_date).localeCompare(String(b.day_date)));
+        }
+      }
       saveLocalStore(this.store);
       if (this.isCloudActive()) {
         const { data, error } = await this.sb.from("trip_days").update(patch).eq("id", dayId).select("id");

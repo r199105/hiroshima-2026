@@ -1,15 +1,15 @@
-const CACHE_NAME = "travel-hub-v18";
+const CACHE_NAME = "travel-hub-v19";
 const WEATHER_CACHE = "travel-hub-weather-v1";
 const IMG_CACHE = "travel-hub-img-v1";
 
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css?v=18",
-  "./supabase-config.js?v=18",
-  "./hiroshima-seed.js?v=18",
-  "./db.js?v=18",
-  "./app.js?v=18",
+  "./style.css?v=19",
+  "./supabase-config.js?v=19",
+  "./hiroshima-seed.js?v=19",
+  "./db.js?v=19",
+  "./app.js?v=19",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
