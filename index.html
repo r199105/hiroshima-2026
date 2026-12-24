@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./style.css?v=19" />
+  <link rel="stylesheet" href="./style.css?v=20" />
 </head>
 <body>
   <div id="offlineBanner" class="offline-banner">📴 目前處於離線模式，已自動顯示本機快取（恢復網路後自動同步）</div>
@@ -308,16 +308,19 @@
 
         <!-- PANE B: Cross-Trip Price Compare Hub (比價庫) -->
         <div id="hubPricesPane" class="hc-pane">
-          <div class="card price-hero">
+          <div id="hubPrHeroCard" class="card price-hero">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="font-size:12.5px;opacity:0.92;font-weight:700;">💰 跨旅程購物比價庫</span>
+              <span style="font-size:12.5px;opacity:0.94;font-weight:700;">💰 跨旅程購物比價庫</span>
               <div style="display:flex;align-items:center;gap:5px;">
                 <button type="button" id="openHubSharePrBtn" class="badge badge-glass-link" data-open-hub-share>👥 共享權限</button>
                 <span id="hubPrTotalBadge" class="badge badge-glass">0 項商品</span>
+                <button type="button" id="hubPrHeroToggleBtn" class="badge badge-glass-link" title="收合／展開頂部介紹與快速範本">▾ 收合</button>
               </div>
             </div>
-            <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">歷史商品比價・免稅含稅一秒算</div>
-            <div id="hubPrHeroSub" style="font-size:12px;opacity:0.92;">記錄各店未稅／含稅價與優惠券折扣，下次逛藥妝或購物馬上判斷划不划算！</div>
+            <div class="price-hero-extra">
+              <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">歷史商品比價・免稅含稅一秒算</div>
+              <div id="hubPrHeroSub" style="font-size:12px;opacity:0.92;">記錄各店未稅／含稅價與優惠券折扣，下次逛藥妝或購物馬上判斷划不划算！</div>
+            </div>
 
             <!-- Basis Toggle (Tax-Free vs Tax-Included) + Exchange Rate + Share -->
             <div class="price-hero-controls">
@@ -345,7 +348,7 @@
             </div>
 
             <!-- Popular Japan Drugstore Quick Presets -->
-            <div class="conv-presets" style="margin-top:9px;">
+            <div class="conv-presets price-hero-extra" style="margin-top:9px;">
               <button type="button" class="badge badge-glass-link" data-pr-preset="alinamin">➕ 合利他命 EX</button>
               <button type="button" class="badge badge-glass-link" data-pr-preset="eve">➕ EVE 止痛藥</button>
               <button type="button" class="badge badge-glass-link" data-pr-preset="ryukakusan">➕ 龍角散</button>
@@ -354,29 +357,33 @@
             </div>
           </div>
 
-          <!-- Search, Sort & Filters -->
-          <div class="card">
+          <!-- Search, Sort & Collapsible Filters -->
+          <div id="hubPrFilterCard" class="card">
             <div style="display:flex;gap:6px;align-items:center;">
-              <input id="hubPrSearch" class="jr-input" type="search" placeholder="🔍 搜尋商品中文／日文名、品牌、店家、規格..." style="flex:1;" />
-              <button type="button" id="hubPrToggleAllBtn" class="jr-edit-toggle" style="padding:7px 10px;">全部展開</button>
+              <input id="hubPrSearch" class="jr-input" type="search" placeholder="🔍 搜尋商品中／日文名、品牌、店家..." style="flex:1;" />
+              <button type="button" id="hubPrFilterToggleBtn" class="jr-edit-toggle" style="padding:7px 9px;">🎛️ 篩選 ▾</button>
+              <button type="button" id="hubPrToggleAllBtn" class="jr-edit-toggle" style="padding:7px 9px;">全部展開</button>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
-              <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
-              <select id="hubPrSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
-                <option value="recent">🕒 最新紀錄優先</option>
-                <option value="lowest">💰 最低價（低→高）</option>
-                <option value="spread">🔥 價差最大（最值得比價）</option>
-                <option value="rating">⭐ 回購評分（高→低）</option>
-                <option value="name">🔤 商品名稱</option>
-              </select>
-            </div>
-            <div class="filter-group-lbl" style="margin-top:6px;">📦 商品分類</div>
-            <div id="hubPrCatBar" class="exp-filter-bar"></div>
-            <div class="filter-group-lbl" style="margin-top:2px;">🛒 購物狀態</div>
-            <div id="hubPrStatusBar" class="exp-filter-bar"></div>
-            <div id="hubPrStoreWrap" style="display:none;">
-              <div class="filter-group-lbl" style="margin-top:2px;">🏪 曾記錄店家</div>
-              <div id="hubPrStoreBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+            <div id="hubPrActiveFilters" class="active-filter-strip" style="display:none;"></div>
+            <div id="hubPrFiltersBody" class="filter-panel-body">
+              <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+                <span class="small-muted" style="white-space:nowrap;font-weight:700;">排序：</span>
+                <select id="hubPrSort" class="jr-select" style="padding:5px 9px;font-size:12px;">
+                  <option value="recent">🕒 最新紀錄優先</option>
+                  <option value="lowest">💰 最低價（低→高）</option>
+                  <option value="spread">🔥 價差最大（最值得比價）</option>
+                  <option value="rating">⭐ 回購評分（高→低）</option>
+                  <option value="name">🔤 商品名稱</option>
+                </select>
+              </div>
+              <div class="filter-group-lbl" style="margin-top:6px;">📦 商品分類</div>
+              <div id="hubPrCatBar" class="exp-filter-bar"></div>
+              <div class="filter-group-lbl" style="margin-top:2px;">🛒 購物狀態</div>
+              <div id="hubPrStatusBar" class="exp-filter-bar"></div>
+              <div id="hubPrStoreWrap" style="display:none;">
+                <div class="filter-group-lbl" style="margin-top:2px;">🏪 曾記錄店家</div>
+                <div id="hubPrStoreBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+              </div>
             </div>
           </div>
 
@@ -556,36 +563,43 @@
 
         <!-- PANE C: Practical Travel Utilities Hub (實用庫：退稅平台 / 入境簽證 / VJW QR / 常用連結) -->
         <div id="hubToolsPane" class="hc-pane">
-          <div class="card tools-hero">
+          <div id="hubTlHeroCard" class="card tools-hero">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="font-size:12.5px;opacity:0.92;font-weight:700;">🧰 跨旅程實用庫</span>
+              <span style="font-size:12.5px;opacity:0.94;font-weight:700;">🧰 跨旅程實用庫</span>
               <div style="display:flex;align-items:center;gap:5px;">
                 <button type="button" id="openHubShareTlBtn" class="badge badge-glass-link" data-open-hub-share>👥 共享權限</button>
                 <span id="hubTlTotalBadge" class="badge badge-glass">0 筆資源</span>
+                <button type="button" id="hubTlHeroToggleBtn" class="badge badge-glass-link" title="收合／展開頂部介紹與快速範本">▾ 收合</button>
               </div>
             </div>
-            <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">退稅平台・入境簽證＆常用 QR 夾</div>
-            <div id="hubTlHeroSub" style="font-size:12px;opacity:0.92;">集中收藏日本各大退稅商連結、Visit Japan Web QR、簽證網站與急難聯絡，出國秒開！</div>
-            <div class="conv-presets" style="margin-top:10px;">
-              <button type="button" class="badge badge-glass-link" data-tl-preset="vjw">➕ Visit Japan Web</button>
-              <button type="button" class="badge badge-glass-link" data-tl-preset="globalblue">➕ Global Blue 退稅</button>
-              <button type="button" class="badge badge-glass-link" data-tl-preset="pievat">➕ PIE VAT 退稅</button>
-              <button type="button" class="badge badge-glass-link" data-tl-preset="jtaxfree">➕ J-TaxFree 免稅</button>
-              <button type="button" class="badge badge-glass-link" data-tl-preset="jrwest">➕ JR 西日本訂票</button>
-              <button type="button" class="badge badge-glass-link" data-tl-preset="boca">➕ 外交部急難</button>
+            <div class="tools-hero-extra">
+              <div style="font-size:19px;font-weight:800;margin:4px 0 3px;">退稅平台・入境簽證＆常用 QR 夾</div>
+              <div id="hubTlHeroSub" style="font-size:12px;opacity:0.92;">集中收藏日本各大退稅商連結、Visit Japan Web QR、簽證網站與急難聯絡，出國秒開！</div>
+              <div class="conv-presets" style="margin-top:10px;">
+                <button type="button" class="badge badge-glass-link" data-tl-preset="vjw">➕ Visit Japan Web</button>
+                <button type="button" class="badge badge-glass-link" data-tl-preset="globalblue">➕ Global Blue 退稅</button>
+                <button type="button" class="badge badge-glass-link" data-tl-preset="pievat">➕ PIE VAT 退稅</button>
+                <button type="button" class="badge badge-glass-link" data-tl-preset="jtaxfree">➕ J-TaxFree 免稅</button>
+                <button type="button" class="badge badge-glass-link" data-tl-preset="jrwest">➕ JR 西日本訂票</button>
+                <button type="button" class="badge badge-glass-link" data-tl-preset="boca">➕ 外交部急難</button>
+              </div>
             </div>
           </div>
 
-          <!-- Search & Filters -->
-          <div class="card">
+          <!-- Search & Collapsible Filters -->
+          <div id="hubTlFilterCard" class="card">
             <div style="display:flex;gap:6px;align-items:center;">
-              <input id="hubTlSearch" class="jr-input" type="search" placeholder="🔍 搜尋退稅商、Visit Japan、簽證、帳號或備註..." style="flex:1;" />
-              <button type="button" id="hubTlToggleAllBtn" class="jr-edit-toggle" style="padding:7px 10px;">全部展開</button>
+              <input id="hubTlSearch" class="jr-input" type="search" placeholder="🔍 搜尋退稅商、Visit Japan、簽證、備註..." style="flex:1;" />
+              <button type="button" id="hubTlFilterToggleBtn" class="jr-edit-toggle" style="padding:7px 9px;">🎛️ 篩選 ▾</button>
+              <button type="button" id="hubTlToggleAllBtn" class="jr-edit-toggle" style="padding:7px 9px;">全部展開</button>
             </div>
-            <div class="filter-group-lbl" style="margin-top:6px;">🌍 國家／適用地區</div>
-            <div id="hubTlCountryBar" class="exp-filter-bar"></div>
-            <div class="filter-group-lbl" style="margin-top:2px;">🧰 實用分類</div>
-            <div id="hubTlCatBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+            <div id="hubTlActiveFilters" class="active-filter-strip" style="display:none;"></div>
+            <div id="hubTlFiltersBody" class="filter-panel-body">
+              <div class="filter-group-lbl" style="margin-top:6px;">🌍 國家／適用地區</div>
+              <div id="hubTlCountryBar" class="exp-filter-bar"></div>
+              <div class="filter-group-lbl" style="margin-top:2px;">🧰 實用分類</div>
+              <div id="hubTlCatBar" class="exp-filter-bar" style="padding-bottom:2px;"></div>
+            </div>
           </div>
 
           <!-- Add Practical Link / QR Drawer -->
@@ -1595,7 +1609,7 @@
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);text-align:center;">
         <button id="checkUpdateManualBtn" type="button" class="ghost-btn" style="width:100%;margin-bottom:6px;">🔄 檢查 GitHub 是否有新版本</button>
-        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v19)</button>
+        <button id="forceAppUpdateBtn" type="button" class="ghost-btn" style="width:100%;">⚡ 強制清除快取並更新到最新版 App (v20)</button>
       </div>
     </div>
   </div>
@@ -1801,11 +1815,17 @@
     </div>
   </div>
 
-  <!-- Photo / Ticket / Receipt Lightbox -->
+  <!-- Photo / Ticket / Receipt Lightbox (Tap or button to Zoom 1x / 2x) -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
-    <img id="lightboxImg" src="" alt="" />
+    <div class="lightbox-bar">
+      <button id="lightboxZoomBtn" type="button" class="lightbox-ctrl-btn">🔍 放大檢視</button>
+      <button id="lightboxCloseBtn" type="button" class="lightbox-ctrl-btn" aria-label="關閉">✕ 關閉</button>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="" title="點擊圖片放大／還原" />
+    </div>
     <div id="lightboxCap" class="lightbox-cap"></div>
-    <div class="small-muted" style="color:rgba(255,255,255,0.65);margin-top:6px;">點擊任意處關閉</div>
+    <div id="lightboxHint" class="small-muted" style="color:rgba(255,255,255,0.68);margin-top:4px;">點擊圖片放大／還原・點背景關閉</div>
   </div>
 
   <div id="dragSwapFloat" class="drag-swap-float" aria-live="polite"></div>
@@ -1814,9 +1834,9 @@
   <!-- Official Supabase JS SDK v2 & Leaflet Map SDK (CDN, cached offline by Service Worker) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./supabase-config.js?v=19"></script>
-  <script src="./hiroshima-seed.js?v=19"></script>
-  <script src="./db.js?v=19"></script>
-  <script src="./app.js?v=19"></script>
+  <script src="./supabase-config.js?v=20"></script>
+  <script src="./hiroshima-seed.js?v=20"></script>
+  <script src="./db.js?v=20"></script>
+  <script src="./app.js?v=20"></script>
 </body>
 </html>

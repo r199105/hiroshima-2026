@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v19";
+  const APP_VERSION = "v20";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -87,6 +87,7 @@
   let hubPrSort = pref.hubPrSort || "recent";
   let editingPriceId = null;
   let addingEntryForPriceId = null;
+  let editingPriceEntryKey = null;
   let hubTlQuery = "";
   let hubTlCountry = "全部";
   let hubTlCat = "全部";
@@ -1208,11 +1209,37 @@
     showToast(pref.theme === "auto" ? "外觀：自動跟隨系統" : pref.theme === "dark" ? "已切換深色模式 🌙" : "已切換淺色模式 ☀️");
   });
 
-  // ---------- Lightbox & Fullscreen JP Overlay ----------
+  // ---------- Lightbox (Zoomable) & Fullscreen JP Overlay ----------
   const lightbox = document.getElementById("lightbox");
-  lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+  const lightboxImg = document.getElementById("lightboxImg");
+  const lightboxStage = document.getElementById("lightboxStage");
+  const lightboxZoomBtn = document.getElementById("lightboxZoomBtn");
+  const lightboxCloseBtn = document.getElementById("lightboxCloseBtn");
+  function setLightboxZoom(zoomed) {
+    if (!lightboxImg || !lightboxStage) return;
+    lightboxImg.classList.toggle("zoomed", !!zoomed);
+    lightboxStage.classList.toggle("is-zoomed", !!zoomed);
+    if (lightboxZoomBtn) lightboxZoomBtn.textContent = zoomed ? "🔎 還原大小" : "🔍 放大檢視";
+  }
+  function closeLightbox() {
+    setLightboxZoom(false);
+    lightbox.classList.remove("open");
+  }
+  lightbox.addEventListener("click", (e) => {
+    if (e.target === lightbox || e.target === lightboxStage) closeLightbox();
+  });
+  if (lightboxCloseBtn) lightboxCloseBtn.addEventListener("click", (e) => { e.stopPropagation(); closeLightbox(); });
+  if (lightboxZoomBtn) lightboxZoomBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setLightboxZoom(!lightboxImg.classList.contains("zoomed"));
+  });
+  if (lightboxImg) lightboxImg.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setLightboxZoom(!lightboxImg.classList.contains("zoomed"));
+  });
   function openLightbox(url, cap) {
-    document.getElementById("lightboxImg").src = url;
+    setLightboxZoom(false);
+    lightboxImg.src = url;
     document.getElementById("lightboxCap").textContent = cap || "";
     lightbox.classList.add("open");
   }
@@ -6971,7 +6998,11 @@
       `;
     }
 
-    const collapsed = isCollapsed(`pr::${p.id}`, true) && addingEntryForPriceId !== p.id;
+    const editingEntryIdHere = (editingPriceEntryKey && editingPriceEntryKey.startsWith(p.id + "::"))
+      ? editingPriceEntryKey.slice(p.id.length + 2)
+      : null;
+    const collapsed = isCollapsed(`pr::${p.id}`, true) && addingEntryForPriceId !== p.id && !editingEntryIdHere;
+    const shelfCollapsed = isCollapsed(`prshelf::${p.id}`, true);
     const perm = DB.getHubItemPermission(p);
     const ownerShort = perm.ownerLabel ? perm.ownerLabel.split("@")[0] : "";
     const statusCls = status === "✅ 已購入" ? "badge-teal" : status === "🎁 幫買代購" ? "badge-purple" : "badge-amber";
@@ -7001,14 +7032,17 @@
               ${st.entries.length > 1 ? `${st.entries.length} 筆比價${st.spread > 0 ? `・價差 ${best._calc.symbol}${fmtNum(st.spread)}` : ""}` : (best ? `${escapeHtml(best.store)}${best.branch ? " " + escapeHtml(best.branch) : ""}` : "尚無報價")}
             </div>
           </div>
-          <div class="cc-actions" style="flex-direction:column;align-items:flex-end;gap:2px;">
+          <div class="price-card-right">
             ${best ? `
-              <div class="price-best-pill">
-                <span class="pbp-amt">🏆 ${best._calc.symbol}${fmtNum(best._eff)}</span>
-                <span class="pbp-twd">≈NT$${fmtNum(best._effTwd)}${bestUnit ? ` · ${escapeHtml(bestUnit)}` : ""}</span>
+              <div class="price-card-pricecol">
+                <div class="price-best-pill">
+                  <span class="pbp-amt">🏆 ${best._calc.symbol}${fmtNum(best._eff)}</span>
+                  <span class="pbp-twd">≈NT$${fmtNum(best._effTwd)}${bestUnit ? ` · ${escapeHtml(bestUnit)}` : ""}</span>
+                </div>
+                <div class="price-best-store">${escapeHtml(best.store)}</div>
               </div>
-              <div class="price-best-store">${escapeHtml(best.store)} <span class="cc-chevron" style="display:inline-grid;width:16px;height:16px;font-size:11px;">▾</span></div>
-            ` : `<span class="cc-chevron" aria-hidden="true">▾</span>`}
+            ` : ""}
+            <span class="cc-chevron" aria-hidden="true">▾</span>
           </div>
         </div>
 
@@ -7021,31 +7055,110 @@
             </div>
           ` : ""}
 
-          <!-- Instant Shelf Comparison Tool (現場即時比價小幫手) -->
+          <!-- Collapsible Instant Shelf Comparison Tool (現場即時比價小幫手) -->
           ${best ? `
-            <div class="shelf-check-box">
-              <div class="shelf-check-head">⚡ 現場即時比價（輸入眼前架上標價，秒看值不值得買）</div>
-              <div class="shelf-check-row">
-                <input type="number" inputmode="decimal" class="jr-input shelf-price-in" data-shelf-in="${p.id}" placeholder="架上價 (${best._calc.symbol})" />
-                <select class="jr-select shelf-tax-in" data-shelf-tax="${p.id}">
-                  <option value="tax_excl">未稅</option>
-                  <option value="tax_incl_10">含稅10%</option>
-                  <option value="tax_incl_8">含稅8%</option>
-                  <option value="no_tax_free">不退稅</option>
-                </select>
-                <input type="number" inputmode="decimal" class="jr-input shelf-disc-in" data-shelf-disc="${p.id}" value="0" min="0" max="50" title="優惠券折扣%" placeholder="折%" />
+            <div class="shelf-check-box ${shelfCollapsed ? "is-collapsed" : ""}">
+              <button type="button" class="shelf-check-head-btn" data-pr-shelf-toggle="${p.id}">
+                <span>⚡ 現場即時比價${shelfCollapsed ? "（點此輸入眼前架上價秒算）" : "（輸入架上標價，秒看值不值得買）"}</span>
+                <span class="cc-chevron" style="width:16px;height:16px;font-size:11px;">▾</span>
+              </button>
+              <div class="shelf-check-body">
+                <div class="shelf-check-row">
+                  <input type="number" inputmode="decimal" class="jr-input shelf-price-in" data-shelf-in="${p.id}" placeholder="架上價 (${best._calc.symbol})" />
+                  <select class="jr-select shelf-tax-in" data-shelf-tax="${p.id}">
+                    <option value="tax_excl">未稅</option>
+                    <option value="tax_incl_10">含稅10%</option>
+                    <option value="tax_incl_8">含稅8%</option>
+                    <option value="no_tax_free">不退稅</option>
+                  </select>
+                  <input type="number" inputmode="decimal" class="jr-input shelf-disc-in" data-shelf-disc="${p.id}" value="0" min="0" max="50" title="優惠券折扣%" placeholder="折%" />
+                </div>
+                <div class="shelf-verdict" id="shelfVerdict_${p.id}" style="display:none;"></div>
               </div>
-              <div class="shelf-verdict" id="shelfVerdict_${p.id}" style="display:none;"></div>
             </div>
           ` : ""}
 
-          <!-- Price History Sightings List (Sorted Cheapest -> Highest) -->
+          <!-- Price History Sightings List (Sorted Cheapest -> Highest, Every Entry Editable!) -->
           <div class="price-entries-head">
             <span>📊 各店歷史報價（依${priceBasisMode === "taxincl" ? "含稅" : "免稅"}價 低→高）</span>
             ${perm.canEdit ? `<button type="button" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);" data-pr-open-entry="${p.id}">${isAddingHere ? "收起" : "➕ 記新報價"}</button>` : ""}
           </div>
           <div class="price-entries-list">
             ${st.entries.length ? st.entries.map((en, idx) => {
+              if (editingEntryIdHere === en.id && perm.canEdit) {
+                return `
+                  <div class="inline-edit-box price-entry-edit-box">
+                    <div style="font-size:12.5px;font-weight:800;color:var(--navy);margin-bottom:6px;">✏️ 編輯此筆歷史報價</div>
+                    <div class="form-row-amt">
+                      <div>
+                        <label class="jr-field-lbl">標價金額 *</label>
+                        <input id="eePrPrice" class="jr-input" type="number" inputmode="decimal" value="${escapeHtml(en.price)}" placeholder="標價金額 *" />
+                      </div>
+                      <div>
+                        <label class="jr-field-lbl">幣別</label>
+                        <select id="eePrCur" class="jr-select">
+                          <option value="JPY" ${(en.currency || "JPY") === "JPY" ? "selected" : ""}>JPY ¥</option>
+                          <option value="KRW" ${en.currency === "KRW" ? "selected" : ""}>KRW ₩</option>
+                          <option value="TWD" ${en.currency === "TWD" ? "selected" : ""}>TWD NT$</option>
+                          <option value="USD" ${en.currency === "USD" ? "selected" : ""}>USD $</option>
+                          <option value="EUR" ${en.currency === "EUR" ? "selected" : ""}>EUR €</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-row-2">
+                      <div>
+                        <label class="jr-field-lbl">稅制／退稅條件</label>
+                        <select id="eePrTax" class="jr-select">
+                          <option value="tax_excl" ${(en.taxType || "tax_excl") === "tax_excl" ? "selected" : ""}>未稅價（免稅標價）</option>
+                          <option value="tax_incl_10" ${en.taxType === "tax_incl_10" ? "selected" : ""}>含稅 10%（可退稅）</option>
+                          <option value="tax_incl_8" ${en.taxType === "tax_incl_8" ? "selected" : ""}>含稅 8%（可退稅）</option>
+                          <option value="no_tax_free" ${en.taxType === "no_tax_free" ? "selected" : ""}>含稅不可退稅（OS Drug）</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="jr-field-lbl">額外優惠券折扣 %</label>
+                        <div class="pe-disc-row">
+                          <input id="eePrDisc" class="jr-input" type="number" inputmode="decimal" value="${Number(en.discountPct) || 0}" min="0" max="50" />
+                          <button type="button" class="preset-btn" data-ee-pr-disc="0">0%</button>
+                          <button type="button" class="preset-btn" data-ee-pr-disc="5">5%</button>
+                          <button type="button" class="preset-btn" data-ee-pr-disc="7">7%</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row-2">
+                      <div>
+                        <label class="jr-field-lbl">店家名稱 *</label>
+                        <input id="eePrStore" class="jr-input" type="text" list="jpStoreDatalist" value="${escapeHtml(en.store || "")}" placeholder="店家名稱 *" />
+                      </div>
+                      <div>
+                        <label class="jr-field-lbl">分店／地區</label>
+                        <input id="eePrBranch" class="jr-input" type="text" value="${escapeHtml(en.branch || "")}" placeholder="分店／地區（選填）" />
+                      </div>
+                    </div>
+                    <div class="form-row-2">
+                      <div>
+                        <label class="jr-field-lbl">紀錄日期</label>
+                        <input id="eePrDate" class="jr-input" type="date" value="${escapeHtml(en.date || getJstParts().iso)}" />
+                      </div>
+                      <div>
+                        <label class="jr-field-lbl">所屬旅程</label>
+                        <input id="eePrTrip" class="jr-input" type="text" list="prTripDatalist" value="${escapeHtml(en.tripName || "")}" placeholder="旅程（選填）" />
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+                      <input id="eePrNote" class="jr-input" type="text" value="${escapeHtml(en.note || "")}" placeholder="備註（選填 例：限購 1 盒）" style="flex:1;" />
+                      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;">
+                        <input id="eePrBought" type="checkbox" ${en.bought ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--teal);" /> 已購
+                      </label>
+                    </div>
+                    <div id="eePrPreview" class="price-live-preview" style="display:none;"></div>
+                    <div class="inline-edit-actions">
+                      <button type="button" class="btn-save-sm" data-pr-save-edit-entry="${p.id}::${en.id}">💾 儲存報價</button>
+                      <button type="button" class="btn-cancel-sm" data-pr-cancel-edit-entry>取消</button>
+                    </div>
+                  </div>
+                `;
+              }
               const isBestRow = idx === 0 && st.entries.length >= 1;
               const delta = (best && en.currency === best.currency) ? (en._eff - best._eff) : 0;
               const rowUnit = formatUnitPrice(en._eff, meta.qty, meta.unit, en._calc.symbol);
@@ -7070,7 +7183,12 @@
                     <div class="pe-eff-sub">≈NT$${fmtNum(en._effTwd)}${rowUnit ? ` · ${escapeHtml(rowUnit)}` : ""}</div>
                     ${delta > 0 ? `<div class="pe-delta">+${en._calc.symbol}${fmtNum(delta)}</div>` : ""}
                   </div>
-                  ${perm.canEdit ? `<button type="button" class="del-btn" style="padding:2px 4px;font-size:12px;" data-pr-del-entry="${p.id}::${en.id}" title="刪除此筆報價">✕</button>` : ""}
+                  ${perm.canEdit ? `
+                    <div class="pe-actions">
+                      <button type="button" class="pe-edit-btn" data-pr-edit-entry="${p.id}::${en.id}" title="編輯此筆報價">✏️</button>
+                      <button type="button" class="del-btn" style="padding:2px 4px;font-size:12px;" data-pr-del-entry="${p.id}::${en.id}" title="刪除此筆報價">✕</button>
+                    </div>
+                  ` : ""}
                 </div>
               `;
             }).join("") : `<div class="small-muted" style="padding:8px 0;">尚無價格紀錄，點上方「➕ 記新報價」新增第一筆！</div>`}
@@ -7097,9 +7215,11 @@
                   <option value="tax_incl_8">含稅 8%（可退稅）</option>
                   <option value="no_tax_free">含稅不可退稅（OS Drug）</option>
                 </select>
-                <div style="display:flex;gap:4px;align-items:center;">
-                  <input id="aeDisc_${p.id}" class="jr-input" type="number" inputmode="decimal" value="0" min="0" max="50" placeholder="券折%" style="flex:1;" />
-                  <span class="small-muted" style="white-space:nowrap;">%折</span>
+                <div class="pe-disc-row">
+                  <input id="aeDisc_${p.id}" class="jr-input" type="number" inputmode="decimal" value="0" min="0" max="50" placeholder="券折%" />
+                  <button type="button" class="preset-btn" data-ae-pr-disc="0" data-ae-pid="${p.id}">0%</button>
+                  <button type="button" class="preset-btn" data-ae-pr-disc="5" data-ae-pid="${p.id}">5%</button>
+                  <button type="button" class="preset-btn" data-ae-pr-disc="7" data-ae-pid="${p.id}">7%</button>
                 </div>
               </div>
               <div class="form-row-2">
@@ -7116,6 +7236,7 @@
                   <input id="aeBought_${p.id}" type="checkbox" style="width:16px;height:16px;accent-color:var(--teal);" /> 已購
                 </label>
               </div>
+              <div id="aePreview_${p.id}" class="price-live-preview" style="display:none;"></div>
               <div class="inline-edit-actions">
                 <button type="button" class="btn-save-sm" data-pr-save-entry="${p.id}">💾 存入這筆報價</button>
                 <button type="button" class="btn-cancel-sm" data-pr-cancel-entry>取消</button>
@@ -7142,6 +7263,29 @@
     `;
   }
 
+  function buildInlineEntryPreviewHtml(price, currency, taxType, discPct, meta) {
+    if (!price || price <= 0) return "";
+    const calc = calcEntryPrices({ price, currency, taxType, discountPct: discPct }, priceFxRate);
+    const unitTf = formatUnitPrice(calc.taxFree, meta && meta.qty, meta && meta.unit, calc.symbol);
+    const unitTi = formatUnitPrice(calc.taxIncl, meta && meta.qty, meta && meta.unit, calc.symbol);
+    return `🧮 試算：免稅實付 <b>${calc.symbol}${fmtNum(calc.taxFree)}</b> (≈NT$${fmtNum(calc.taxFreeTwd)}${unitTf ? ` · ${escapeHtml(unitTf)}` : ""}) ｜ 含稅實付 <b>${calc.symbol}${fmtNum(calc.taxIncl)}</b> (≈NT$${fmtNum(calc.taxInclTwd)}${unitTi ? ` · ${escapeHtml(unitTi)}` : ""})`;
+  }
+
+  const hubPrHeroToggleBtn = document.getElementById("hubPrHeroToggleBtn");
+  if (hubPrHeroToggleBtn) {
+    hubPrHeroToggleBtn.addEventListener("click", () => {
+      toggleCollapsed("sec::prHero", false);
+      renderHubPrices();
+    });
+  }
+  const hubPrFilterToggleBtn = document.getElementById("hubPrFilterToggleBtn");
+  if (hubPrFilterToggleBtn) {
+    hubPrFilterToggleBtn.addEventListener("click", () => {
+      toggleCollapsed("sec::prFilters", true);
+      renderHubPrices();
+    });
+  }
+
   function renderHubPrices() {
     const all = getAllPriceItems();
     const segPrEl = document.getElementById("hcSegPrCnt");
@@ -7158,6 +7302,12 @@
     if (cpPane) cpPane.classList.toggle("active", hubCouponMode === "coupons");
     if (prPane) prPane.classList.toggle("active", hubCouponMode === "prices");
     if (tlPane) tlPane.classList.toggle("active", hubCouponMode === "tools");
+
+    // Sync collapsible Price Hero & Filter Panel
+    const prHeroCol = isCollapsed("sec::prHero", false);
+    const prHeroCard = document.getElementById("hubPrHeroCard");
+    if (prHeroCard) prHeroCard.classList.toggle("is-collapsed", prHeroCol);
+    if (hubPrHeroToggleBtn) hubPrHeroToggleBtn.textContent = prHeroCol ? "▸ 展開" : "▾ 收合";
 
     // Sync basis buttons & rate label
     document.querySelectorAll("[data-pr-basis]").forEach(btn => {
@@ -7205,6 +7355,40 @@
 
     const prSortEl = document.getElementById("hubPrSort");
     if (prSortEl && prSortEl.value !== hubPrSort) prSortEl.value = hubPrSort;
+
+    // Collapsible filter panel & active-filter badge/summary
+    const prFiltersCol = isCollapsed("sec::prFilters", true);
+    const prFiltersBody = document.getElementById("hubPrFiltersBody");
+    if (prFiltersBody) prFiltersBody.classList.toggle("is-collapsed", prFiltersCol);
+    const activePrTags = [];
+    if (hubPrCat !== "全部") activePrTags.push(hubPrCat);
+    if (hubPrStatus !== "全部") activePrTags.push(hubPrStatus);
+    if (hubPrStore !== "全部") activePrTags.push(`🏪 ${hubPrStore}`);
+    const prSortLabels = { lowest: "最低價優先", spread: "價差最大", rating: "評分最高", name: "依名稱" };
+    if (hubPrSort && hubPrSort !== "recent" && prSortLabels[hubPrSort]) activePrTags.push(prSortLabels[hubPrSort]);
+    if (hubPrFilterToggleBtn) {
+      hubPrFilterToggleBtn.textContent = `🎛️ 篩選${activePrTags.length ? `(${activePrTags.length})` : ""} ${prFiltersCol ? "▾" : "▴"}`;
+      hubPrFilterToggleBtn.classList.toggle("has-active-filter", activePrTags.length > 0);
+    }
+    const prActiveStrip = document.getElementById("hubPrActiveFilters");
+    if (prActiveStrip) {
+      if (prFiltersCol && activePrTags.length) {
+        prActiveStrip.style.display = "flex";
+        prActiveStrip.innerHTML = `<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">篩選中：${escapeHtml(activePrTags.join(" · "))}</span><button type="button" id="hubPrClearFiltersBtn" class="jr-edit-toggle" style="padding:2px 7px;font-size:11px;flex-shrink:0;">✕ 清除</button>`;
+        const clrBtn = document.getElementById("hubPrClearFiltersBtn");
+        if (clrBtn) clrBtn.addEventListener("click", () => {
+          hubPrCat = "全部";
+          hubPrStatus = "全部";
+          hubPrStore = "全部";
+          hubPrSort = "recent";
+          pref.hubPrSort = "recent";
+          savePref();
+          renderHubPrices();
+        });
+      } else {
+        prActiveStrip.style.display = "none";
+      }
+    }
 
     let filtered = all.filter(p => {
       const meta = parsePriceItem(p);
@@ -7264,8 +7448,23 @@
     }));
     box.querySelectorAll("[data-pr-toggle]").forEach(head => {
       head.addEventListener("click", () => {
-        toggleCollapsed(`pr::${head.dataset.prToggle}`, true);
+        const pid = head.dataset.prToggle;
+        if (editingPriceEntryKey && editingPriceEntryKey.startsWith(pid + "::")) editingPriceEntryKey = null;
+        if (addingEntryForPriceId === pid) addingEntryForPriceId = null;
+        toggleCollapsed(`pr::${pid}`, true);
         renderHubPrices();
+      });
+    });
+    box.querySelectorAll("[data-pr-shelf-toggle]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const pid = btn.dataset.prShelfToggle;
+        const wasCollapsed = isCollapsed(`prshelf::${pid}`, true);
+        toggleCollapsed(`prshelf::${pid}`, true);
+        renderHubPrices();
+        if (wasCollapsed) {
+          const inp = document.querySelector(`[data-shelf-in="${pid}"]`);
+          if (inp) inp.focus();
+        }
       });
     });
 
@@ -7314,6 +7513,7 @@
       const saveQuickBtn = vBox.querySelector("[data-shelf-save]");
       if (saveQuickBtn) {
         saveQuickBtn.addEventListener("click", () => {
+          editingPriceEntryKey = null;
           addingEntryForPriceId = pid;
           if (isCollapsed(`pr::${pid}`, true)) toggleCollapsed(`pr::${pid}`, true);
           renderHubPrices();
@@ -7324,6 +7524,7 @@
           if (aeP) aeP.value = rawVal;
           if (aeT) aeT.value = taxType;
           if (aeD) aeD.value = discPct;
+          if (aeP) aeP.dispatchEvent(new Event("input"));
           if (aeS) aeS.focus();
           showToast("已帶入架上價格，填寫店家後按「💾 存入這筆報價」");
         });
@@ -7333,10 +7534,61 @@
     box.querySelectorAll("[data-shelf-tax]").forEach(el => el.addEventListener("change", () => runShelfCalc(el.dataset.shelfTax)));
     box.querySelectorAll("[data-shelf-disc]").forEach(el => el.addEventListener("input", () => runShelfCalc(el.dataset.shelfDisc)));
 
+    // Live calculation preview for inline Add Entry form
+    if (addingEntryForPriceId) {
+      const apid = addingEntryForPriceId;
+      const addItem = all.find(x => x.id === apid);
+      const addMeta = addItem ? parsePriceItem(addItem) : null;
+      const updateAePreview = () => {
+        const pv = document.getElementById(`aePreview_${apid}`);
+        const pEl = document.getElementById(`aePrice_${apid}`);
+        const cEl = document.getElementById(`aeCur_${apid}`);
+        const tEl = document.getElementById(`aeTax_${apid}`);
+        const dEl = document.getElementById(`aeDisc_${apid}`);
+        if (!pv || !pEl) return;
+        const html = buildInlineEntryPreviewHtml(parseFloat(pEl.value), cEl ? cEl.value : "JPY", tEl ? tEl.value : "tax_excl", parseFloat(dEl ? dEl.value : 0) || 0, addMeta);
+        pv.style.display = html ? "block" : "none";
+        if (html) pv.innerHTML = html;
+      };
+      [`aePrice_${apid}`, `aeDisc_${apid}`].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener("input", updateAePreview); });
+      [`aeCur_${apid}`, `aeTax_${apid}`].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener("change", updateAePreview); });
+      box.querySelectorAll("[data-ae-pr-disc]").forEach(b => b.addEventListener("click", () => {
+        const dEl = document.getElementById(`aeDisc_${b.dataset.aePid}`);
+        if (dEl) { dEl.value = b.dataset.aePrDisc; updateAePreview(); }
+      }));
+      updateAePreview();
+    }
+
+    // Live calculation preview for inline Edit Entry form
+    if (editingPriceEntryKey) {
+      const [epid] = editingPriceEntryKey.split("::");
+      const editItem = all.find(x => x.id === epid);
+      const editMeta = editItem ? parsePriceItem(editItem) : null;
+      const updateEePreview = () => {
+        const pv = document.getElementById("eePrPreview");
+        const pEl = document.getElementById("eePrPrice");
+        const cEl = document.getElementById("eePrCur");
+        const tEl = document.getElementById("eePrTax");
+        const dEl = document.getElementById("eePrDisc");
+        if (!pv || !pEl) return;
+        const html = buildInlineEntryPreviewHtml(parseFloat(pEl.value), cEl ? cEl.value : "JPY", tEl ? tEl.value : "tax_excl", parseFloat(dEl ? dEl.value : 0) || 0, editMeta);
+        pv.style.display = html ? "block" : "none";
+        if (html) pv.innerHTML = html;
+      };
+      ["eePrPrice", "eePrDisc"].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener("input", updateEePreview); });
+      ["eePrCur", "eePrTax"].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener("change", updateEePreview); });
+      box.querySelectorAll("[data-ee-pr-disc]").forEach(b => b.addEventListener("click", () => {
+        const dEl = document.getElementById("eePrDisc");
+        if (dEl) { dEl.value = b.dataset.eePrDisc; updateEePreview(); }
+      }));
+      updateEePreview();
+    }
+
     // Open/Cancel/Save Inline New Price Sighting
     box.querySelectorAll("[data-pr-open-entry]").forEach(btn => {
       btn.addEventListener("click", () => {
         const pid = btn.dataset.prOpenEntry;
+        editingPriceEntryKey = null;
         addingEntryForPriceId = (addingEntryForPriceId === pid) ? null : pid;
         renderHubPrices();
         if (addingEntryForPriceId) {
@@ -7387,6 +7639,65 @@
       });
     });
 
+    // Edit / Save / Cancel Single Historical Price Entry
+    box.querySelectorAll("[data-pr-edit-entry]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        addingEntryForPriceId = null;
+        editingPriceId = null;
+        editingPriceEntryKey = btn.dataset.prEditEntry;
+        renderHubPrices();
+        const inp = document.getElementById("eePrPrice");
+        if (inp) inp.focus();
+      });
+    });
+    box.querySelectorAll("[data-pr-cancel-edit-entry]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        editingPriceEntryKey = null;
+        renderHubPrices();
+      });
+    });
+    box.querySelectorAll("[data-pr-save-edit-entry]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const [pid, eid] = String(btn.dataset.prSaveEditEntry).split("::");
+        const item = all.find(x => x.id === pid);
+        if (!item) return;
+        const price = parseFloat(document.getElementById("eePrPrice").value);
+        const store = document.getElementById("eePrStore").value.trim();
+        if (!price || price <= 0) { showToast("請輸入正確的標價金額"); return; }
+        if (!store) { showToast("請輸入店家名稱（例：松本清、大國藥妝）"); return; }
+        const meta = parsePriceItem(item);
+        const idx = meta.entries.findIndex(x => x.id === eid);
+        if (idx < 0) return;
+        const prevEntry = meta.entries[idx];
+        const updatedEntry = {
+          id: eid,
+          price,
+          currency: document.getElementById("eePrCur").value || "JPY",
+          taxType: document.getElementById("eePrTax").value || "tax_excl",
+          discountPct: parseFloat(document.getElementById("eePrDisc").value) || 0,
+          store,
+          branch: document.getElementById("eePrBranch").value.trim(),
+          date: document.getElementById("eePrDate").value || prevEntry.date || getJstParts().iso,
+          tripName: document.getElementById("eePrTrip").value.trim(),
+          bought: !!document.getElementById("eePrBought").checked,
+          note: document.getElementById("eePrNote").value.trim()
+        };
+        meta.entries[idx] = updatedEntry;
+        const latestDate = meta.entries.map(x => x.date || "").sort().pop() || updatedEntry.date;
+        const nextStatus = (updatedEntry.bought && !prevEntry.bought) ? "✅ 已購入" : item.visit_status;
+        try {
+          await DB.upsertPlace(Object.assign({}, item, {
+            day_date: latestDate,
+            visit_status: nextStatus,
+            note: encodePriceNote(meta)
+          }));
+          editingPriceEntryKey = null;
+          renderHubPrices();
+          showToast(`已更新 ${store} 報價紀錄 ✓`);
+        } catch (err) { showToast("儲存失敗：" + err.message); }
+      });
+    });
+
     // Delete Single Entry
     box.querySelectorAll("[data-pr-del-entry]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -7395,6 +7706,7 @@
         if (!item || !confirm("確定刪除這筆報價紀錄？")) return;
         const meta = parsePriceItem(item);
         meta.entries = meta.entries.filter(x => x.id !== eid);
+        if (editingPriceEntryKey === `${pid}::${eid}`) editingPriceEntryKey = null;
         const latestDate = meta.entries.map(x => x.date || "").sort().pop() || item.day_date;
         try {
           await DB.upsertPlace(Object.assign({}, item, { day_date: latestDate || null, note: encodePriceNote(meta) }));
@@ -7418,6 +7730,8 @@
 
     // Edit / Save / Delete Product
     box.querySelectorAll("[data-pr-edit]").forEach(btn => btn.addEventListener("click", () => {
+      editingPriceEntryKey = null;
+      addingEntryForPriceId = null;
       editingPriceId = btn.dataset.prEdit;
       renderHubPrices();
     }));
@@ -7719,11 +8033,31 @@
     `;
   }
 
+  const hubTlHeroToggleBtn = document.getElementById("hubTlHeroToggleBtn");
+  if (hubTlHeroToggleBtn) {
+    hubTlHeroToggleBtn.addEventListener("click", () => {
+      toggleCollapsed("sec::tlHero", false);
+      renderHubTools();
+    });
+  }
+  const hubTlFilterToggleBtn = document.getElementById("hubTlFilterToggleBtn");
+  if (hubTlFilterToggleBtn) {
+    hubTlFilterToggleBtn.addEventListener("click", () => {
+      toggleCollapsed("sec::tlFilters", true);
+      renderHubTools();
+    });
+  }
+
   function renderHubTools() {
     const all = getAllToolsItems();
     const segTlEl = document.getElementById("hcSegTlCnt");
     if (segTlEl) segTlEl.textContent = all.length;
     syncHubShareControls();
+
+    const tlHeroCol = isCollapsed("sec::tlHero", false);
+    const tlHeroCard = document.getElementById("hubTlHeroCard");
+    if (tlHeroCard) tlHeroCard.classList.toggle("is-collapsed", tlHeroCol);
+    if (hubTlHeroToggleBtn) hubTlHeroToggleBtn.textContent = tlHeroCol ? "▸ 展開" : "▾ 收合";
 
     const qrCnt = all.filter(t => !!t.photo_url).length;
     const linkCnt = all.filter(t => !!t.url).length;
@@ -7738,6 +8072,32 @@
     const cBar = document.getElementById("hubTlCountryBar");
     cBar.innerHTML = countries.map(c => `<button type="button" class="filter-pill ${hubTlCountry === c ? "active" : ""}" data-htlc="${escapeHtml(c)}">${c === "全部" ? "全部國家" : c === "通用" ? "🌍 全球通用" : escapeHtml(countryFlag(c))}</button>`).join("");
     cBar.querySelectorAll("[data-htlc]").forEach(b => b.addEventListener("click", () => { hubTlCountry = b.dataset.htlc; renderHubTools(); }));
+
+    const tlFiltersCol = isCollapsed("sec::tlFilters", true);
+    const tlFiltersBody = document.getElementById("hubTlFiltersBody");
+    if (tlFiltersBody) tlFiltersBody.classList.toggle("is-collapsed", tlFiltersCol);
+    const activeTlTags = [];
+    if (hubTlCountry !== "全部") activeTlTags.push(hubTlCountry === "通用" ? "🌍 全球通用" : countryFlag(hubTlCountry));
+    if (hubTlCat !== "全部") activeTlTags.push(hubTlCat);
+    if (hubTlFilterToggleBtn) {
+      hubTlFilterToggleBtn.textContent = `🎛️ 篩選${activeTlTags.length ? `(${activeTlTags.length})` : ""} ${tlFiltersCol ? "▾" : "▴"}`;
+      hubTlFilterToggleBtn.classList.toggle("has-active-filter", activeTlTags.length > 0);
+    }
+    const tlActiveStrip = document.getElementById("hubTlActiveFilters");
+    if (tlActiveStrip) {
+      if (tlFiltersCol && activeTlTags.length) {
+        tlActiveStrip.style.display = "flex";
+        tlActiveStrip.innerHTML = `<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">篩選中：${escapeHtml(activeTlTags.join(" · "))}</span><button type="button" id="hubTlClearFiltersBtn" class="jr-edit-toggle" style="padding:2px 7px;font-size:11px;flex-shrink:0;">✕ 清除</button>`;
+        const clrBtn = document.getElementById("hubTlClearFiltersBtn");
+        if (clrBtn) clrBtn.addEventListener("click", () => {
+          hubTlCountry = "全部";
+          hubTlCat = "全部";
+          renderHubTools();
+        });
+      } else {
+        tlActiveStrip.style.display = "none";
+      }
+    }
 
     const catBar = document.getElementById("hubTlCatBar");
     catBar.innerHTML = ["全部", ...TOOL_CATS].map(c => `<button type="button" class="filter-pill ${hubTlCat === c ? "active" : ""}" data-htlcat="${escapeHtml(c)}">${c === "全部" ? "全部分類" : escapeHtml(c)}</button>`).join("");

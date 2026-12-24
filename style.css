@@ -1006,6 +1006,8 @@ details[open] summary::after { content: "▴"; }
 }
 .doc-card.is-collapsed,
 .coupon-card.is-collapsed,
+.price-card.is-collapsed,
+.tool-card.is-collapsed,
 .jr-card.is-collapsed,
 .rest-card.is-collapsed,
 .jp-card.is-collapsed,
@@ -1833,6 +1835,171 @@ body.dark .card.tools-hero {
 .hub-share-row.is-incoming {
   background: color-mix(in srgb, var(--teal-soft) 55%, var(--surface));
   border-color: color-mix(in srgb, var(--teal) 32%, transparent);
+}
+
+/* Collapsible Heroes, Filter Panels, Shelf Check, Quote Edit & Zoomable Lightbox (v20) */
+.price-hero.is-collapsed,
+.tools-hero.is-collapsed {
+  padding: 11px 14px;
+}
+.price-hero.is-collapsed .price-hero-extra,
+.tools-hero.is-collapsed .tools-hero-extra {
+  display: none;
+}
+.price-hero.is-collapsed .price-hero-controls {
+  margin-top: 8px;
+}
+.filter-panel-body.is-collapsed {
+  display: none;
+}
+.active-filter-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.jr-edit-toggle.has-active-filter {
+  background: var(--teal-soft);
+  color: var(--teal);
+  border-color: color-mix(in srgb, var(--teal) 40%, transparent);
+}
+
+.price-card-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.price-card-pricecol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.price-best-store {
+  max-width: 102px;
+}
+
+.shelf-check-head-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--navy);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+.shelf-check-box.is-collapsed {
+  padding: 7px 10px;
+}
+.shelf-check-box.is-collapsed .shelf-check-body {
+  display: none;
+}
+.shelf-check-body {
+  margin-top: 7px;
+}
+
+.pe-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.pe-edit-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1;
+}
+.pe-edit-btn:hover {
+  background: var(--surface);
+  color: var(--navy);
+}
+.price-entry-edit-box {
+  margin-top: 0;
+  border: 1.5px solid var(--teal);
+  background: var(--surface);
+}
+.pe-disc-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.pe-disc-row .jr-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.lightbox {
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+  gap: 8px;
+}
+.lightbox-bar {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.lightbox-ctrl-btn {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.lightbox-stage {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.lightbox-stage.is-zoomed {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.lightbox-stage img {
+  max-width: 100%;
+  max-height: 74vh;
+  border-radius: 12px;
+  cursor: zoom-in;
+  transition: width 0.18s ease, max-width 0.18s ease;
+  user-select: none;
+}
+.lightbox-stage img.zoomed {
+  max-width: none;
+  max-height: none;
+  width: min(190vw, 1100px);
+  height: auto;
+  margin: auto;
+  cursor: zoom-out;
 }
 
 
