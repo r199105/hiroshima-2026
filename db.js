@@ -946,6 +946,105 @@
       return await this.loadAll();
     }
 
+    makeDeterministicUuid(seedStr) {
+      const str = String(seedStr || "");
+      const h = (seed) => {
+        let x = seed >>> 0;
+        for (let i = 0; i < str.length; i++) {
+          x ^= str.charCodeAt(i);
+          x = Math.imul(x, 16777619) >>> 0;
+        }
+        x ^= x >>> 16;
+        x = Math.imul(x, 0x85ebca6b) >>> 0;
+        x ^= x >>> 13;
+        x = Math.imul(x, 0xc2b2ae35) >>> 0;
+        x ^= x >>> 16;
+        return x >>> 0;
+      };
+      const a = h(0x811c9dc5);
+      const b = h(0x9e3779b9 ^ a);
+      const c = h(0x243f6a88 ^ b);
+      const d = h(0xb7e15162 ^ c);
+      const hex = (n) => (n >>> 0).toString(16).padStart(8, "0");
+      const raw = hex(a) + hex(b) + hex(c) + hex(d);
+      const variant = ((parseInt(raw.slice(16, 18), 16) & 0x3f) | 0x80).toString(16).padStart(2, "0");
+      return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-4${raw.slice(13, 16)}-${variant}${raw.slice(18, 20)}-${raw.slice(20, 32)}`;
+    }
+
+    async batchUpsertExpenses(rows) {
+      if (!Array.isArray(rows) || !rows.length) return;
+      rows.forEach(eObj => {
+        const idx = this.store.expenses.findIndex(x => x.id === eObj.id);
+        if (idx >= 0) this.store.expenses[idx] = eObj;
+        else this.store.expenses.push(eObj);
+      });
+      saveLocalStore(this.store);
+      if (this.isCloudActive()) {
+        const { error } = await this.sb.from("expenses").upsert(rows);
+        if (error) throw error;
+      }
+    }
+
+    // ---- Card Vault Cross-App Expense Reader (Shared Supabase fin_transactions + Same-Origin Local Fallback) ----
+    async fetchCardVaultExpenses(fromDate, toDate) {
+      if (this.isGuestMode()) {
+        return { source: "guest_blocked", rows: [] };
+      }
+      const fromIso = String(fromDate || "").slice(0, 10);
+      const toIso = String(toDate || "").slice(0, 10);
+
+      if (this.isCloudActive() && this.user) {
+        const allRows = [];
+        const step = 1000;
+        let offset = 0;
+        while (true) {
+          let q = this.sb
+            .from("fin_transactions")
+            .select("*")
+            .eq("tx_type", "expense")
+            .order("tx_date", { ascending: true })
+            .order("id", { ascending: true });
+          if (fromIso) q = q.gte("tx_date", fromIso);
+          if (toIso) q = q.lte("tx_date", toIso);
+          const { data, error } = await q.range(offset, offset + step - 1);
+          if (error) {
+            const code = String(error.code || "");
+            const msg = String(error.message || "");
+            if (code === "42P01" || code === "PGRST205" || /fin_transactions|does not exist|Could not find/i.test(msg)) {
+              return { source: "missing_table", rows: [] };
+            }
+            throw error;
+          }
+          if (!Array.isArray(data) || !data.length) break;
+          allRows.push(...data);
+          if (data.length < step) break;
+          offset += step;
+        }
+        return { source: "cloud", rows: allRows };
+      }
+
+      // Offline / Local fallback: read Card Vault's same-origin LocalStorage cache if present
+      try {
+        const raw = localStorage.getItem("wealth_vault_db_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const txs = Array.isArray(parsed && parsed.transactions) ? parsed.transactions : [];
+          const rows = txs
+            .filter(tx => {
+              if (!tx || tx.tx_type !== "expense") return false;
+              const dt = String(tx.tx_date || "").slice(0, 10);
+              if (fromIso && dt < fromIso) return false;
+              if (toIso && dt > toIso) return false;
+              return true;
+            })
+            .sort((a, b) => String(a.tx_date || "").localeCompare(String(b.tx_date || "")));
+          return { source: "local", rows };
+        }
+      } catch (e) {}
+
+      return { source: "offline", rows: [] };
+    }
+
     exportFullJson() {
       return { version: 1, type: "travel-hub-supabase", exportedAt: new Date().toISOString(), store: this.store };
     }

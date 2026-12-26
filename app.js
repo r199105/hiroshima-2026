@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "v20";
+  const APP_VERSION = "v21";
   const DB = window.TravelDB;
   const DEF = window.TRAVEL_DEFAULTS;
   const CAT_ICONS = DEF.catIcons;
@@ -5393,6 +5393,8 @@
 
     document.getElementById("expRateLabel").textContent = rate;
     document.getElementById("expForeignLbl").textContent = cur;
+    const cvBtn = document.getElementById("openCvImportBtn");
+    if (cvBtn) cvBtn.style.display = DB.isGuestMode() ? "none" : "inline-flex";
     document.getElementById("shopRateInput").value = rate;
     updateShopTaxCalc();
 
@@ -5717,6 +5719,490 @@
     URL.revokeObjectURL(a.href);
     showToast("已匯出 CSV ✓");
   });
+
+  // ---- Card Vault -> Travel Hub One-Click Expense Sync ----
+  const cvImportModal = document.getElementById("cvImportModal");
+  const cvImpStatusBox = document.getElementById("cvImpStatusBox");
+  const cvImpFilterSummary = document.getElementById("cvImpFilterSummary");
+  const cvImpFilterToggleBtn = document.getElementById("cvImpFilterToggleBtn");
+  const cvImpFilterBody = document.getElementById("cvImpFilterBody");
+  const cvImpFromEl = document.getElementById("cvImpFrom");
+  const cvImpToEl = document.getElementById("cvImpTo");
+  const cvImpCatBar = document.getElementById("cvImpCatBar");
+  const cvImpSearchEl = document.getElementById("cvImpSearch");
+  const cvImpPayerEl = document.getElementById("cvImpPayer");
+  const cvImpSplitModeEl = document.getElementById("cvImpSplitMode");
+  const cvImpHideImportedEl = document.getElementById("cvImpHideImported");
+  const cvImpListEl = document.getElementById("cvImpList");
+  const cvImpConfirmBtn = document.getElementById("cvImpConfirmBtn");
+
+  const cvImpState = {
+    source: "",
+    rawRows: [],
+    selectedCats: new Set(),
+    travelOnlyMode: true,
+    selectedIds: new Set(),
+    catOverrides: new Map(),
+    search: "",
+    hideImported: false,
+    filterExpanded: false
+  };
+
+  function getCvTxCatInfo(tx) {
+    const m = (tx && tx.meta && typeof tx.meta === "object") ? tx.meta : {};
+    const sym = String(tx && tx.symbol || "").trim();
+    const pnlKey = String(m.pnl_key || m.cat || sym || "").trim();
+    const catId = String(m.cat_id || "").trim();
+    const rawCatName = String(m.cat_name || tx && tx.name || sym || "其他").trim();
+    const plainName = rawCatName.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, "").trim() || rawCatName;
+    const isTravel = sym === "travel" || pnlKey === "travel" || catId === "travel" || /旅遊|旅行|出國|旅費/.test(plainName);
+    const key = catId ? `cat:${catId}` : (isTravel ? "travel" : `sym:${sym || plainName}`);
+    let label = rawCatName;
+    if (m.cat_name) {
+      label = isTravel && !/^[^\u4e00-\u9fffA-Za-z0-9]/.test(rawCatName) ? `✈️ ${rawCatName}` : rawCatName;
+    } else if (isTravel && (plainName === "travel" || !plainName)) {
+      label = "✈️ 旅遊支出";
+    }
+    return { key, label, plainName, isTravel };
+  }
+
+  function inferTravelExpCatFromCv(tx) {
+    const m = (tx && tx.meta && typeof tx.meta === "object") ? tx.meta : {};
+    const hay = `${m.cat_name || ""} ${tx.name || ""} ${m.tag || ""} ${tx.note || ""}`;
+    if (/餐飲|飲食|美食|拉麵|咖啡|早餐|午餐|晚餐|宵夜|壽司|燒肉|餐廳|居酒屋|甜點|茶|酒|超商|超市|麵包|便當|廣島燒|牛排|海鮮/i.test(hay)) return "餐飲";
+    if (/交通|新幹線|JR|地鐵|電車|巴士|公車|機票|航空|航班|計程車|Uber|油資|停車|租車|渡輪|船票|ICOCA|Suica|PASMO|Pass|高鐵|捷運/i.test(hay)) return "交通";
+    if (/住宿|飯店|旅館|酒店|民宿|Hotel|Airbnb|訂房|Agoda|Booking|溫泉旅館|Hostel/i.test(hay)) return "住宿";
+    if (/門票|票券|入場|纜車|博物館|美術館|遊樂園|樂園|觀景台|體驗|Klook|KKday|展望台|神社|城堡/i.test(hay)) return "門票";
+    if (/購物|藥妝|伴手禮|免稅|百貨|Outlet|服飾|電器|松本清|大國|唐吉訶德|日用|禮物|精品|Bic|Uniqlo|GU|Donki|零食/i.test(hay)) return "購物";
+    return "其他";
+  }
+
+  function inferTravelPayFromCv(tx) {
+    const m = (tx && tx.meta && typeof tx.meta === "object") ? tx.meta : {};
+    const acct = String(m.account_name || "").trim();
+    if (/現金|Cash|鈔|零錢/i.test(acct)) return "💴 現金";
+    if (/ICOCA|Suica|PASMO|IC卡|悠遊|一卡通|交通卡/i.test(acct)) return "🐧 IC卡";
+    return "💳 信用卡";
+  }
+
+  function mapCvTxToTripExpensePreview(tx, trip, days, existingExpIds) {
+    const m = (tx && tx.meta && typeof tx.meta === "object") ? tx.meta : {};
+    const catInfo = getCvTxCatInfo(tx);
+    const txDate = String(tx.tx_date || "").slice(0, 10);
+    const tripCur = (trip.currency || "JPY").toUpperCase();
+    const tripRate = Number(trip.exchange_rate) || 0.215;
+
+    const origCcy = String(m.orig_ccy || tx.currency || "TWD").toUpperCase();
+    const origAmt = Number(m.orig_amt) || 0;
+    const twdAmt = Math.round(Number(tx.amount) || 0);
+    const rawFx = Number(m.fx_rate) || 0;
+
+    let currency = "TWD";
+    let amount = twdAmt;
+    let exchange_rate = tripRate;
+    let extraCcyHint = "";
+
+    if (origCcy === tripCur && origAmt > 0) {
+      currency = tripCur;
+      amount = origAmt;
+      if (rawFx > 0 && rawFx !== 1) exchange_rate = rawFx;
+      else if (twdAmt > 0) exchange_rate = Number((twdAmt / origAmt).toFixed(4));
+    } else if (origCcy !== "TWD" && origAmt > 0 && twdAmt > 0) {
+      currency = "TWD";
+      amount = twdAmt;
+      extraCcyHint = `${origCcy} ${fmtNum(origAmt)}`;
+    } else if (origCcy === "TWD" && origAmt > 0) {
+      currency = "TWD";
+      amount = Math.round(origAmt);
+    }
+
+    // Clean auto-generated fx prefix from Card Vault ieNote (e.g. "JPY 5,000 × 0.215・松本清")
+    let cleanNote = String(tx.note || "").trim();
+    cleanNote = cleanNote.replace(/^[A-Z]{3}\s+[\d,.]+\s*[×xX*]\s*[\d.]+\s*[・·\-—]?\s*/, "").trim();
+    const tag = String(m.tag || "").trim();
+    const acctName = String(m.account_name || "").trim();
+
+    let title = cleanNote || tag || catInfo.plainName || "旅遊消費";
+    if (extraCcyHint && !title.includes(origCcy)) {
+      title = `${title} (${extraCcyHint})`;
+    }
+
+    const startD = trip.start_date || (days[0] && days[0].day_date) || "";
+    const day_label = (startD && txDate && txDate < startD) ? "行前" : fmtShortDate(txDate);
+    const mappedId = DB.makeDeterministicUuid(`cvimp::${trip.id}::${tx.id}`);
+    const alreadyImported = existingExpIds.has(mappedId);
+    const estTwd = currency === "TWD" ? amount : Math.round(amount * exchange_rate);
+    const travelCat = cvImpState.catOverrides.get(tx.id) || inferTravelExpCatFromCv(tx);
+
+    return {
+      tx,
+      txId: tx.id,
+      mappedId,
+      alreadyImported,
+      txDate,
+      day_label,
+      title,
+      amount,
+      currency,
+      exchange_rate,
+      estTwd,
+      pay_method: inferTravelPayFromCv(tx),
+      travelCat,
+      cvCatInfo: catInfo,
+      acctName,
+      tag
+    };
+  }
+
+  function updateCvImpFilterUi() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    if (cvImpFilterBody) cvImpFilterBody.classList.toggle("is-collapsed", !cvImpState.filterExpanded);
+    if (cvImpFilterToggleBtn) {
+      cvImpFilterToggleBtn.textContent = cvImpState.filterExpanded ? "🎛️ 收合條件 ▴" : "🎛️ 調整條件 ▾";
+    }
+    const fromStr = cvImpFromEl && cvImpFromEl.value ? fmtShortDate(cvImpFromEl.value) : "";
+    const toStr = cvImpToEl && cvImpToEl.value ? fmtShortDate(cvImpToEl.value) : "";
+    const catDesc = cvImpState.travelOnlyMode
+      ? "✈️ 僅旅遊類別"
+      : (cvImpState.selectedCats.size ? `🏷️ 已選 ${cvImpState.selectedCats.size} 類` : "🏷️ 未選類別");
+    if (cvImpFilterSummary) {
+      cvImpFilterSummary.textContent = `📅 ${fromStr}–${toStr} · ${catDesc}${cvImpState.search ? ` · 🔍${cvImpState.search}` : ""}`;
+    }
+  }
+
+  function getFilteredCvPreviewItems() {
+    const trip = getActiveTrip();
+    if (!trip) return [];
+    const days = getTripDays(trip.id);
+    const existingIds = new Set(getTripExpenses(trip.id).map(e => e.id));
+    const q = (cvImpState.search || "").trim().toLowerCase();
+
+    return cvImpState.rawRows
+      .map(tx => mapCvTxToTripExpensePreview(tx, trip, days, existingIds))
+      .filter(it => {
+        if (cvImpState.travelOnlyMode) {
+          if (!it.cvCatInfo.isTravel) return false;
+        } else if (cvImpState.selectedCats.size > 0) {
+          if (!cvImpState.selectedCats.has(it.cvCatInfo.key)) return false;
+        } else {
+          return false;
+        }
+        if (cvImpState.hideImported && it.alreadyImported) return false;
+        if (q) {
+          const hay = `${it.title} ${it.txDate} ${it.cvCatInfo.label} ${it.acctName} ${it.tag} ${it.tx.note || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+  }
+
+  function renderCvImportModal() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    updateCvImpFilterUi();
+
+    // Build category pills from all rows fetched in current date range
+    const catMap = new Map();
+    cvImpState.rawRows.forEach(tx => {
+      const info = getCvTxCatInfo(tx);
+      if (!catMap.has(info.key)) catMap.set(info.key, { key: info.key, label: info.label, isTravel: info.isTravel, count: 0 });
+      catMap.get(info.key).count++;
+    });
+    const catList = Array.from(catMap.values()).sort((a, b) => (b.isTravel - a.isTravel) || (b.count - a.count));
+
+    if (cvImpCatBar) {
+      if (!catList.length) {
+        cvImpCatBar.innerHTML = `<span class="small-muted">此日期區間尚無消費類別</span>`;
+      } else {
+        cvImpCatBar.innerHTML = catList.map(c => {
+          const active = cvImpState.travelOnlyMode ? c.isTravel : cvImpState.selectedCats.has(c.key);
+          return `<button type="button" class="filter-pill ${active ? "active" : ""}" data-cv-cat="${escapeHtml(c.key)}">${escapeHtml(c.label)} (${c.count})</button>`;
+        }).join("");
+        cvImpCatBar.querySelectorAll("[data-cv-cat]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const k = btn.dataset.cvCat;
+            if (cvImpState.travelOnlyMode) {
+              cvImpState.travelOnlyMode = false;
+              cvImpState.selectedCats = new Set(catList.filter(c => c.isTravel).map(c => c.key));
+            }
+            if (cvImpState.selectedCats.has(k)) cvImpState.selectedCats.delete(k);
+            else cvImpState.selectedCats.add(k);
+            // Auto-select newly revealed unimported items in clicked category
+            const curItems = getFilteredCvPreviewItems();
+            curItems.forEach(it => {
+              if (it.cvCatInfo.key === k && !it.alreadyImported && cvImpState.selectedCats.has(k)) {
+                cvImpState.selectedIds.add(it.txId);
+              }
+            });
+            renderCvImportModal();
+          });
+        });
+      }
+    }
+
+    const items = getFilteredCvPreviewItems();
+    const visibleIds = new Set(items.map(it => it.txId));
+    // Keep confirm totals strictly scoped to currently visible filtered items
+    const checkedItems = items.filter(it => cvImpState.selectedIds.has(it.txId));
+    const checkedTwd = checkedItems.reduce((s, it) => s + it.estTwd, 0);
+    const unimportedCnt = items.filter(it => !it.alreadyImported).length;
+    const importedCnt = items.filter(it => it.alreadyImported).length;
+
+    // Status box
+    if (cvImpState.source === "guest_blocked") {
+      cvImpStatusBox.innerHTML = `🔒 旅伴密碼模式無法讀取個人 Card Vault 帳本。請以本人帳號登入 Supabase 後再使用。`;
+    } else if (cvImpState.source === "offline") {
+      cvImpStatusBox.innerHTML = `📴 尚未登入 Supabase 雲端帳號（且本機無 Card Vault 快取）。<button type="button" id="cvImpGoLoginBtn" class="jr-edit-toggle" style="margin-left:6px;background:var(--navy);color:#fff;">☁️ 立即登入</button>`;
+      const loginBtn = document.getElementById("cvImpGoLoginBtn");
+      if (loginBtn) loginBtn.addEventListener("click", () => {
+        cvImportModal.classList.remove("open");
+        document.getElementById("authModal").classList.add("open");
+      });
+    } else if (cvImpState.source === "missing_table") {
+      cvImpStatusBox.innerHTML = `⚠️ 目前的 Supabase 資料庫尚未找到 Card Vault 的 <code>fin_transactions</code> 資料表。`;
+    } else {
+      const srcTag = cvImpState.source === "cloud" ? "☁️ Supabase 雲端帳本" : "💾 本機 Card Vault 快取";
+      cvImpStatusBox.innerHTML = `${srcTag}｜此區間共 <b>${cvImpState.rawRows.length}</b> 筆支出，符合條件 <b>${items.length}</b> 筆（待帶入 <b style="color:var(--teal);">${unimportedCnt}</b> 筆・已帶入 ${importedCnt} 筆）`;
+    }
+
+    if (cvImpConfirmBtn) {
+      cvImpConfirmBtn.disabled = checkedItems.length === 0;
+      cvImpConfirmBtn.textContent = checkedItems.length
+        ? `📥 一鍵帶入已選 ${checkedItems.length} 筆（約 NT$ ${fmtNum(checkedTwd)}）`
+        : "📥 請先勾選要帶入的消費";
+    }
+
+    if (!items.length) {
+      const hasOtherCats = cvImpState.rawRows.length > 0 && cvImpState.travelOnlyMode;
+      cvImpListEl.innerHTML = `
+        <div class="small-muted" style="text-align:center;padding:18px 10px;line-height:1.6;">
+          ${cvImpState.source === "offline" || cvImpState.source === "guest_blocked" || cvImpState.source === "missing_table"
+            ? "登入共用 Supabase 帳號後，即可自動讀取 Card Vault 記帳明細。"
+            : hasOtherCats
+              ? `此日期區間內共有 <b>${cvImpState.rawRows.length}</b> 筆消費，但沒有標記為「✈️ 旅遊」類別的紀錄。<div style="display:flex;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap;"><button type="button" id="cvImpShowAllCatsBtn" class="jr-edit-toggle" style="background:var(--teal-soft);color:var(--teal);">👀 顯示此區間全部類別 (${cvImpState.rawRows.length})</button><button type="button" id="cvImpExpandPre90Btn" class="jr-edit-toggle">📅 改抓含行前 90 天</button></div>`
+              : `此日期與條件下沒有找到消費紀錄。<div style="margin-top:8px;"><button type="button" id="cvImpExpandPre90Btn" class="jr-edit-toggle">📅 試試擴大含行前 90 天（抓機票／住宿預付）</button></div>`
+          }
+        </div>
+      `;
+      const showAllBtn = document.getElementById("cvImpShowAllCatsBtn");
+      if (showAllBtn) showAllBtn.addEventListener("click", () => {
+        cvImpState.travelOnlyMode = false;
+        cvImpState.selectedCats = new Set(catList.map(c => c.key));
+        cvImpState.selectedIds = new Set(getFilteredCvPreviewItems().filter(x => !x.alreadyImported).map(x => x.txId));
+        renderCvImportModal();
+      });
+      const pre90Btn = document.getElementById("cvImpExpandPre90Btn");
+      if (pre90Btn) pre90Btn.addEventListener("click", () => applyCvRangePreset("pre90"));
+      return;
+    }
+
+    cvImpListEl.innerHTML = items.map(it => {
+      const checked = cvImpState.selectedIds.has(it.txId);
+      const amtStr = it.currency === "TWD"
+        ? `NT$ ${fmtNum(it.amount)}`
+        : `${it.currency === "JPY" ? "¥" : it.currency + " "}${fmtNum(it.amount)} (≈NT$${fmtNum(it.estTwd)})`;
+      return `
+        <div class="cv-imp-row ${it.alreadyImported ? "is-imported" : ""}">
+          <input type="checkbox" data-cv-chk="${escapeHtml(it.txId)}" ${checked ? "checked" : ""} style="margin-top:3px;width:17px;height:17px;accent-color:var(--teal);flex-shrink:0;" />
+          <div class="cv-imp-row-main">
+            <div class="cv-imp-row-top">
+              <div class="cv-imp-title">${escapeHtml(it.title)}</div>
+              <div class="cv-imp-amt">${amtStr}</div>
+            </div>
+            <div class="cv-imp-meta">
+              <span class="badge ${it.day_label === "行前" ? "badge-amber" : "badge-navy"}" style="font-size:10px;padding:0 5px;">${escapeHtml(it.day_label)}</span>
+              ${escapeHtml(it.txDate)} · ${escapeHtml(it.cvCatInfo.label)}${it.acctName ? ` · 💳 ${escapeHtml(it.acctName)}` : ""}${it.tag ? ` · #${escapeHtml(it.tag)}` : ""}
+            </div>
+            <div class="cv-imp-row-controls">
+              <select class="jr-select cv-imp-cat-sel" data-cv-cat-map="${escapeHtml(it.txId)}" title="帶入後的旅遊記帳分類">
+                ${EXP_CATS.map(c => `<option value="${c}" ${it.travelCat === c ? "selected" : ""}>${CAT_ICONS[c] || "📦"} ${c}</option>`).join("")}
+              </select>
+              ${it.alreadyImported
+                ? `<span class="badge badge-teal" style="font-size:10px;padding:1px 6px;">✅ 已帶入（勾選可覆寫更新）</span>`
+                : `<span class="small-muted">${escapeHtml(it.pay_method)}</span>`
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    cvImpListEl.querySelectorAll("[data-cv-chk]").forEach(chk => {
+      chk.addEventListener("change", () => {
+        const id = chk.dataset.cvChk;
+        if (chk.checked) cvImpState.selectedIds.add(id);
+        else cvImpState.selectedIds.delete(id);
+        renderCvImportModal();
+      });
+    });
+    cvImpListEl.querySelectorAll("[data-cv-cat-map]").forEach(sel => {
+      sel.addEventListener("change", () => {
+        cvImpState.catOverrides.set(sel.dataset.cvCatMap, sel.value);
+      });
+    });
+  }
+
+  async function loadCvExpensesForModal(autoSelectNew = true) {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    cvImpStatusBox.textContent = "⏳ 正在從 Card Vault 讀取記帳明細...";
+    cvImpListEl.innerHTML = `<div class="small-muted" style="text-align:center;padding:18px;">載入中...</div>`;
+    if (cvImpConfirmBtn) cvImpConfirmBtn.disabled = true;
+    try {
+      const res = await DB.fetchCardVaultExpenses(cvImpFromEl.value, cvImpToEl.value);
+      cvImpState.source = res.source;
+      cvImpState.rawRows = res.rows || [];
+      if (autoSelectNew) {
+        const items = getFilteredCvPreviewItems();
+        cvImpState.selectedIds = new Set(items.filter(it => !it.alreadyImported).map(it => it.txId));
+      }
+      renderCvImportModal();
+    } catch (err) {
+      cvImpStatusBox.textContent = `❌ 讀取失敗：${err.message || err}`;
+      cvImpListEl.innerHTML = "";
+    }
+  }
+
+  function applyCvRangePreset(presetKey) {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const days = getTripDays(trip.id);
+    const startD = trip.start_date || (days[0] && days[0].day_date) || getJstParts().iso;
+    const endD = trip.end_date || (days[days.length - 1] && days[days.length - 1].day_date) || startD;
+    let from = startD;
+    if (presetKey === "pre30") from = addDaysToIso(startD, -30);
+    else if (presetKey === "pre90") from = addDaysToIso(startD, -90);
+    else if (presetKey === "pre180") from = addDaysToIso(startD, -180);
+    cvImpFromEl.value = from;
+    cvImpToEl.value = endD;
+    loadCvExpensesForModal(true);
+  }
+
+  function openCvImportModal() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const days = getTripDays(trip.id);
+    const startD = trip.start_date || (days[0] && days[0].day_date) || getJstParts().iso;
+    const endD = trip.end_date || (days[days.length - 1] && days[days.length - 1].day_date) || startD;
+
+    // User default preferences: exact trip start~end date & travel category ONLY; collapsible filter panel starts compact
+    cvImpFromEl.value = startD;
+    cvImpToEl.value = endD;
+    cvImpState.travelOnlyMode = true;
+    cvImpState.selectedCats = new Set();
+    cvImpState.selectedIds = new Set();
+    cvImpState.catOverrides = new Map();
+    cvImpState.search = "";
+    cvImpState.hideImported = false;
+    cvImpState.filterExpanded = false;
+    if (cvImpSearchEl) cvImpSearchEl.value = "";
+    if (cvImpHideImportedEl) cvImpHideImportedEl.checked = false;
+
+    const travelers = (trip.travelers && trip.travelers.length) ? trip.travelers : ["我", "旅伴"];
+    if (cvImpPayerEl) {
+      cvImpPayerEl.innerHTML = travelers.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+    }
+    if (cvImpSplitModeEl) cvImpSplitModeEl.value = "self";
+
+    cvImportModal.classList.add("open");
+    loadCvExpensesForModal(true);
+  }
+
+  const openCvImportBtn = document.getElementById("openCvImportBtn");
+  if (openCvImportBtn) openCvImportBtn.addEventListener("click", openCvImportModal);
+  const cvImpCloseBtn = document.getElementById("cvImpCloseBtn");
+  const cvImpCancelBtn = document.getElementById("cvImpCancelBtn");
+  if (cvImpCloseBtn) cvImpCloseBtn.addEventListener("click", () => cvImportModal.classList.remove("open"));
+  if (cvImpCancelBtn) cvImpCancelBtn.addEventListener("click", () => cvImportModal.classList.remove("open"));
+  if (cvImportModal) cvImportModal.addEventListener("click", (e) => { if (e.target === cvImportModal) cvImportModal.classList.remove("open"); });
+
+  if (cvImpFilterToggleBtn) {
+    cvImpFilterToggleBtn.addEventListener("click", () => {
+      cvImpState.filterExpanded = !cvImpState.filterExpanded;
+      updateCvImpFilterUi();
+    });
+  }
+  const cvImpRefreshBtn = document.getElementById("cvImpRefreshBtn");
+  if (cvImpRefreshBtn) cvImpRefreshBtn.addEventListener("click", () => loadCvExpensesForModal(true));
+  if (cvImpFromEl) cvImpFromEl.addEventListener("change", () => loadCvExpensesForModal(true));
+  if (cvImpToEl) cvImpToEl.addEventListener("change", () => loadCvExpensesForModal(true));
+  document.querySelectorAll("[data-cv-range]").forEach(btn => {
+    btn.addEventListener("click", () => applyCvRangePreset(btn.dataset.cvRange));
+  });
+  const cvImpCatTravelOnlyBtn = document.getElementById("cvImpCatTravelOnlyBtn");
+  if (cvImpCatTravelOnlyBtn) cvImpCatTravelOnlyBtn.addEventListener("click", () => {
+    cvImpState.travelOnlyMode = true;
+    cvImpState.selectedIds = new Set(getFilteredCvPreviewItems().filter(x => !x.alreadyImported).map(x => x.txId));
+    renderCvImportModal();
+  });
+  const cvImpCatAllBtn = document.getElementById("cvImpCatAllBtn");
+  if (cvImpCatAllBtn) cvImpCatAllBtn.addEventListener("click", () => {
+    cvImpState.travelOnlyMode = false;
+    cvImpState.selectedCats = new Set(cvImpState.rawRows.map(tx => getCvTxCatInfo(tx).key));
+    cvImpState.selectedIds = new Set(getFilteredCvPreviewItems().filter(x => !x.alreadyImported).map(x => x.txId));
+    renderCvImportModal();
+  });
+  if (cvImpSearchEl) cvImpSearchEl.addEventListener("input", () => {
+    cvImpState.search = cvImpSearchEl.value.trim();
+    renderCvImportModal();
+  });
+  if (cvImpHideImportedEl) cvImpHideImportedEl.addEventListener("change", () => {
+    cvImpState.hideImported = !!cvImpHideImportedEl.checked;
+    renderCvImportModal();
+  });
+  const cvImpSelectNewBtn = document.getElementById("cvImpSelectNewBtn");
+  if (cvImpSelectNewBtn) cvImpSelectNewBtn.addEventListener("click", () => {
+    getFilteredCvPreviewItems().forEach(it => {
+      if (!it.alreadyImported) cvImpState.selectedIds.add(it.txId);
+    });
+    renderCvImportModal();
+  });
+  const cvImpSelectNoneBtn = document.getElementById("cvImpSelectNoneBtn");
+  if (cvImpSelectNoneBtn) cvImpSelectNoneBtn.addEventListener("click", () => {
+    cvImpState.selectedIds.clear();
+    renderCvImportModal();
+  });
+  if (cvImpConfirmBtn) {
+    cvImpConfirmBtn.addEventListener("click", async () => {
+      const trip = getActiveTrip();
+      if (!trip) return;
+      const items = getFilteredCvPreviewItems().filter(it => cvImpState.selectedIds.has(it.txId));
+      if (!items.length) { showToast("請至少勾選一筆消費"); return; }
+
+      const payer = (cvImpPayerEl && cvImpPayerEl.value) || (trip.travelers && trip.travelers[0]) || "我";
+      const splitMode = (cvImpSplitModeEl && cvImpSplitModeEl.value) || "self";
+      const splitWith = splitMode === "all" ? ((trip.travelers && trip.travelers.length) ? trip.travelers.slice() : [payer]) : [payer];
+
+      const rows = items.map(it => ({
+        id: it.mappedId,
+        trip_id: trip.id,
+        day_label: it.day_label,
+        category: it.travelCat,
+        title: it.title,
+        amount: it.amount,
+        currency: it.currency,
+        exchange_rate: it.exchange_rate,
+        pay_method: it.pay_method,
+        payer,
+        split_with: splitWith.slice(),
+        receipt_url: ""
+      }));
+
+      const totalTwd = items.reduce((s, it) => s + it.estTwd, 0);
+      cvImpConfirmBtn.disabled = true;
+      try {
+        await DB.batchUpsertExpenses(rows);
+        cvImportModal.classList.remove("open");
+        renderTripExpenses();
+        renderHubTrips();
+        showToast(`已從 Card Vault 帶入 ${rows.length} 筆消費（約 NT$ ${fmtNum(totalTwd)}）✓`);
+      } catch (err) {
+        showToast("帶入失敗：" + (err.message || err));
+        cvImpConfirmBtn.disabled = false;
+      }
+    });
+  }
 
   // ---- Trip View 5 Sub-views: Digital Folder, Checklists, Weather, JP Cards, Settings (+ Per-Trip PIN!) ----
   const DOC_TYPES = ["🎟️ 門票／QR Code", "✈️ 電子機票", "🏨 飯店確認信", "🚆 交通票券", "🛡️ 保險／簽證", "📄 其他文件"];
